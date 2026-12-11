@@ -80,6 +80,9 @@ uint32_t rt_get_last_error(CPU *c);
 /* ---- files ---- */
 extern char g_game_dir[1024];
 extern char g_save_dir[1024];
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+extern char g_oblivion_saves_dir[1024];
+#endif
 /* Map a Windows path to a host path, resolving case-insensitively. */
 int rt_host_path(const char *win, char *out, size_t outsz);
 

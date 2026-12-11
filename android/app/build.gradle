@@ -1,22 +1,21 @@
 apply plugin: 'com.android.application'
 
-// -Pdual=true builds "Oblivion Dual" (com.tj.oblivion.dual): the HUD and
-// favourites go to the second display. It installs next to the normal app;
-// the native code is the same, so both builds share the CMake outputs.
+// -Pdual=true gives the same app a separate package so both installs can coexist.
 def dual = project.hasProperty('dual') && project.property('dual') == 'true'
 
 android {
     namespace "com.tj.oblivion"
     compileSdkVersion 34
-    ndkVersion project.hasProperty('ndkVersion') ? project.property('ndkVersion') : null
+    ndkVersion = project.findProperty('ndkVersion') ?: '29.0.14206865'
     defaultConfig {
         applicationId dual ? "com.tj.oblivion.dual" : "com.tj.oblivion"
         resValue "string", "app_name", dual ? "Oblivion Dual" : "Oblivion"
         buildConfigField "boolean", "DUAL", dual ? "true" : "false"
         minSdkVersion 28
         targetSdkVersion 29  // legacy storage: plain file access with the normal storage prompt
-        versionCode 1
-        versionName dual ? "0.1-dual" : "0.1"
+        versionCode 9
+        versionName "0.1.8"
+        if (dual) versionNameSuffix "-dual"
         externalNativeBuild {
             cmake {
                 arguments "-DANDROID_STL=c++_shared", "-DANDROID_PLATFORM=android-28"
@@ -48,6 +47,21 @@ android {
     lint { abortOnError false }
     buildFeatures { buildConfig true }
 }
+
+def packObuiThemes = ['default', 'dark'].collect { theme ->
+    tasks.register("pack${theme.capitalize()}Obui", Zip) {
+        archiveFileName = "${theme}.obui"
+        destinationDirectory = layout.projectDirectory.dir('src/main/assets/obui')
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+        from('src/main/obui/common')
+        from("src/main/obui/${theme}")
+        from('src/main/res/drawable-nodpi/launcher_parchment_texture.webp') {
+            rename { 'parchment.webp' }
+        }
+    }
+}
+tasks.named('preBuild') { dependsOn(packObuiThemes) }
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')

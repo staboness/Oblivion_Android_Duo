@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <Button
+        android:id="@+id/launcher_settings_back"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="4dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:fontFamily="serif"
+        android:stateListAnimator="@null"
+        android:text="@string/launcher_back"
+        android:textAllCaps="false"
+        android:textColor="@color/launcher_accent" />
+
+    <ScrollView
+        android:id="@+id/launcher_settings_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:id="@+id/launcher_sections"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="22dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="22dp"
+            android:paddingBottom="12dp" />
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/launcher_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="serif"
+        android:gravity="center"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:textSize="14sp" />
+
+    <Button
+        android:id="@+id/launcher_play"
+        style="@style/LauncherPlayButton"
+        android:layout_width="176dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="11dp" />
+</LinearLayout>

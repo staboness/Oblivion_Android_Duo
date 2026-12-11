@@ -23,6 +23,9 @@ uint8_t *MEM;
 int g_log_level = 1;
 char g_game_dir[1024] = ".";
 char g_save_dir[1024] = "./save";
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+char g_oblivion_saves_dir[1024];
+#endif
 uint32_t g_image_size;
 uint32_t g_entry;
 
@@ -473,9 +476,17 @@ int main(int argc, char **argv) {
     install_crash_handler();
     const char *env = getenv("LB_LOG");
     if (env) g_log_level = atoi(env);
+    int emulator_input = 0;
 #ifdef __ANDROID__
-    /* With the launcher (argv[1] = the Skyrim folder) everything the port
-     * writes lives in <game>/port: log.txt, save/ (Documents, INIs, saves).
+    for (int i = 2; i < argc; ++i) {
+        if (!strcmp(argv[i], "--emulator-input")) emulator_input = 1;
+#ifdef GAME_OBLIVION
+        else if (!strcmp(argv[i], "--saves-dir") && i + 1 < argc)
+            snprintf(g_oblivion_saves_dir, sizeof g_oblivion_saves_dir, "%s", argv[++i]);
+#endif
+    }
+    /* With the launcher (argv[1] = the game folder) logs and settings live
+     * in <game>/port. Oblivion can mount its saved games separately.
      * Without it, the app's external files folder is used as before. */
     {
         char base[1024] = "";
@@ -518,8 +529,8 @@ int main(int argc, char **argv) {
 #ifdef GAME_MARVEL
     { extern void port_restore_defaults(void); port_restore_defaults(); }
 #endif
-    extern void platform_init(void);
-    platform_init();
+    extern void platform_init(int emulator_input);
+    platform_init(emulator_input);
 #ifdef GAME_SKYRIM
     {
         extern void skyrim_seed_prefs(int, int);
@@ -553,6 +564,9 @@ int main(int argc, char **argv) {
     extern void touch_setup_guest(void);
     touch_setup_guest();
     { extern void hud_screen_setup_guest(void); hud_screen_setup_guest(); }
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    { extern void oblivion_hud_setup_guest(void); oblivion_hud_setup_guest(); }
+#endif
     for (int i = 0; i < ndll; i++) {
         uint32_t args[3] = {g_dll_bases[i], 1, 0};
         if (dll_entries[i] && !rt_invoke(c, dll_entries[i], 3, args))

@@ -2,104 +2,120 @@ package com.tj.oblivion;
 
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
-import android.app.Presentation;
-import android.content.Context;
-import android.graphics.Color;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.Display;
-import android.view.SurfaceHolder;
-import android.view.SurfaceView;
 import android.view.WindowManager;
 import java.io.File;
 import java.io.FileWriter;
+import java.io.IOException;
 import java.util.Date;
 import java.util.List;
 import org.libsdl.app.SDLActivity;
 
 public class OblivionActivity extends SDLActivity {
+    static final String EXTRA_EMULATOR_INPUT = "emulator_input";
+    static final String EXTRA_DUAL_SCREEN = "dual_screen";
+    static final String EXTRA_HUD_THEME = "hud_theme";
+    static final String EXTRA_SAVES_DIR = "saves_dir";
+
     @Override
     protected String[] getLibraries() {
         return new String[] { "SDL2", "dxvk_d3d9", "main" };
     }
 
-    /* argv[1] = game folder, argv[2] = save folder, from the launcher. */
     @Override
     protected String[] getArguments() {
         String game = getIntent().getStringExtra("game");
-        return game == null ? new String[0] : new String[] { game };
+        if (game == null) return new String[0];
+        String saves = getIntent().getStringExtra(EXTRA_SAVES_DIR);
+        if (saves == null) saves = OblivionSaves.directory().getPath();
+        if (getIntent().getBooleanExtra(EXTRA_EMULATOR_INPUT, false)) {
+            return new String[] { game, "--emulator-input", "--saves-dir", saves };
+        }
+        return new String[] { game, "--saves-dir", saves };
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         saveLastExit();
         super.onCreate(savedInstanceState);
-        if (BuildConfig.DUAL) startHudScreen();
     }
 
     @Override
-    protected void onDestroy() {
-        if (hudScreen != null) { hudScreen.dismiss(); hudScreen = null; }
-        super.onDestroy();
+    protected void onStart() {
+        super.onStart();
+        if (mBrokenLibraries || !getIntent().getBooleanExtra(EXTRA_DUAL_SCREEN, true)) return;
+        displays = getSystemService(DisplayManager.class);
+        if (displays != null) {
+            displays.registerDisplayListener(hudDisplays, new Handler(Looper.getMainLooper()));
+            updateHudDisplay();
+        }
     }
 
-    // ---- Dual build: the HUD on the second display (runtime/hud_screen.cpp) ----
-    static native void nativeHudSurface(android.view.Surface surface);
+    @Override
+    protected void onStop() {
+        if (displays != null) {
+            displays.unregisterDisplayListener(hudDisplays);
+            displays = null;
+        }
+        dismissHud();
+        super.onStop();
+    }
 
-    private Presentation hudScreen;
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && hudScreen == null) updateHudDisplay();
+    }
+
+    private OblivionHud hudScreen;
+    private ObuiPack obui;
     private DisplayManager displays;
+    private final DisplayManager.DisplayListener hudDisplays = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { updateHudDisplay(); }
+        @Override public void onDisplayRemoved(int id) { updateHudDisplay(); }
+        @Override public void onDisplayChanged(int id) { updateHudDisplay(); }
+    };
 
-    private void startHudScreen() {
-        displays = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
-        displays.registerDisplayListener(new DisplayManager.DisplayListener() {
-            @Override public void onDisplayAdded(int id) { showHudScreen(); }
-            @Override public void onDisplayRemoved(int id) {
-                if (hudScreen != null && hudScreen.getDisplay().getDisplayId() == id) {
-                    hudScreen.dismiss();
-                    hudScreen = null;
-                }
+    private void dismissHud() {
+        if (hudScreen == null) return;
+        OblivionHud old = hudScreen;
+        hudScreen = null;
+        old.dismiss();
+    }
+
+    private void updateHudDisplay() {
+        if (displays == null || isFinishing() || isDestroyed()) return;
+        Display display = SecondaryDisplay.find(displays, getWindowManager().getDefaultDisplay().getDisplayId());
+        if (hudScreen != null && display != null && hudScreen.getDisplay().getDisplayId() == display.getDisplayId()) {
+            return;
+        }
+        dismissHud();
+        String game = getIntent().getStringExtra("game");
+        if (display == null || game == null) return;
+        if (obui == null) {
+            try {
+                obui = ObuiPack.select(ObuiPack.bundled(getAssets()), getIntent().getStringExtra(EXTRA_HUD_THEME));
+            } catch (IOException e) {
+                Log.w("OblivionHud", "Could not open the bundled OBUI archive", e);
+                return;
             }
-            @Override public void onDisplayChanged(int id) {}
-        }, new Handler(Looper.getMainLooper()));
-        showHudScreen();
-    }
-
-    private Display secondDisplay() {
-        Display[] p = displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
-        for (Display d : p) if (d.getDisplayId() != Display.DEFAULT_DISPLAY) return d;
-        for (Display d : displays.getDisplays()) if (d.getDisplayId() != Display.DEFAULT_DISPLAY) return d;
-        return null;
-    }
-
-    private void showHudScreen() {
-        if (hudScreen != null) return;
-        Display d = secondDisplay();
-        if (d == null) return;
+        }
+        OblivionHud next = new OblivionHud(this, display, new File(game), obui);
+        next.setOnDismissListener(dialog -> {
+            if (hudScreen == next) hudScreen = null;
+        });
         try {
-            hudScreen = new Presentation(this, d);
-            SurfaceView view = new SurfaceView(hudScreen.getContext());
-            view.setBackgroundColor(Color.TRANSPARENT);
-            view.getHolder().addCallback(new SurfaceHolder.Callback() {
-                @Override public void surfaceCreated(SurfaceHolder h) {}
-                @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int hgt) {
-                    if (mBrokenLibraries) return;
-                    nativeHudSurface(h.getSurface());
-                }
-                @Override public void surfaceDestroyed(SurfaceHolder h) {
-                    if (mBrokenLibraries) return;
-                    nativeHudSurface(null);
-                }
-            });
-            hudScreen.setContentView(view);
-            // the game keeps the input focus
-            hudScreen.getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            hudScreen.show();
-        } catch (Exception e) {
-            hudScreen = null;
+            next.show();
+            hudScreen = next;
+        } catch (WindowManager.InvalidDisplayException e) {
+            next.closeHud();
+            Log.w("OblivionHud", "Could not open HUD on display " + display.getDisplayId(), e);
         }
     }
 

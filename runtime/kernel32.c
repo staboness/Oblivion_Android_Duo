@@ -658,6 +658,9 @@ typedef struct { DIR *d; char dir[1024]; char pat[260]; } GFind;
 
 static const char *k_win_game_prefix = GAME_WIN_PREFIX;
 static const char *k_win_user_prefix = "\\users\\player\\";
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+static const char k_win_oblivion_saves[] = "Documents\\My Games\\Oblivion\\Saves";
+#endif
 
 /* Directory listings for case-insensitive lookups. Android's shared storage
    is slow per syscall, and the game probes thousands of missing files (the
@@ -776,6 +779,15 @@ int rt_host_path(const char *win, char *out, size_t outsz) {
     } else if (!strncasecmp(tmp, k_win_user_prefix, strlen(k_win_user_prefix))) {
         root = g_save_dir;
         rel = tmp + strlen(k_win_user_prefix);
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+        size_t len = sizeof k_win_oblivion_saves - 1;
+        if (g_oblivion_saves_dir[0] && !strncasecmp(rel, k_win_oblivion_saves, len)
+                && (rel[len] == '\\' || !rel[len])) {
+            root = g_oblivion_saves_dir;
+            rel += len;
+            if (*rel == '\\') ++rel;
+        }
+#endif
     } else if (tmp[0] == '\\') {
         root = g_save_dir; /* unknown absolute path: sandbox it */
         rel = tmp + 1;

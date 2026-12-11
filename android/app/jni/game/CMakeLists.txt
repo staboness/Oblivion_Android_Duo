@@ -2,7 +2,7 @@
 get_filename_component(PORT ${CMAKE_CURRENT_SOURCE_DIR}/../../../.. ABSOLUTE)
 file(GLOB GEN_SRC ${PORT}/gen/*.c)
 file(GLOB RT_SRC ${PORT}/runtime/*.c)
-file(GLOB RT_CXX ${PORT}/runtime/*.cpp)
+file(GLOB RT_CXX CONFIGURE_DEPENDS ${PORT}/runtime/*.cpp)
 
 add_library(lbgen OBJECT ${GEN_SRC})
 set_property(TARGET lbgen PROPERTY JOB_POOL_COMPILE gen)
@@ -38,6 +38,10 @@ target_include_directories(main PRIVATE ${PORT}/runtime ${PORT}/gen ../sdlinc
 target_compile_definitions(main PRIVATE DXVK_NATIVE GAME_OBLIVION)
 target_compile_options(main PRIVATE -O2 -fno-strict-aliasing -fwrapv -fsigned-char -Wno-everything
     $<$<COMPILE_LANGUAGE:C>:-std=gnu11>)
+if(ANDROID)
+  # Apply Duo rendering to the guest's interface passes.
+  target_link_options(main PRIVATE "-Wl,--wrap=f_70E0A0" "-Wl,--wrap=f_57F170")
+endif()
 target_link_libraries(main PRIVATE SDL2 dxvk_d3d9 m $<$<BOOL:${ANDROID}>:log> $<$<BOOL:${ANDROID}>:android>)
 if(HAVE_MESHOPT)
   target_compile_definitions(main PRIVATE LB_MESHOPT)

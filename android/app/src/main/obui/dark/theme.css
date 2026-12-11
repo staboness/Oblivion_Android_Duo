@@ -1,0 +1,23 @@
+:root {
+  --paper: #30261f;
+  --paper-image: url("parchment.webp");
+  --edge: #906744;
+  --ink: #f1dfbf;
+  --heading: #f0d7ae;
+  --accent: #dbb484;
+  --muted: #ddc19d;
+  --value: #f0d7ae;
+  --rule: #c89b6975;
+  --minor-tick: #d7b48a;
+  --meter-track: #15100db3;
+  --meter-edge: #cd9c6959;
+  --glass-rim: #d7ae7a80;
+  --health: #bd5b49;
+  --magicka: #5b86b1;
+  --fatigue: #82a663;
+  --icon-paper: #c89b6926;
+}
+
+body {
+  background-blend-mode: multiply;
+}

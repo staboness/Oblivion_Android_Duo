@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="@color/launcher_parchment" />
+            <corners android:radius="@dimen/launcher_corner_radius" />
+        </shape>
+    </item>
+    <item>
+        <bitmap
+            android:filter="true"
+            android:gravity="fill"
+            android:src="@drawable/launcher_parchment_texture" />
+    </item>
+    <item
+        android:width="@dimen/launcher_side_border_width"
+        android:drawable="@color/launcher_side_border"
+        android:gravity="left|fill_vertical" />
+    <item
+        android:width="@dimen/launcher_side_border_width"
+        android:drawable="@color/launcher_side_border"
+        android:gravity="right|fill_vertical" />
+</layer-list>
