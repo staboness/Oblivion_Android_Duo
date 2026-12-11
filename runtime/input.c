@@ -18,6 +18,9 @@ static int g_wheel;
 static int g_nintendo;  /* swap A/B and X/Y on physical controllers */
 
 void input_set_nintendo(int on) { g_nintendo = on; g_packet++; }
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+int input_nintendo_layout(void) { return g_nintendo; }
+#endif
 
 /* Skip Cutscenes: story cutscenes are levels of their own. While one is
  * playing or starting, pad 0 taps Start, which skips it, and A, which also
@@ -254,6 +257,10 @@ void input_kbm_poll(uint8_t keys[256], int *mdx, int *mdy, int *wheel, uint8_t m
     int lt = g_virt.lt, rt = g_virt.rt;
     int16_t lx = g_virt.lx, ly = g_virt.ly, rx = g_virt.rx, ry = g_virt.ry;
     SDL_GameController *p = g_pads[0];
+#ifdef __ANDROID__
+    extern int oblivion_journal_owns_pad(void);
+    if (oblivion_journal_owns_pad()) p = NULL;
+#endif
     if (p) {
         static const struct { SDL_GameControllerButton b; uint16_t bit; } map[] = {
             {SDL_CONTROLLER_BUTTON_DPAD_UP, 0x1}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0x2},

@@ -1,0 +1,138 @@
+package com.tj.oblivion;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.view.Gravity;
+import android.widget.Button;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+final class ObuiAppearance {
+    private static final Pattern TOKEN = Pattern.compile("--([a-z-]+)\\s*:\\s*(#[0-9a-fA-F]{8}|#[0-9a-fA-F]{6})\\s*;");
+    private static final Pattern PAPER_IMAGE = Pattern.compile("--paper-image\\s*:\\s*url\\([\\\"']?([a-zA-Z0-9_./-]+)[\\\"']?\\)");
+    private final Map<String, Integer> colors = new HashMap<>();
+    private final byte[] paperImage;
+    private final boolean multiply;
+    private Bitmap paperBitmap;
+
+    ObuiAppearance(Map<String, byte[]> files) {
+        byte[] css = files.get("theme.css");
+        String theme = css == null ? "" : new String(css, StandardCharsets.UTF_8);
+        Matcher image = PAPER_IMAGE.matcher(theme);
+        paperImage = image.find() ? files.get(image.group(1)) : null;
+        multiply = Pattern.compile("background-blend-mode\\s*:\\s*multiply\\b").matcher(theme).find();
+        Matcher values = TOKEN.matcher(theme);
+        while (values.find()) {
+            String hex = values.group(2);
+            if (hex.length() == 9) hex = "#" + hex.substring(7) + hex.substring(1, 7);
+            colors.put(values.group(1), Color.parseColor(hex));
+        }
+    }
+
+    private int token(Context context, String name, int fallback) {
+        Integer color = colors.get(name);
+        return color != null ? color : context.getColor(fallback);
+    }
+
+    int paper(Context context) {
+        return token(context, "paper", R.color.launcher_parchment);
+    }
+
+    int color(Context context, int resource) {
+        if (resource == R.color.launcher_ink) return token(context, "ink", resource);
+        if (resource == R.color.launcher_muted) return token(context, "muted", resource);
+        if (resource == R.color.launcher_accent) return token(context, "heading", resource);
+        if (resource == R.color.launcher_success) return token(context, "fatigue", resource);
+        if (resource == R.color.launcher_error) return token(context, "health", resource);
+        return context.getColor(resource);
+    }
+
+    Drawable backdrop(Context context) {
+        if (colors.isEmpty()) return context.getDrawable(R.drawable.launcher_parchment);
+        int paper = paper(context);
+        int edge = token(context, "edge", R.color.launcher_side_border);
+        if (paperBitmap == null && paperImage != null) {
+            paperBitmap = BitmapFactory.decodeByteArray(paperImage, 0, paperImage.length);
+        }
+        Drawable texture = new ColorDrawable(Color.TRANSPARENT);
+        if (paperBitmap != null) {
+            BitmapDrawable bitmap = new BitmapDrawable(context.getResources(), paperBitmap);
+            bitmap.setGravity(Gravity.FILL);
+            bitmap.setFilterBitmap(true);
+            if (multiply) bitmap.setColorFilter(paper, PorterDuff.Mode.MULTIPLY);
+            texture = bitmap;
+        }
+        LayerDrawable layers = new LayerDrawable(new Drawable[]{
+                rounded(context, paper), texture, new ColorDrawable(edge), new ColorDrawable(edge)
+        });
+        int width = dp(context, 3);
+        layers.setLayerWidth(2, width);
+        layers.setLayerWidth(3, width);
+        layers.setLayerGravity(2, Gravity.LEFT | Gravity.FILL_VERTICAL);
+        layers.setLayerGravity(3, Gravity.RIGHT | Gravity.FILL_VERTICAL);
+        return layers;
+    }
+
+    Drawable group(Context context) {
+        GradientDrawable box = rounded(context, token(context, "icon-paper", R.color.launcher_paper));
+        box.setStroke(dp(context, 2), token(context, "rule", R.color.launcher_rule));
+        return box;
+    }
+
+    Drawable surface(Context context) {
+        GradientDrawable box = rounded(context, paper(context));
+        box.setStroke(dp(context, 1), token(context, "rule", R.color.launcher_rule));
+        return box;
+    }
+
+    Drawable spinner(Context context) {
+        Drawable arrow = context.getDrawable(R.drawable.launcher_dropdown_arrow).mutate();
+        arrow.setTint(token(context, "heading", R.color.launcher_accent));
+        LayerDrawable layers = new LayerDrawable(new Drawable[]{surface(context), arrow});
+        layers.setLayerSize(1, dp(context, 14), dp(context, 14));
+        layers.setLayerInsetEnd(1, dp(context, 10));
+        layers.setLayerGravity(1, Gravity.END | Gravity.CENTER_VERTICAL);
+        return ripple(context, layers);
+    }
+
+    Drawable ripple(Context context, Drawable background) {
+        int highlight = token(context, "heading", R.color.launcher_accent);
+        return new RippleDrawable(ColorStateList.valueOf((highlight & 0xFFFFFF) | 0x26000000),
+                background, background == null ? rounded(context, Color.WHITE) : null);
+    }
+
+    void styleButton(Button button, boolean emphasized) {
+        Context context = button.getContext();
+        int ink = emphasized ? paper(context) : color(context, R.color.launcher_accent);
+        Drawable background = emphasized
+                ? rounded(context, token(context, "accent", R.color.launcher_accent)) : surface(context);
+        button.setBackground(ripple(context, background));
+        button.setBackgroundTintList(null);
+        button.setTextColor(ink);
+        button.setAlpha(button.isEnabled() ? 1f : .45f);
+    }
+
+    static int dp(Context context, int value) {
+        return Math.round(context.getResources().getDisplayMetrics().density * value);
+    }
+
+    private static GradientDrawable rounded(Context context, int color) {
+        GradientDrawable box = new GradientDrawable();
+        box.setColor(color);
+        box.setCornerRadius(dp(context, 8));
+        return box;
+    }
+}

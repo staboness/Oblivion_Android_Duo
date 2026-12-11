@@ -9,9 +9,32 @@
 
 static SDL_Window *g_window;
 static int g_frames;
+static int g_emulator_input;
+static SDL_bool g_relative_mouse_wanted;
+static SDL_bool g_relative_mouse_applied;
 static void load_key_script(void);
 
-void platform_init(void) {
+static void set_mouse_capture(SDL_bool capture) {
+    if (SDL_SetRelativeMouseMode(capture) != 0) {
+        LOG("emulator input: cannot change mouse capture: %s", SDL_GetError());
+        return;
+    }
+    LOG("emulator input: mouse capture %s", capture ? "on" : "off");
+}
+
+static void sync_mouse_capture(void) {
+    SDL_bool desired = g_relative_mouse_wanted;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    extern int oblivion_journal_is_open(void);
+    if (oblivion_journal_is_open()) desired = SDL_FALSE;
+#endif
+    if (desired == g_relative_mouse_applied) return;
+    g_relative_mouse_applied = desired;
+    if (SDL_GetRelativeMouseMode() != desired) set_mouse_capture(desired);
+}
+
+void platform_init(int emulator_input) {
+    g_emulator_input = emulator_input;
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0)
         rt_fatal("SDL_Init: %s", SDL_GetError());
@@ -28,6 +51,9 @@ void platform_init(void) {
     extern void user32_set_screen(int, int);
     user32_set_screen(w, h);
     LOG("platform: window %dx%d", w, h);
+    g_relative_mouse_wanted = g_emulator_input ? SDL_TRUE : SDL_FALSE;
+    g_relative_mouse_applied = SDL_FALSE;
+    sync_mouse_capture();
     load_key_script();
 }
 
@@ -148,6 +174,9 @@ static void type_key(SDL_Scancode sc, int shift) {
         g_text_next += 3;
     }
 }
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+void platform_queue_key(int scancode) { type_key((SDL_Scancode)scancode, 0); }
+#endif
 /* US layout */
 static void type_char(unsigned ch) {
     static const char shifted_digits[] = ")!@#$%^&*(";
@@ -200,10 +229,24 @@ int platform_shift_down(void) {
 const Uint8 *platform_keys(int *n) {
     int nk;
     const Uint8 *ks = SDL_GetKeyboardState(&nk);
-    if (!g_nscript || g_padonly) { if (n) *n = nk; return ks; }
+    int journal = 0;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    extern int oblivion_journal_owns_pad(void);
+    journal = oblivion_journal_owns_pad();
+#endif
+    if (!g_emulator_input && (!g_nscript || g_padonly) && !journal) { if (n) *n = nk; return ks; }
     memcpy(g_keys, ks, nk < SDL_NUM_SCANCODES ? nk : SDL_NUM_SCANCODES);
-    for (int i = 0; i < g_nscript; i++)
-        if (g_frames >= g_script[i].frame && g_frames < g_script[i].frame + g_script[i].len) g_keys[g_script[i].sc] = 1;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    if (journal) {
+        extern void oblivion_journal_filter_keys(Uint8 *);
+        oblivion_journal_filter_keys(g_keys);
+    }
+#endif
+    if (!g_padonly) {
+        for (int i = 0; i < g_nscript; i++)
+            if (g_frames >= g_script[i].frame && g_frames < g_script[i].frame + g_script[i].len) g_keys[g_script[i].sc] = 1;
+    }
+    if (g_emulator_input) g_keys[SDL_SCANCODE_F8] = 0;
     if (n) *n = SDL_NUM_SCANCODES;
     return g_keys;
 }
@@ -246,6 +289,7 @@ static void poll_key_fifo(void) {
 
 void platform_present_hook(void) {
     SDL_Event e;
+    sync_mouse_capture();
     poll_key_fifo();
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) {
@@ -254,8 +298,24 @@ void platform_present_hook(void) {
             exit(0);
         }
         if (text_event(&e)) continue;
-        if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP)
-            key_event(e.key.keysym.scancode, e.type == SDL_KEYDOWN);
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+        extern int oblivion_journal_input(const SDL_Event *);
+        if (oblivion_journal_input(&e)) continue;
+#endif
+        if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
+            SDL_Scancode sc = e.key.keysym.scancode;
+            int down = e.type == SDL_KEYDOWN;
+            if (g_emulator_input && sc == SDL_SCANCODE_F8) {
+                if (down && !e.key.repeat) {
+                    g_relative_mouse_wanted = !g_relative_mouse_wanted;
+                    sync_mouse_capture();
+                }
+                continue;
+            }
+            key_event(sc, down);
+            /* A physical key already reaches DirectInput through SDL's key state. */
+            if (g_emulator_input) continue;
+        }
         extern void input_handle_event(const SDL_Event *e);
         input_handle_event(&e);
         extern void touch_handle_event(const SDL_Event *e);

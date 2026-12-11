@@ -3,4 +3,15 @@
     <color name="colorPrimary">#3F51B5</color>
     <color name="colorPrimaryDark">#303F9F</color>
     <color name="colorAccent">#FF4081</color>
+    <color name="launcher_shadow">#181714</color>
+    <color name="launcher_parchment">#EBDCC0</color>
+    <color name="launcher_paper">#F5E9D1</color>
+    <color name="launcher_side_border">#90623D</color>
+    <color name="launcher_rule">#BDA882</color>
+    <color name="launcher_ink">#34251E</color>
+    <color name="launcher_muted">#675343</color>
+    <color name="launcher_accent">#6F372A</color>
+    <color name="launcher_success">#40562A</color>
+    <color name="launcher_error">#8A332A</color>
+    <color name="launcher_ivory">#FFF2D6</color>
 </resources>

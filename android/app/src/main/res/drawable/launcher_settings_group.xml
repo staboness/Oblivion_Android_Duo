@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#36FFF2D6" />
+    <stroke android:width="2dp" android:color="@color/launcher_rule" />
+    <corners android:radius="@dimen/launcher_corner_radius" />
+</shape>

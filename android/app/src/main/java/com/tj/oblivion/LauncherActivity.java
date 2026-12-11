@@ -1,38 +1,53 @@
 package com.tj.oblivion;
 
-import android.app.Activity;
-import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.Manifest;
+import android.app.Activity;
+import android.app.ActivityOptions;
+import android.app.AlertDialog;
+import android.app.Presentation;
+import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Point;
+import android.graphics.Typeface;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
+import android.text.TextUtils;
+import android.util.Log;
 import android.util.TypedValue;
+import android.view.Display;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.AdapterView;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,14 +57,40 @@ import java.util.Map;
  * are written to Oblivion.ini (where the game reads them) before the game
  * starts; the folder is passed to the native side as argv[1]. */
 public class LauncherActivity extends Activity {
-    private static final int REQ_FOLDER = 1, REQ_PERM = 2;
+    private static final int REQ_FOLDER = 1, REQ_PERM = 2, REQ_SAVES_FOLDER = 3;
+    private static final String STATE_PENDING_PICKER = "pending_picker";
+    private static final String STATE_SETTINGS_ON_PRIMARY = "settings_on_primary";
+    private static final String EXTRA_PRIMARY_DISPLAY_REQUESTED = "primary_display_requested";
     private SharedPreferences prefs;
-    private TextView folderText, folderStatus;
+    private TextView folderText, folderStatus, homeStatus, savesFolderText, secondScreenStatus;
     private Button playButton;
-    private boolean pendingPick, pendingPlay;  /* continue once the storage prompt is answered */
+    private Button resetSavesFolder;
+    private int pendingPicker;
+    private boolean pendingPlay;
     private boolean askedAllFiles;
+    private boolean preparingSaves;
     private final Map<String, Spinner> spinners = new LinkedHashMap<>();
     private final Map<String, CheckBox> checks = new LinkedHashMap<>();
+    private List<ObuiPack> obuiPacks = Collections.emptyList();
+    private ObuiAppearance appearance = new ObuiAppearance(Collections.emptyMap());
+    private String appliedTheme;
+    private Spinner themeSpinner;
+    private LinearLayout launcherRoot;
+    private LinearLayout homePage;
+    private FrameLayout settingsHost;
+    private View settingsPanel;
+    private TextView homeTitle, credits, version;
+    private CheckBox secondScreenToggle;
+    private View duoSettingsGroup;
+    private Button primaryPlayButton, settingsDisplayButton;
+    private boolean settingsOnPrimary;
+    private DisplayManager displayManager;
+    private Presentation settingsPresentation;
+    private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { updateSettingsDisplay(); }
+        @Override public void onDisplayRemoved(int id) { updateSettingsDisplay(); }
+        @Override public void onDisplayChanged(int id) { updateSettingsDisplay(); }
+    };
 
     /* option key -> labels, and the INI values each label stands for */
     private static final int[] MODE_HEIGHTS = {1080, 900, 720, 648, 576, 540, 480, 432, 360, 288, 270, 216, 180, 144, 108};
@@ -103,8 +144,51 @@ public class LauncherActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
+        displayManager = getSystemService(DisplayManager.class);
+        settingsOnPrimary = b != null && b.getBoolean(STATE_SETTINGS_ON_PRIMARY);
+        if (b != null) pendingPicker = b.getInt(STATE_PENDING_PICKER);
+        try {
+            obuiPacks = ObuiPack.bundled(getAssets());
+            ObuiPack initial = ObuiPack.select(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
+            appearance = initial.appearance;
+            appliedTheme = initial.id;
+        } catch (IOException e) {
+            Log.w("OblivionLauncher", "Could not open the bundled OBUI archive", e);
+        }
         buildUi();
-        refreshFolder();
+        ensurePrimaryDisplay();
+    }
+
+    private void ensurePrimaryDisplay() {
+        if (getWindowManager().getDefaultDisplay().getDisplayId() == Display.DEFAULT_DISPLAY
+                || getIntent().getBooleanExtra(EXTRA_PRIMARY_DISPLAY_REQUESTED, false)) return;
+        Intent launch = new Intent(this, LauncherActivity.class);
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        launch.putExtra(EXTRA_PRIMARY_DISPLAY_REQUESTED, true);
+        ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+        try {
+            startActivity(launch, options.toBundle());
+            finish();
+        } catch (IllegalArgumentException | SecurityException e) {
+            Log.w("OblivionLauncher", "Could not open the launcher on the primary display", e);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        outState.putBoolean(STATE_SETTINGS_ON_PRIMARY, settingsOnPrimary);
+        outState.putInt(STATE_PENDING_PICKER, pendingPicker);
+        saveChoices();
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (displayManager != null) {
+            displayManager.registerDisplayListener(displayListener, new Handler(Looper.getMainLooper()));
+            updateSettingsDisplay();
+        }
     }
 
     @Override
@@ -113,124 +197,422 @@ public class LauncherActivity extends Activity {
         refreshFolder();
     }
 
-    private int dp(int v) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+    @Override
+    protected void onStop() {
+        if (displayManager != null) displayManager.unregisterDisplayListener(displayListener);
+        if (settingsPresentation != null) showSettingsOnPrimary();
+        else saveChoices();
+        super.onStop();
     }
 
-    private TextView text(LinearLayout parent, String s, int sp, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(Color.rgb(230, 225, 210));
-        if (bold) t.setTypeface(null, android.graphics.Typeface.BOLD);
-        t.setPadding(0, dp(6), 0, dp(2));
-        parent.addView(t);
-        return t;
+    @Override
+    public void onBackPressed() {
+        if (settingsOnPrimary) openPrimarySettings(false);
+        else super.onBackPressed();
+    }
+
+    private static int dp(Context context, int value) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics()));
+    }
+
+    private TextView text(LinearLayout parent, CharSequence value, int size, int color) {
+        TextView label = new TextView(parent.getContext());
+        label.setText(value);
+        label.setTextSize(size);
+        label.setTypeface(Typeface.SERIF);
+        label.setTextColor(appearance.color(parent.getContext(), color));
+        parent.addView(label);
+        return label;
+    }
+
+    private LinearLayout group(LinearLayout parent, int title, boolean initiallyOpen) {
+        View group = LayoutInflater.from(parent.getContext()).inflate(R.layout.launcher_settings_group, parent, false);
+        Button heading = group.findViewById(R.id.launcher_group_title);
+        group.setBackground(appearance.group(parent.getContext()));
+        heading.setTextColor(appearance.color(parent.getContext(), R.color.launcher_accent));
+        heading.setBackground(appearance.ripple(parent.getContext(), null));
+        LinearLayout body = group.findViewById(R.id.launcher_group_body);
+        String key = "expanded:" + getResources().getResourceEntryName(title);
+        setGroupExpanded(heading, body, title, prefs.getBoolean(key, initiallyOpen));
+        heading.setOnClickListener(v -> {
+            boolean expanded = body.getVisibility() != View.VISIBLE;
+            setGroupExpanded(heading, body, title, expanded);
+            prefs.edit().putBoolean(key, expanded).apply();
+        });
+        parent.addView(group);
+        return body;
+    }
+
+    private void setGroupExpanded(Button heading, LinearLayout body, int title, boolean expanded) {
+        heading.setText(getString(expanded ? R.string.launcher_group_open : R.string.launcher_group_closed, getText(title)));
+        if (Build.VERSION.SDK_INT >= 30) {
+            heading.setContentDescription(getText(title));
+            heading.setStateDescription(getText(expanded ? R.string.launcher_expanded : R.string.launcher_collapsed));
+        }
+        body.setVisibility(expanded ? View.VISIBLE : View.GONE);
+    }
+
+    private void setSpinnerItems(Spinner spinner, String[] items) {
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(
+                spinner.getContext(), R.layout.launcher_choice, items) {
+            @Override
+            public View getView(int position, View recycled, ViewGroup parent) {
+                return colorChoice(super.getView(position, recycled, parent));
+            }
+
+            @Override
+            public View getDropDownView(int position, View recycled, ViewGroup parent) {
+                return colorChoice(super.getDropDownView(position, recycled, parent));
+            }
+
+            private TextView colorChoice(View view) {
+                TextView label = (TextView) view;
+                label.setTextColor(appearance.color(getContext(), R.color.launcher_ink));
+                return label;
+            }
+        };
+        adapter.setDropDownViewResource(R.layout.launcher_choice);
+        spinner.setAdapter(adapter);
     }
 
     private Spinner spinner(LinearLayout parent, String key, String label, String[] items, int def) {
-        LinearLayout row = new LinearLayout(this);
+        Spinner spinner = spinnerField(parent, label, items);
+        spinner.setSelection(Math.max(0, Math.min(prefs.getInt(key, def), items.length - 1)));
+        spinners.put(key, spinner);
+        return spinner;
+    }
+
+    private Spinner spinnerField(LinearLayout parent, String label, String[] items) {
+        Context context = parent.getContext();
+        LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setTextSize(16);
-        t.setTextColor(Color.rgb(230, 225, 210));
-        row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        Spinner s = new Spinner(this);
-        ArrayAdapter<String> a = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, items);
-        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        s.setAdapter(a);
-        s.setSelection(Math.min(prefs.getInt(key, def), items.length - 1));
-        row.addView(s, new LinearLayout.LayoutParams(dp(180), ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView title = text(row, label, 15, R.color.launcher_ink);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Spinner spinner = new Spinner(context, Spinner.MODE_DROPDOWN);
+        spinner.setId(View.generateViewId());
+        title.setLabelFor(spinner.getId());
+        spinner.setBackground(appearance.spinner(context));
+        spinner.setPaddingRelative(dp(context, 4), 0, dp(context, 28), 0);
+        spinner.setPopupBackgroundDrawable(appearance.surface(context));
+        setSpinnerItems(spinner, items);
+        LinearLayout.LayoutParams fieldSize = new LinearLayout.LayoutParams(dp(context, 136), dp(context, 48));
+        fieldSize.topMargin = dp(context, 2);
+        fieldSize.bottomMargin = dp(context, 2);
+        row.addView(spinner, fieldSize);
         parent.addView(row);
-        spinners.put(key, s);
-        return s;
+        return spinner;
+    }
+
+    private Button folderButton(LinearLayout parent, int label, View.OnClickListener action) {
+        Context context = parent.getContext();
+        Button button = new Button(context);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTypeface(Typeface.SERIF);
+        appearance.styleButton(button, false);
+        button.setPaddingRelative(dp(context, 16), 0, dp(context, 16), 0);
+        button.setStateListAnimator(null);
+        button.setMinHeight(dp(context, 48));
+        button.setOnClickListener(action);
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        size.topMargin = dp(context, 6);
+        parent.addView(button, size);
+        return button;
     }
 
     private CheckBox check(LinearLayout parent, String key, String label, boolean def) {
-        CheckBox c = new CheckBox(this);
-        c.setText(label);
-        c.setTextSize(16);
-        c.setTextColor(Color.rgb(230, 225, 210));
-        c.setChecked(prefs.getBoolean(key, def));
-        parent.addView(c);
-        checks.put(key, c);
-        return c;
+        CheckBox checkbox = checkbox(parent, label);
+        checkbox.setChecked(prefs.getBoolean(key, def));
+        checks.put(key, checkbox);
+        return checkbox;
+    }
+
+    private CheckBox checkbox(LinearLayout parent, String label) {
+        Context context = parent.getContext();
+        CheckBox checkbox = new CheckBox(context);
+        checkbox.setText(label);
+        checkbox.setTextSize(15);
+        checkbox.setTypeface(Typeface.SERIF);
+        checkbox.setTextColor(appearance.color(context, R.color.launcher_ink));
+        checkbox.setButtonTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[0]},
+                new int[]{appearance.color(context, R.color.launcher_accent),
+                        appearance.color(context, R.color.launcher_muted)}));
+        checkbox.setBackground(appearance.ripple(context, null));
+        checkbox.setMinHeight(dp(context, 48));
+        parent.addView(checkbox);
+        return checkbox;
     }
 
     private void buildUi() {
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Color.rgb(24, 22, 20));
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(24), dp(16), dp(24), dp(24));
-        sv.addView(root);
-
-        text(root, "Oblivion", 28, true);
-        text(root, "Developed by Toby Tomkinson.", 14, false);
-        text(root, "Only from github.com/ttom795/Oblivion_Android. A copy from any other source is unauthorized.", 14, false);
-
-        text(root, "Game folder", 20, true);
-
-        folderText = text(root, "", 14, false);
-        folderStatus = text(root, "", 14, false);
-        Button pick = new Button(this);
-        pick.setText("Choose Oblivion folder");
-        pick.setOnClickListener(v -> {
-            /* the game reads the folder with plain file calls: ask for file
-             * access first (only shown once), then pick */
-            if (hasStorage()) openPicker();
-            else { pendingPick = true; requestStorage(); }
+        launcherRoot = new LinearLayout(this);
+        launcherRoot.setOrientation(LinearLayout.VERTICAL);
+        launcherRoot.setClipToOutline(true);
+        homePage = new LinearLayout(this);
+        homePage.setOrientation(LinearLayout.VERTICAL);
+        launcherRoot.addView(homePage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        View header = getLayoutInflater().inflate(R.layout.launcher_header, homePage, false);
+        homeTitle = header.findViewById(R.id.launcher_title);
+        credits = header.findViewById(R.id.launcher_credits);
+        credits.setOnClickListener(v -> showCredits());
+        homePage.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        homeStatus = text(homePage, "", 14, R.color.launcher_muted);
+        homeStatus.setGravity(Gravity.CENTER);
+        homeStatus.setPaddingRelative(dp(this, 14), 0, dp(this, 14), dp(this, 6));
+        View primaryActions = getLayoutInflater().inflate(R.layout.launcher_primary_actions, homePage, false);
+        primaryPlayButton = primaryActions.findViewById(R.id.launcher_primary_play);
+        primaryPlayButton.setOnClickListener(v -> {
+            if (playButton.isEnabled()) play();
+            else chooseFolder(REQ_FOLDER);
         });
-        root.addView(pick);
+        settingsDisplayButton = primaryActions.findViewById(R.id.launcher_settings_display);
+        settingsDisplayButton.setOnClickListener(v -> openPrimarySettings(true));
+        homePage.addView(primaryActions);
+        settingsHost = new FrameLayout(this);
+        launcherRoot.addView(settingsHost, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        version = text(launcherRoot, getString(R.string.launcher_version, BuildConfig.VERSION_NAME),
+                12, R.color.launcher_muted);
+        version.setPaddingRelative(dp(this, 14), 0, dp(this, 14), dp(this, 6));
+        styleHome();
+        showSettingsOnPrimary();
+        setContentView(launcherRoot);
+    }
 
-        text(root, "Options", 20, true);
-        Spinner aspect = spinner(root, "aspect", "Aspect ratio", ASPECTS, 0);
-        int[][] m = modes(aspect.getSelectedItemPosition());
-        Spinner res = spinner(root, "res", "Resolution", modeNames(m), defaultMode(m));
-        aspect.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            boolean first = true;
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                if (first) { first = false; return; }
-                // keep the same height where the new list has it
-                int oldH = modes(prefs.getInt("aspectShown", 0))[Math.max(0, res.getSelectedItemPosition())][1];
-                int[][] nm = modes(pos);
-                ArrayAdapter<String> a = new ArrayAdapter<>(LauncherActivity.this,
-                        android.R.layout.simple_spinner_item, modeNames(nm));
-                a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-                res.setAdapter(a);
-                int pick = defaultMode(nm);
-                for (int i = 0; i < nm.length; i++) if (nm[i][1] == oldH) pick = i;
-                res.setSelection(pick);
-                prefs.edit().putInt("aspectShown", pos).apply();
+    private void styleHome() {
+        launcherRoot.setBackground(appearance.backdrop(this));
+        homeTitle.setTextColor(appearance.color(this, R.color.launcher_ink));
+        credits.setTextColor(appearance.color(this, R.color.launcher_muted));
+        credits.setBackground(appearance.ripple(this, null));
+        version.setTextColor(appearance.color(this, R.color.launcher_muted));
+        appearance.styleButton(settingsDisplayButton, false);
+    }
+
+    private void showCredits() {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(this, 24), dp(this, 20), dp(this, 24), dp(this, 8));
+        text(content, getText(R.string.launcher_credits), 22, R.color.launcher_accent);
+        TextView details = text(content, getText(R.string.launcher_credit_details), 16, R.color.launcher_ink);
+        details.setPadding(0, dp(this, 12), 0, 0);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(content)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+        dialog.getWindow().setBackgroundDrawable(appearance.surface(this));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(appearance.color(this, R.color.launcher_accent));
+    }
+
+    private void useTheme(ObuiPack pack) {
+        if (pack.id.equals(appliedTheme)) return;
+        // Selection changes arrive during Spinner layout. Rebuild after that layout completes.
+        Spinner source = themeSpinner;
+        source.post(() -> {
+            if (source != themeSpinner || isDestroyed() || isFinishing()
+                    || source.getSelectedItemPosition() != obuiPacks.indexOf(pack)) return;
+            saveChoices();
+            appearance = pack.appearance;
+            appliedTheme = pack.id;
+            View scroll = settingsPanel.findViewById(R.id.launcher_settings_scroll);
+            int position = scroll.getScrollY();
+            styleHome();
+            if (settingsPresentation == null) {
+                showSettingsOnPrimary();
+            } else {
+                settingsPresentation.setContentView(buildSecondarySettings(settingsPresentation));
+                refreshFolder();
+                updateSettingsUi();
             }
-            @Override public void onNothingSelected(AdapterView<?> p) {}
+            View next = settingsPanel.findViewById(R.id.launcher_settings_scroll);
+            next.post(() -> next.scrollTo(0, position));
         });
-        prefs.edit().putInt("aspectShown", aspect.getSelectedItemPosition()).apply();
-        spinner(root, "aa", "Antialiasing", AA, 0);
-        spinner(root, "texq", "Texture size", TEXQ, 1);
-        spinner(root, "shadow", "Shadow map size", SHADOW, 0);
-        spinner(root, "fade", "Object fade distance", FADE, 0);
-        check(root, "shadows", "Actor shadows", false);
-        check(root, "grass", "Grass", false);
-        check(root, "water", "Water reflections", false);
-        check(root, "bloom", "Bloom", false);
-        check(root, "hdr", "HDR (slow)", false);
-        check(root, "distant", "Distant land and buildings", true);
-        check(root, "skipvid", "Skip startup videos (recommended until Bink is confirmed working)", true);
-        check(root, "vsync", "Vertical sync", true);
-        check(root, "touch", "Touch controls (disabled in this build: use a controller)", false);
-        check(root, "nintendo", "Nintendo button layout (A/B, X/Y swapped)", false);
+    }
 
-        playButton = new Button(this);
-        playButton.setText("Play");
-        playButton.setTextSize(22);
+    private Display secondaryDisplay() {
+        return SecondaryDisplay.find(displayManager, getWindowManager().getDefaultDisplay().getDisplayId());
+    }
+
+    private void openPrimarySettings(boolean open) {
+        settingsOnPrimary = open;
+        updateSettingsDisplay();
+    }
+
+    private void updateSettingsUi() {
+        boolean onPrimary = settingsOnPrimary && settingsPresentation == null;
+        homePage.setVisibility(onPrimary ? View.GONE : View.VISIBLE);
+        settingsHost.setVisibility(onPrimary ? View.VISIBLE : View.GONE);
+        settingsDisplayButton.setVisibility(settingsPresentation == null ? View.VISIBLE : View.GONE);
+        settingsDisplayButton.setText(settingsPresentation != null
+                ? R.string.launcher_settings_here : R.string.launcher_settings);
+        boolean available = secondaryDisplay() != null;
+        boolean dual = prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, available);
+        secondScreenToggle.setChecked(dual);
+        duoSettingsGroup.setVisibility(dual ? View.VISIBLE : View.GONE);
+        secondScreenStatus.setText(!dual ? R.string.launcher_display_single
+                : available ? R.string.launcher_display_detected : R.string.launcher_display_missing);
+    }
+
+    private void updateSettingsDisplay() {
+        if (isFinishing() || isDestroyed()) return;
+        Display secondary = prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, true) ? secondaryDisplay() : null;
+        if (settingsPresentation != null) {
+            if (!settingsOnPrimary && secondary != null
+                    && secondary.getDisplayId() == settingsPresentation.getDisplay().getDisplayId()) {
+                updateSettingsUi();
+                return;
+            }
+            showSettingsOnPrimary();
+        }
+        if (secondary == null || settingsOnPrimary) {
+            updateSettingsUi();
+            return;
+        }
+
+        saveChoices();
+        Presentation next = new Presentation(this, secondary, R.style.OblivionLauncherTheme);
+        next.setContentView(buildSecondarySettings(next));
+        next.setCancelable(false);
+        next.setOnDismissListener(ignored -> {
+            if (settingsPresentation == next) showSettingsOnPrimary();
+        });
+        try {
+            next.show();
+        } catch (WindowManager.InvalidDisplayException e) {
+            showSettingsOnPrimary();
+            return;
+        }
+        next.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        settingsHost.removeAllViews();
+        settingsPresentation = next;
+        refreshFolder();
+        updateSettingsUi();
+    }
+
+    private View buildSecondarySettings(Presentation presentation) {
+        View panel = buildSettings(presentation.getContext(), false);
+        panel.setBackground(appearance.backdrop(presentation.getContext()));
+        panel.setClipToOutline(true);
+        return panel;
+    }
+
+    private void showSettingsOnPrimary() {
+        if (settingsPresentation != null) {
+            saveChoices();
+            Presentation old = settingsPresentation;
+            settingsPresentation = null;
+            old.dismiss();
+        }
+        settingsHost.removeAllViews();
+        settingsHost.addView(buildSettings(this, true));
+        refreshFolder();
+        updateSettingsUi();
+    }
+
+    private View buildSettings(Context context, boolean primary) {
+        spinners.clear();
+        checks.clear();
+        View panel = LayoutInflater.from(context).inflate(R.layout.launcher_settings, null);
+        settingsPanel = panel;
+        Button back = panel.findViewById(R.id.launcher_settings_back);
+        back.setTextColor(appearance.color(context, R.color.launcher_accent));
+        back.setBackground(appearance.ripple(context, null));
+        back.setVisibility(primary ? View.VISIBLE : View.GONE);
+        back.setOnClickListener(v -> openPrimarySettings(false));
+        LinearLayout root = panel.findViewById(R.id.launcher_sections);
+        folderStatus = panel.findViewById(R.id.launcher_status);
+        LinearLayout game = group(root, R.string.launcher_game_files, !prefs.contains("folder"));
+        folderText = text(game, "", 14, R.color.launcher_ink);
+        folderText.setSingleLine(true);
+        folderText.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        folderButton(game, R.string.launcher_select_folder, v -> chooseFolder(REQ_FOLDER));
+
+        LinearLayout saves = group(root, R.string.launcher_saves_settings, false);
+        savesFolderText = text(saves, "", 14, R.color.launcher_ink);
+        folderButton(saves, R.string.launcher_choose_saves, v -> chooseFolder(REQ_SAVES_FOLDER));
+        resetSavesFolder = folderButton(saves, R.string.launcher_reset_saves, v -> {
+            if (preparingSaves) return;
+            prefs.edit().remove(OblivionActivity.EXTRA_SAVES_DIR).apply();
+            refreshFolder();
+        });
+
+        LinearLayout display = group(root, R.string.launcher_display_settings, false);
+        secondScreenToggle = checkbox(display, getString(R.string.launcher_display_auto));
+        secondScreenStatus = text(display, "", 14, R.color.launcher_muted);
+        secondScreenToggle.setOnClickListener(v -> {
+            boolean checked = ((CheckBox) v).isChecked();
+            prefs.edit().putBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, checked).apply();
+            if (!checked && settingsPresentation != null) settingsOnPrimary = true;
+            updateSettingsDisplay();
+        });
+
+        Spinner aspect = spinner(display, "aspect", "Aspect ratio", ASPECTS, 0);
+        int[][] initialModes = modes(aspect.getSelectedItemPosition());
+        Spinner resolution = spinner(display, "res", "Resolution", modeNames(initialModes), defaultMode(initialModes));
+        aspect.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            private int previousAspect = aspect.getSelectedItemPosition();
+
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (position == previousAspect) return;
+                int[][] oldModes = modes(previousAspect);
+                int oldIndex = Math.max(0, Math.min(resolution.getSelectedItemPosition(), oldModes.length - 1));
+                int oldHeight = oldModes[oldIndex][1];
+                int[][] newModes = modes(position);
+                setSpinnerItems(resolution, modeNames(newModes));
+                int selected = defaultMode(newModes);
+                for (int i = 0; i < newModes.length; i++) {
+                    if (newModes[i][1] == oldHeight) selected = i;
+                }
+                resolution.setSelection(selected);
+                previousAspect = position;
+            }
+
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        check(display, "vsync", "Vertical sync", true);
+        check(display, "skipvid", "Skip startup videos", true);
+
+        LinearLayout duo = group(root, R.string.launcher_duo_settings, false);
+        duoSettingsGroup = (View) duo.getParent();
+        themeSpinner = null;
+        if (!obuiPacks.isEmpty()) {
+            String[] names = obuiPacks.stream().map(pack -> pack.name).toArray(String[]::new);
+            themeSpinner = spinnerField(duo, getString(R.string.launcher_hud_theme), names);
+            ObuiPack saved = ObuiPack.select(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
+            themeSpinner.setSelection(obuiPacks.indexOf(saved));
+            themeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                    if (parent == themeSpinner) useTheme(obuiPacks.get(position));
+                }
+
+                @Override public void onNothingSelected(AdapterView<?> parent) {}
+            });
+        } else {
+            text(duo, getText(R.string.launcher_themes_unavailable), 14, R.color.launcher_muted);
+        }
+
+        LinearLayout graphics = group(root, R.string.launcher_graphics_settings, false);
+        spinner(graphics, "aa", "Antialiasing", AA, 0);
+        spinner(graphics, "texq", "Texture size", TEXQ, 1);
+        spinner(graphics, "shadow", "Shadow map size", SHADOW, 0);
+        spinner(graphics, "fade", "Object fade distance", FADE, 0);
+        check(graphics, "shadows", "Actor shadows", false);
+        check(graphics, "grass", "Grass", false);
+        check(graphics, "water", "Water reflections", false);
+        check(graphics, "bloom", "Bloom", false);
+        check(graphics, "hdr", "HDR (slow)", false);
+        check(graphics, "distant", "Distant land and buildings", true);
+
+        LinearLayout controls = group(root, R.string.launcher_control_settings, false);
+        check(controls, OblivionActivity.EXTRA_EMULATOR_INPUT, getString(R.string.launcher_emulator_input), false);
+        check(controls, "touch", "Touch controls (disabled in this build: use a controller)", false);
+        check(controls, "nintendo", "Nintendo button layout (A/B, X/Y swapped)", false);
+
+        playButton = panel.findViewById(R.id.launcher_play);
         playButton.setOnClickListener(v -> play());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64));
-        lp.topMargin = dp(16);
-        root.addView(playButton, lp);
-        setContentView(sv);
+        return panel;
     }
 
     /* Storage: the app targets API 29 with legacy storage, so the normal
@@ -252,9 +634,10 @@ public class LauncherActivity extends Activity {
         super.onRequestPermissionsResult(req, perms, res);
         if (req != REQ_PERM) return;
         boolean ok = hasStorage();
-        if (ok && pendingPick) openPicker();
-        if (ok && pendingPlay) play();
-        pendingPick = pendingPlay = false;
+        if (ok && pendingPicker != 0) openPicker(pendingPicker);
+        else if (ok && pendingPlay) play();
+        pendingPicker = 0;
+        pendingPlay = false;
         refreshFolder();
     }
 
@@ -278,29 +661,46 @@ public class LauncherActivity extends Activity {
         }
     }
 
-    private void openPicker() {
-        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_FOLDER);
+    private void chooseFolder(int request) {
+        if (preparingSaves) return;
+        if (hasStorage()) openPicker(request);
+        else {
+            pendingPicker = request;
+            requestStorage();
+        }
+    }
+
+    private void openPicker(int request) {
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), request);
     }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != REQ_FOLDER || res != RESULT_OK || data == null || data.getData() == null) return;
+        if ((req != REQ_FOLDER && req != REQ_SAVES_FOLDER) || res != RESULT_OK
+                || data == null || data.getData() == null) return;
         String path = treeToPath(data.getData());
         if (path == null) {
-            folderStatus.setText("That location is not a plain folder on this device; choose one on internal storage or the SD card.");
+            new AlertDialog.Builder(this).setMessage(R.string.launcher_folder_type_error)
+                    .setPositiveButton(android.R.string.ok, null).show();
             return;
         }
-        prefs.edit().putString("folder", path).apply();
+        boolean saveFolder = req == REQ_SAVES_FOLDER;
+        prefs.edit().putString(saveFolder ? OblivionActivity.EXTRA_SAVES_DIR : "folder", path).apply();
         refreshFolder();
-        if (!askedAllFiles && !hasAllFiles() && unreadable(checkFolder(path))) {
-            askedAllFiles = true;
-            requestAllFiles();
+        if (!askedAllFiles && !hasAllFiles()) {
+            File chosen = new File(path);
+            boolean inaccessible = saveFolder ? !chosen.canRead() || !chosen.canWrite() : unreadable(checkFolder(path));
+            if (inaccessible) {
+                askedAllFiles = true;
+                requestAllFiles();
+            }
         }
     }
 
     /* content://...tree/primary:Games/Oblivion -> /storage/emulated/0/Games/Oblivion */
     private static String treeToPath(Uri tree) {
+        if (!"com.android.externalstorage.documents".equals(tree.getAuthority())) return null;
         String id;
         try { id = DocumentsContract.getTreeDocumentId(tree); } catch (Exception e) { return null; }
         int c = id.indexOf(':');
@@ -377,24 +777,56 @@ public class LauncherActivity extends Activity {
 
     private void refreshFolder() {
         String path = prefs.getString("folder", null);
-        folderText.setText(path == null ? "No folder chosen yet. Copy your Oblivion folder (with d3dx9_27.dll) "
-                + "anywhere outside Android/data, e.g. Internal storage/Oblivion, then choose it here." : path);
-        List<String> bad = checkFolder(path);
-        folderStatus.setText(bad.isEmpty() ? "Ready" : "Not ready: " + String.join(", ", bad));
-        folderStatus.setTextColor(bad.isEmpty() ? Color.rgb(140, 200, 120) : Color.rgb(230, 150, 110));
-        playButton.setEnabled(bad.isEmpty());
+        folderText.setVisibility(path == null ? View.GONE : View.VISIBLE);
+        folderText.setText(path);
+        savesFolderText.setText(savesDirectory().getPath());
+        resetSavesFolder.setVisibility(prefs.contains(OblivionActivity.EXTRA_SAVES_DIR) ? View.VISIBLE : View.GONE);
+        List<String> problems = checkFolder(path);
+        boolean ready = problems.isEmpty();
+        if (preparingSaves) {
+            showStatus(getText(R.string.launcher_preparing_saves), R.color.launcher_muted, true);
+        } else if (path == null) {
+            showStatus(getText(R.string.launcher_folder_help), R.color.launcher_muted, false);
+        } else {
+            showStatus(ready ? getText(R.string.launcher_ready) : String.join("\n", problems),
+                    ready ? R.color.launcher_success : R.color.launcher_error, !ready);
+        }
+        playButton.setEnabled(ready && !preparingSaves);
+        primaryPlayButton.setText(ready ? R.string.launcher_play : R.string.launcher_select_folder);
+        primaryPlayButton.setEnabled(!preparingSaves);
+        appearance.styleButton(playButton, true);
+        appearance.styleButton(primaryPlayButton, true);
+    }
+
+    private File savesDirectory() {
+        String path = prefs.getString(OblivionActivity.EXTRA_SAVES_DIR, null);
+        return path == null ? OblivionSaves.directory() : new File(path);
+    }
+
+    private void showStatus(CharSequence message, int color, boolean onHome) {
+        folderStatus.setText(message);
+        folderStatus.setTextColor(appearance.color(folderStatus.getContext(), color));
+        homeStatus.setVisibility(onHome ? View.VISIBLE : View.GONE);
+        if (onHome) {
+            homeStatus.setText(message);
+            homeStatus.setTextColor(appearance.color(this, color));
+        }
     }
 
     private void saveChoices() {
         SharedPreferences.Editor e = prefs.edit();
         for (Map.Entry<String, Spinner> s : spinners.entrySet()) e.putInt(s.getKey(), s.getValue().getSelectedItemPosition());
         for (Map.Entry<String, CheckBox> c : checks.entrySet()) e.putBoolean(c.getKey(), c.getValue().isChecked());
+        if (themeSpinner != null && themeSpinner.getSelectedItemPosition() >= 0) {
+            e.putString(OblivionActivity.EXTRA_HUD_THEME, obuiPacks.get(themeSpinner.getSelectedItemPosition()).id);
+        }
         e.apply();
     }
 
     private int sel(String k) { return spinners.get(k).getSelectedItemPosition(); }
 
     private void play() {
+        if (isFinishing() || preparingSaves || !playButton.isEnabled()) return;
         if (!hasStorage()) { pendingPlay = true; requestStorage(); return; }
         saveChoices();
         String folder = prefs.getString("folder", null);
@@ -412,13 +844,42 @@ public class LauncherActivity extends Activity {
                 w.write((checks.get("touch").isChecked() ? "1" : "0") + " " + (checks.get("nintendo").isChecked() ? "1" : "0") + "\n");
             }
         } catch (Exception ex) {
-            folderStatus.setText("Could not write the settings: " + ex);
+            showStatus(getString(R.string.launcher_write_error, ex.getLocalizedMessage()), R.color.launcher_error, true);
             return;
         }
         Intent i = new Intent(this, OblivionActivity.class);
         i.putExtra("game", folder);
-        startActivity(i);
-        finish();
+        i.putExtra(OblivionActivity.EXTRA_EMULATOR_INPUT, checks.get(OblivionActivity.EXTRA_EMULATOR_INPUT).isChecked());
+        i.putExtra(OblivionActivity.EXTRA_DUAL_SCREEN, prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, true));
+        i.putExtra(OblivionActivity.EXTRA_HUD_THEME, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
+        File destination = savesDirectory();
+        i.putExtra(OblivionActivity.EXTRA_SAVES_DIR, destination.getPath());
+        File legacySaves = destination.equals(OblivionSaves.directory()) ? findCi(iniDir, "Saves") : null;
+        preparingSaves = true;
+        refreshFolder();
+        new Thread(() -> {
+            Exception failure = null;
+            try {
+                OblivionSaves.prepare(destination, legacySaves);
+            } catch (IOException | SecurityException e) {
+                failure = e;
+            }
+            Exception result = failure;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                preparingSaves = false;
+                if (result != null) {
+                    refreshFolder();
+                    showStatus(getString(R.string.launcher_saves_error, result.getLocalizedMessage()), R.color.launcher_error, true);
+                    return;
+                }
+                // Release the secondary display before the game attaches its HUD.
+                if (settingsPresentation != null) showSettingsOnPrimary();
+                ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+                startActivity(i, options.toBundle());
+                finish();
+            });
+        }, "OblivionSaves").start();
     }
 
     /* Oblivion.ini: keep what is there, then apply the options. Key names are the

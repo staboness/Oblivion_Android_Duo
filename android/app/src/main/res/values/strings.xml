@@ -1,3 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="launcher_title">Oblivion Duo</string>
+    <string name="launcher_version">v%1$s</string>
+    <string name="launcher_credits">Credits</string>
+    <string name="launcher_credit_details">Toby Tomkinson\nOriginal Android port\n\nstaboness\nDual screen compatibility &amp; design</string>
+    <string name="launcher_game_files">Game files</string>
+    <string name="launcher_folder_help">Choose the folder containing your PC copy of Oblivion.</string>
+    <string name="launcher_select_folder">Select folder</string>
+    <string name="launcher_folder_type_error">Choose a folder on internal storage or an SD card.</string>
+    <string name="launcher_saves_settings">Saved games</string>
+    <string name="launcher_choose_saves">Choose saves folder</string>
+    <string name="launcher_reset_saves">Use default folder</string>
+    <string name="launcher_ready">Ready to play</string>
+    <string name="launcher_preparing_saves">Preparing saved games…</string>
+    <string name="launcher_saves_error">Could not open the saves folder. %1$s</string>
+    <string name="launcher_write_error">Could not write the settings. %1$s</string>
+    <string name="launcher_display_settings">Display</string>
+    <string name="launcher_display_auto">Use second screen</string>
+    <string name="launcher_display_single">Single-screen mode</string>
+    <string name="launcher_display_detected">Second screen detected</string>
+    <string name="launcher_display_missing">Waiting for a second screen</string>
+    <string name="launcher_duo_settings">Duo Settings</string>
+    <string name="launcher_hud_theme">Theme</string>
+    <string name="launcher_themes_unavailable">Theme archive unavailable</string>
+    <string name="launcher_graphics_settings">Graphics</string>
+    <string name="launcher_control_settings">Controls</string>
+    <string name="launcher_emulator_input">Keyboard &amp; mouse (emulator)</string>
+    <string name="launcher_play">Play</string>
+    <string name="launcher_settings">Settings</string>
+    <string name="launcher_settings_here">Settings here</string>
+    <string name="launcher_back">Back</string>
+    <string name="launcher_group_open">▾  %1$s</string>
+    <string name="launcher_group_closed">▸  %1$s</string>
+    <string name="launcher_expanded">Expanded</string>
+    <string name="launcher_collapsed">Collapsed</string>
 </resources>

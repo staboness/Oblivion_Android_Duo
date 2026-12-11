@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?android:attr/colorControlHighlight">
+    <item>
+        <layer-list>
+            <item android:drawable="@drawable/launcher_rounded_paper" />
+            <item
+                android:width="14dp"
+                android:height="14dp"
+                android:end="10dp"
+                android:gravity="end|center_vertical">
+                <vector
+                    android:width="14dp"
+                    android:height="14dp"
+                    android:viewportWidth="14"
+                    android:viewportHeight="14">
+                    <path
+                        android:fillColor="@color/launcher_accent"
+                        android:pathData="M2,5 L7,10 L12,5 Z" />
+                </vector>
+            </item>
+        </layer-list>
+    </item>
+</ripple>

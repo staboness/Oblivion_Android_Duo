@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oblivion Duo HUD</title>
+  <link rel="stylesheet" href="hud.css">
+  <link rel="stylesheet" href="journal.css">
+  <link rel="stylesheet" href="theme.css">
+  <script src="hud.js" defer></script>
+  <script src="journal.js" defer></script>
+</head>
+<body>
+  <main>
+    <div id="live-layout">
+    <div id="hud-placeholder" role="status">
+      <h1>Oblivion Duo</h1>
+    </div>
+
+    <div id="game-hud" hidden>
+      <div id="compass" class="compass" role="img" aria-label="Compass unavailable">
+        <div id="compass-ticks" aria-hidden="true"></div>
+        <div class="compass-marker" aria-hidden="true"></div>
+      </div>
+
+      <section class="vitals" aria-label="Player resources">
+        <div class="vital health">
+          <div class="vital-label"><span>Health</span><output></output></div>
+          <div class="meter"><div class="meter-fill"></div></div>
+        </div>
+        <div class="vital magicka">
+          <div class="vital-label"><span>Magicka</span><output></output></div>
+          <div class="meter"><div class="meter-fill"></div></div>
+        </div>
+        <div class="vital fatigue">
+          <div class="vital-label"><span>Fatigue</span><output></output></div>
+          <div class="meter"><div class="meter-fill"></div></div>
+        </div>
+      </section>
+
+      <section class="equipment" aria-label="Equipped weapon and active spell">
+        <div class="item">
+          <span class="icon">
+            <span class="symbol" aria-hidden="true">⚔︎</span>
+            <img alt="" hidden>
+          </span>
+          <div class="item-label"><span>Weapon</span><strong></strong></div>
+        </div>
+        <div class="item">
+          <span class="icon">
+            <span class="symbol" aria-hidden="true">✦</span>
+            <img alt="" hidden>
+          </span>
+          <div class="item-label"><span>Spell</span><strong></strong></div>
+        </div>
+      </section>
+    </div>
+    </div>
+    <section id="duo-journal" aria-label="Character journal" hidden>
+      <header class="journal-resources" aria-label="Player resources">
+        <span class="health">Health <output>—</output></span>
+        <span class="magicka">Magicka <output>—</output></span>
+        <span class="fatigue">Fatigue <output>—</output></span>
+      </header>
+      <nav id="journal-sections" aria-label="Journal sections" class="journal-sections"></nav>
+      <nav id="journal-pages" aria-label="Section tabs" class="journal-pages"></nav>
+      <div id="journal-content" class="journal-content">
+        <div id="journal-rows" class="journal-rows"></div>
+        <div id="journal-map" class="journal-map" hidden>
+          <div id="journal-map-layer" class="journal-map-layer">
+            <img id="journal-map-image" alt="" draggable="false" hidden>
+            <div id="journal-markers"></div>
+          </div>
+          <div id="journal-map-label" class="journal-map-label"></div>
+          <div class="journal-zoom">
+            <button type="button" data-scale="out" aria-label="Zoom out">−</button>
+            <button type="button" data-scale="in" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <aside id="journal-detail" class="journal-detail" aria-label="Selection details" hidden></aside>
+      </div>
+      <footer class="journal-footer">
+        <span id="journal-hints"></span>
+        <button id="journal-close" type="button">Close</button>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

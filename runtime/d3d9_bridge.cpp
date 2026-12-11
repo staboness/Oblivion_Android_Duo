@@ -49,6 +49,13 @@ void *com_host(uint32_t g) {
     return g_objs[id];
 }
 
+void *com_host_if(uint32_t g, int iface) {
+    if (!g || M32(g) != g_ifaces[iface].vtbl || M32(g + 8) != static_cast<uint32_t>(iface)) return nullptr;
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    uint32_t id = M32(g + 4);
+    return id < g_objs.size() ? g_objs[id] : nullptr;
+}
+
 uint32_t com_wrap(void *host, int iface) {
     if (!host) return 0;
     std::lock_guard<std::recursive_mutex> l(g_lock);
@@ -385,6 +392,9 @@ void B_IDirect3DDevice9_Reset(CPU *c) {
     D3DPRESENT_PARAMETERS pp;
     pp_from_guest(ARG(1), &pp);
     { extern void hud_screen_reset(void); hud_screen_reset(); }
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    { extern void oblivion_journal_release_render_target(); oblivion_journal_release_render_target(); }
+#endif
     rt_host_affinity_begin();
     HRESULT hr = d->Reset(&pp);
     rt_host_affinity_end();
@@ -449,6 +459,12 @@ void B_IDirect3DDevice9_Present(CPU *c) {
     if (g_d3d_trace) fprintf(stderr, "D3D %d Present\n", g_frame);
     extern void touch_draw(IDirect3DDevice9 *d);
     touch_draw(d);
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    if (c->fs_base == GUEST_TEB_BASE) {
+        extern void oblivion_hud_frame(CPU *);
+        oblivion_hud_frame(c);
+    }
+#endif
     { extern void hud_screen_present(IDirect3DDevice9 *); hud_screen_present(d); }
     RECT vr = view_rect();
     const RECT *dst = ARG(2) ? (const RECT *)GPTR(ARG(2)) : (vr.left || vr.top) ? &vr : nullptr;

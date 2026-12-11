@@ -6,10 +6,12 @@
 //
 // Enabled automatically when the device rejects DXT1, or with LB_BCEMU=1.
 #include "d3d9_bridge.h"
+#include <cstring>
 #include <functional>
 #include <map>
 #include <mutex>
 #include <tuple>
+#include <vector>
 
 namespace {
 bool g_decided, g_emulate;
@@ -96,6 +98,58 @@ void decode_rect(D3DFORMAT f, const BcLevel &lv, const RECT &r, uint8_t *host, I
     }
 }
 } // namespace
+
+bool decode_dds_icon(const uint8_t *data, size_t size, std::vector<int32_t> &result) {
+    if (size < 128 || std::memcmp(data, "DDS ", 4) != 0) return false;
+    auto read32 = [data](size_t offset) {
+        uint32_t value;
+        std::memcpy(&value, data + offset, sizeof value);
+        return value;
+    };
+    if (read32(4) != 124 || read32(76) != 32) return false;
+    uint32_t width = read32(16), height = read32(12), flags = read32(80), format = read32(84);
+    if (!width || !height || width > 2048 || height > 2048) return false;
+    const uint8_t *src = data + 128;
+    size_t available = size - 128;
+    result.resize(2 + width * height);
+    result[0] = width;
+    result[1] = height;
+
+    if ((flags & 4) && is_dxt(format)) {
+        auto dxt = static_cast<D3DFORMAT>(format);
+        uint32_t block = block_bytes(dxt);
+        if (available < (width + 3) / 4 * ((height + 3) / 4) * block) return false;
+        uint8_t *pixels = reinterpret_cast<uint8_t *>(result.data() + 2);
+        for (uint32_t y = 0; y < height; y += 4) {
+            for (uint32_t x = 0; x < width; x += 4, src += block) {
+                decode_block(dxt, src, pixels + (y * width + x) * 4, width * 4, width - x, height - y);
+            }
+        }
+        return true;
+    }
+
+    uint32_t bits = read32(88);
+    if (!(flags & 0x40) || (bits != 16 && bits != 24 && bits != 32)) return false;
+    uint32_t bytes = bits / 8;
+    uint32_t pitch = (read32(8) & 8) ? read32(20) : width * bytes;
+    if (pitch < width * bytes || pitch > available / height) return false;
+    uint32_t masks[] = {read32(92), read32(96), read32(100), read32(104)};
+    auto channel = [](uint32_t pixel, uint32_t mask, uint32_t missing) -> uint32_t {
+        if (!mask) return missing;
+        unsigned shift = __builtin_ctz(mask);
+        return static_cast<uint32_t>(uint64_t((pixel & mask) >> shift) * 255 / (mask >> shift));
+    };
+    for (uint32_t y = 0; y < height; ++y) {
+        for (uint32_t x = 0; x < width; ++x) {
+            uint32_t pixel = 0;
+            std::memcpy(&pixel, src + y * pitch + x * bytes, bytes);
+            result[2 + y * width + x] = static_cast<int32_t>(channel(pixel, masks[0], 0) << 16
+                    | channel(pixel, masks[1], 0) << 8 | channel(pixel, masks[2], 0)
+                    | channel(pixel, masks[3], 255) << 24);
+        }
+    }
+    return true;
+}
 
 bool bc_emulating(IDirect3D9 *d3d) {
     if (!g_decided && d3d) {

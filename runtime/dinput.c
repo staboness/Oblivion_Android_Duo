@@ -71,6 +71,27 @@ void input_kbm_poll(uint8_t keys[256], int *mdx, int *mdy, int *wheel, uint8_t m
 #endif
 uint32_t dinput_dik_of(int sdl_scancode) { return dik_of((SDL_Scancode)sdl_scancode); }
 
+static void mouse_state(int *x, int *y, int *wheel, uint8_t buttons[3]) {
+    Uint32 pressed = SDL_GetRelativeMouseState(x, y);
+    *wheel = 0;
+    memset(buttons, 0, 3);
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    extern int oblivion_journal_owns_pad(void);
+    if (oblivion_journal_owns_pad()) { *x = *y = 0; return; }
+#endif
+#ifdef GAME_OBLIVION
+    uint8_t keys[256] = {0};
+    int dx, dy;
+    input_kbm_poll(keys, &dx, &dy, wheel, buttons, 1);
+    *x += dx;
+    *y += dy;
+#endif
+    /* DirectInput orders buttons left, right, middle. SDL orders left, middle, right. */
+    static const Uint8 sdl_buttons[] = {SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT, SDL_BUTTON_MIDDLE};
+    for (int i = 0; i < 3; i++)
+        buttons[i] = ((pressed & SDL_BUTTON(sdl_buttons[i])) || buttons[i]) ? 0x80 : 0;
+}
+
 /* ---------------- IDirectInputDevice8A ---------------- */
 SHIM(dev_QueryInterface) { if (ARG(2)) M32(ARG(2)) = ARG(0); hcom_addref(ARG(0)); RET(0, 3); }
 SHIM(dev_AddRef) { RET(hcom_addref(ARG(0)), 1); }
@@ -115,19 +136,14 @@ SHIM(dev_GetDeviceState) {
         }
 #endif
     } else {
-        int x, y;
-        Uint32 b = SDL_GetRelativeMouseState(&x, &y);
-        int wheel = 0;
-        uint8_t vb[3] = {0, 0, 0};
-#ifdef GAME_OBLIVION
-        { uint8_t vk[256] = {0}; int dx, dy;
-          input_kbm_poll(vk, &dx, &dy, &wheel, vb, 1); x += dx; y += dy; }
-#endif
+        int x, y, wheel;
+        uint8_t buttons[3];
+        mouse_state(&x, &y, &wheel, buttons);
         M32(p) = (uint32_t)x;
         M32(p + 4) = (uint32_t)y;
         M32(p + 8) = (uint32_t)wheel;
         for (int i = 0; i < 3 && 12 + (uint32_t)i < n; i++)
-            M8(p + 12 + i) = ((b & SDL_BUTTON(i + 1)) || vb[i]) ? 0x80 : 0;
+            M8(p + 12 + i) = buttons[i];
     }
     RET(0, 3);
 }
@@ -169,13 +185,9 @@ SHIM(dev_GetDeviceData) {
     }
 #ifdef GAME_OBLIVION
     if (d->kind == DEV_MOUSE) {  /* buffered mouse: DIMOFS_X 0, Y 4, Z 8, BUTTON0.. 12+ */
-        int x, y, w = 0, dx = 0, dy = 0;
-        uint8_t vb[3] = {0}, vk[256] = {0};
-        Uint32 bs = SDL_GetRelativeMouseState(&x, &y);
-        input_kbm_poll(vk, &dx, &dy, &w, vb, 1);
-        x += dx; y += dy;
+        int x, y, w;
         uint8_t cur[3];
-        for (int i = 0; i < 3; i++) cur[i] = ((bs & SDL_BUTTON(i + 1)) || vb[i]) ? 0x80 : 0;
+        mouse_state(&x, &y, &w, cur);
         struct { uint32_t ofs; int32_t val; } ev[6];
         int ne = 0;
         if (x) ev[ne++] = (typeof(ev[0])){0, x};

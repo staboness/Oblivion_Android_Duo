@@ -145,6 +145,9 @@ extern "C" int platform_text_input(int toggle);
 extern "C" void input_mouse_add(float dx, float dy);
 extern "C" void input_mouse_tap(void);
 #endif
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+bool oblivion_hud_hides_touch_overlay(void);
+#endif
 extern "C" void touch_handle_event(const SDL_Event *e) {
     if (!available()) return;
     bool on = enabled();
@@ -186,6 +189,9 @@ extern "C" void touch_handle_event(const SDL_Event *e) {
         button_pos(k_kbd, &kx, &ky);
         float dx = (x - kx) * g_aspect, dy = y - ky, r = k_kbd.r * 1.4f;
         bool kbd = dx * dx + dy * dy < r * r;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+        if (kbd && oblivion_hud_hides_touch_overlay()) kbd = false;
+#endif
         if (!kbd && !on) return;
         for (auto &g : g_fingers) if (!g.used) { f = &g; break; }
         if (!f) return;
@@ -258,6 +264,9 @@ void quad(Vtx *v, float cx, float cy, float r, float w, float h, uint32_t color)
 
 void touch_draw(IDirect3DDevice9 *d) {
     if (!available()) return;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    if (oblivion_hud_hides_touch_overlay()) return;
+#endif
     bool on = enabled();
     IDirect3DSurface9 *bb = nullptr, *old = nullptr;
     if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb))) return;

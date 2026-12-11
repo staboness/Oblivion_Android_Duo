@@ -12,6 +12,7 @@ extern "C" {
 // Guest COM objects: { vtable, host id }, vtables are arrays of thunks.
 void com_register_iface(int iface, const char *name, const ShimFn *fns, int n);
 void *com_host(uint32_t guest);
+void *com_host_if(uint32_t guest, int iface);
 uint32_t com_wrap(void *host, int iface);
 void com_QueryInterface(CPU *c);
 void com_AddRef(CPU *c);
