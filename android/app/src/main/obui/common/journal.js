@@ -8,21 +8,16 @@
     ['All', 'Target', 'Touch', 'Self', 'Active Effects'],
     ['Local Map', 'World Map', 'Active Quest', 'Current Quests', 'Completed'],
   ];
-  const controlHints = [
-    '↑ ↓  Sections   ·   ← →  Tabs   ·   Enter  Confirm',
-    'A  Confirm   ·   B  Back   ·   X  Inspect   ·   Y  Next tab',
-    'B  Confirm   ·   A  Back   ·   Y  Inspect   ·   X  Next tab',
-    '×  Confirm   ·   ○  Back   ·   □  Inspect   ·   △  Next tab',
-    '',
-  ];
+  const inventoryColumns = [['armor', 'Armor'], ['damage', 'Damage'], ['weight', 'Weight'], ['value', 'Value']];
+  const magicColumns = [['power', 'Power'], ['duration', 'Time', 'Duration'], ['magicka', 'Cost', 'Magicka cost']];
   const journal = document.getElementById('duo-journal');
   const live = document.getElementById('live-layout');
   const sections = document.getElementById('journal-sections');
   const pages = document.getElementById('journal-pages');
+  const list = document.getElementById('journal-list');
+  const columnHeader = document.getElementById('journal-columns');
   const rows = document.getElementById('journal-rows');
   const detail = document.getElementById('journal-detail');
-  const hints = document.getElementById('journal-hints');
-  const close = document.getElementById('journal-close');
   const map = document.getElementById('journal-map');
   const mapLayer = document.getElementById('journal-map-layer');
   const mapImage = document.getElementById('journal-map-image');
@@ -33,10 +28,17 @@
   let state = {};
   let rowFingerprint = '';
   let mapPath = '';
+  let mapContentHeight = 1;
+  let playerBearing = -1;
   let scale = 1, offsetX = 0, offsetY = 0;
   let moved = false;
   let markerTarget;
   const pointers = new Map();
+
+  // Keep the shared tab atlas ready even when the journal starts hidden.
+  const tabAtlas = new Image();
+  tabAtlas.src = texture('Menus\\Shared\\all_tabs_icons.dds');
+  sections.style.setProperty('--tab-atlas', 'url("' + tabAtlas.src + '")');
 
   window.addEventListener('message', event => {
     if (event.data !== 'oblivion-duo-journal' || event.ports.length !== 1 || port) return;
@@ -58,6 +60,17 @@
     return element;
   }
 
+  function sectionTab(name, index) {
+    const tab = button('', 1, index, state.section === index);
+    const icon = document.createElement('span');
+    icon.className = 'journal-tab-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.textContent = name;
+    tab.append(icon, label);
+    return tab;
+  }
+
   function cleanText(value) {
     return (value || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/?[A-Za-z][^>]*>/g, '').trim();
   }
@@ -66,11 +79,38 @@
     return '/journal-texture/' + encodeURIComponent(path);
   }
 
+  function columnsForPage() {
+    if (state.section === 1) {
+      const { page } = state;
+      return inventoryColumns.filter(([key]) => {
+        if (key === 'armor') return page === 1 || page === 3;
+        if (key === 'damage') return page === 1 || page === 2;
+        return true;
+      });
+    }
+    if (state.section === 2) return state.page === 5 ? magicColumns.slice(0, 2) : magicColumns;
+    return [];
+  }
+
   function renderRows() {
     const data = state.rows || [];
     const key = JSON.stringify([state.section, state.page, data, !!state.modal]);
     if (key !== rowFingerprint) {
       rowFingerprint = key;
+      const columns = columnsForPage();
+      list.style.setProperty('--journal-column-count', columns.length);
+      columnHeader.hidden = !columns.length || !data.length;
+      columnHeader.replaceChildren();
+      if (!columnHeader.hidden) {
+        const name = state.section === 1 ? 'Item' : state.page === 5 ? 'Effect' : 'Spell';
+        const captions = [['name', name], ...columns];
+        for (const [, caption, fullName] of captions) {
+          const heading = document.createElement('span');
+          heading.textContent = caption;
+          if (fullName) heading.title = fullName;
+          columnHeader.append(heading);
+        }
+      }
       rows.replaceChildren();
       if (!data.length) {
         const empty = document.createElement('p');
@@ -80,22 +120,55 @@
       }
       data.forEach((value, index) => {
         const line = button('', 3, index, false);
-        line.className = 'journal-row';
+        line.className = columns.length ? 'journal-row journal-row-columns' : 'journal-row';
+        const title = document.createElement('span');
+        title.className = 'journal-row-title';
         if (value.icon) {
           const image = new Image();
           image.alt = '';
-          image.loading = 'lazy';
+          // Start the first screen immediately, even before the list is laid out.
+          if (index < 10) {
+            image.fetchPriority = 'high';
+            image.decoding = 'sync';
+          } else {
+            image.loading = 'lazy';
+          }
           image.src = texture(value.icon);
           image.onerror = () => { image.hidden = true; };
-          line.append(image);
+          title.append(image);
         }
         const label = document.createElement('span');
         label.textContent = cleanText(value.name);
-        line.append(label);
-        const info = document.createElement('small');
-        info.textContent = [value.equipped ? 'Equipped' : '', cleanText(value.detail).split('\n').slice(0, 3).join('\n')]
-          .filter(Boolean).join('\n');
-        if (info.textContent) line.append(info);
+        const count = cleanText(value.count);
+        if (count) {
+          const quantity = document.createElement('small');
+          quantity.className = 'journal-item-count';
+          quantity.textContent = '×' + count;
+          label.append(quantity);
+        }
+        if (value.equipped) {
+          const status = document.createElement('small');
+          status.className = 'journal-equipped';
+          status.textContent = 'Equipped';
+          label.append(status);
+        }
+        title.append(label);
+        line.append(title);
+        if (columns.length) {
+          const accessible = [cleanText(value.name), count ? `Quantity ${count}` : '', value.equipped ? 'Equipped' : ''];
+          for (const [field, caption, fullName] of columns) {
+            const cell = document.createElement('small');
+            cell.textContent = cleanText(value[field]) || '-';
+            line.append(cell);
+            accessible.push(`${fullName || caption} ${cell.textContent}`);
+          }
+          line.setAttribute('aria-label', accessible.filter(Boolean).join(', '));
+        } else {
+          const info = document.createElement('small');
+          const summary = cleanText(value.detail).split('\n').slice(0, 3).join('\n');
+          info.textContent = summary || (state.section === 0 ? '-' : '');
+          if (info.textContent) line.append(info);
+        }
         rows.append(line);
       });
     }
@@ -109,38 +182,76 @@
     if (focused && state.focus !== state.previousFocus) focused.scrollIntoView({ block: 'nearest' });
   }
 
+  function drawMapMarker(marker, index) {
+    const pin = button('', 3, index, index === state.selected);
+    pin.className = 'map-marker' + (marker.player ? ' player' : '') + (index === state.focus ? ' focused' : '');
+    pin.style.left = (marker.x * 100) + '%';
+    pin.style.top = (marker.y * 100) + '%';
+    pin.dataset.marker = index;
+    pin.title = marker.name;
+    pin.setAttribute('aria-label', marker.name);
+
+    const source = new Image();
+    source.alt = '';
+    source.draggable = false;
+    const angle = marker.angle ?? (marker.player && playerBearing >= 0 ? playerBearing * Math.PI / 180 : 0);
+    if (marker.crop || marker.tint) {
+      const sprite = document.createElement('canvas');
+      if (angle) sprite.style.transform = `rotate(${angle}rad)`;
+      source.onload = () => {
+        const [left, top] = marker.crop || [0, 0];
+        const width = marker.crop ? 32 : source.naturalWidth;
+        const height = marker.crop ? 32 : source.naturalHeight;
+        sprite.width = width;
+        sprite.height = height;
+        const context = sprite.getContext('2d');
+        context.drawImage(source, left, top, width, height, 0, 0, width, height);
+        if (marker.tint) {
+          context.globalCompositeOperation = 'multiply';
+          context.fillStyle = `rgb(${marker.tint.join(',')})`;
+          context.fillRect(0, 0, width, height);
+          context.globalCompositeOperation = 'destination-in';
+          context.drawImage(source, left, top, width, height, 0, 0, width, height);
+        }
+        pin.append(sprite);
+      };
+    } else {
+      if (angle) source.style.transform = `rotate(${angle}rad)`;
+      pin.append(source);
+    }
+    if (marker.icon) source.src = texture(marker.icon);
+    return pin;
+  }
+
   function drawMap() {
     const key = state.mapRevision ? '/journal-local/' + state.mapRevision : state.map ? texture(state.map) : '';
     if (key !== mapPath) {
       mapPath = key;
-      mapImage.hidden = !key;
+      mapContentHeight = 1;
+      mapImage.hidden = true;
       if (key) mapImage.src = key;
       else mapImage.removeAttribute('src');
     }
-    mapLabel.textContent = state.location || '';
-    mapMarkers.replaceChildren(...state.rows.map((marker, index) => {
-      const pin = button(marker.player ? '▲' : marker.action ? '◆' : '◇', 3, index, index === state.selected);
-      pin.className = 'map-marker' + (index === state.focus ? ' focused' : '');
-      pin.style.left = (marker.x * 100) + '%';
-      pin.style.top = (marker.y * 100) + '%';
-      pin.dataset.marker = index;
-      pin.title = marker.name;
-      pin.setAttribute('aria-label', marker.name);
-      return pin;
-    }));
+    mapLabel.textContent = cleanText(state.rows[state.selected]?.name || state.location);
+    mapMarkers.replaceChildren(...state.rows.map(drawMapMarker));
     transformMap();
   }
 
   function renderDetail() {
     const entry = state.rows[state.selected];
-    detail.hidden = !entry;
+    const condition = cleanText(entry?.condition);
+    let summary = entry?.detail;
+    if (state.section === 1) summary = condition && condition !== '-' ? 'Condition ' + condition : '';
+    if (state.section === 2) summary = '';
+    const description = entry && [summary, state.detail].map(cleanText).filter(Boolean).join('\n');
+    detail.hidden = !entry || (!description && state.section === 1);
     detail.replaceChildren();
-    if (!entry) return;
+    if (detail.hidden) return;
     const title = document.createElement('strong');
     title.textContent = cleanText(entry.name);
-    const description = document.createElement('p');
-    description.textContent = cleanText(state.detail || entry.detail);
-    detail.append(title, description);
+    const body = document.createElement('p');
+    body.textContent = description || '-';
+    detail.append(title, body);
   }
 
   window.renderDuoJournal = next => {
@@ -154,7 +265,7 @@
       return;
     }
     if (previous.section !== state.section || previous.page !== state.page || previous.modal !== state.modal) {
-      sections.replaceChildren(...sectionNames.map((name, index) => button(name, 1, index, state.section === index)));
+      sections.replaceChildren(...sectionNames.map(sectionTab));
       pages.replaceChildren(...pageNames[state.section].map((name, index) => button(name, 2, index + 1, state.page === index + 1)));
       rows.scrollTop = 0;
       if (previous.section !== state.section || previous.page !== state.page) {
@@ -163,21 +274,18 @@
     }
     const isMap = state.section === 3 && state.page <= 2;
     map.hidden = !isMap;
-    rows.hidden = isMap;
+    list.hidden = isMap;
     if (isMap) drawMap();
     else {
       state.previousFocus = previous.focus;
       renderRows();
     }
-    renderDetail();
-    const waiting = state.modal || (state.selected >= 0 && state.rows[state.selected]?.action);
-    hints.textContent = waiting ? 'Confirm on the top screen' : controlHints[state.layout] || '';
-    close.disabled = !!state.modal;
-    const closeGlyph = ['Tab', 'B', 'A', '○'][state.layout];
-    close.textContent = closeGlyph && !waiting ? closeGlyph + '  Close' : 'Close';
+    if (isMap) detail.hidden = true;
+    else renderDetail();
   };
 
   window.updateJournalResources = values => {
+    playerBearing = values[6];
     resources.forEach((output, index) => {
       const current = values[index * 2];
       const maximum = values[index * 2 + 1];
@@ -185,20 +293,44 @@
     });
   };
 
-  close.addEventListener('click', event => send(5, 0, event));
   mapImage.onerror = () => { mapImage.hidden = true; };
+  mapImage.onload = () => {
+    mapContentHeight = state.map ? paintedMapHeight() : 1;
+    mapImage.hidden = false;
+    transformMap();
+  };
+
+  function paintedMapHeight() {
+    // The world DDS can have solid black padding below the artwork.
+    const strip = document.createElement('canvas');
+    strip.width = Math.min(64, mapImage.naturalWidth);
+    strip.height = mapImage.naturalHeight;
+    const context = strip.getContext('2d', { willReadFrequently: true });
+    context.drawImage(mapImage, 0, 0, strip.width, strip.height);
+    const pixels = context.getImageData(0, 0, strip.width, strip.height).data;
+    const stride = strip.width * 4;
+    for (let row = strip.height - 1; row >= 0; --row) {
+      for (let i = row * stride; i < (row + 1) * stride; i += 4) {
+        if (pixels[i + 3] && (pixels[i] || pixels[i + 1] || pixels[i + 2])) return (row + 1) / strip.height;
+      }
+    }
+    return 1;
+  }
 
   function transformMap() {
     const aspect = state.mapAspect || 1;
-    const width = Math.min(map.clientWidth, map.clientHeight * aspect);
-    const height = width / aspect;
+    const width = Math.max(map.clientWidth, map.clientHeight * aspect / mapContentHeight);
+    const height = width * mapContentHeight / aspect;
     mapLayer.style.width = width + 'px';
     mapLayer.style.height = height + 'px';
+    // Keep the engine's marker coordinates aligned with the full map texture.
+    mapImage.style.height = mapMarkers.style.height = (100 / mapContentHeight) + '%';
     const extraX = Math.max(0, width * scale - map.clientWidth) / 2;
     const extraY = Math.max(0, height * scale - map.clientHeight) / 2;
     offsetX = Math.max(-extraX, Math.min(extraX, offsetX));
     offsetY = Math.max(-extraY, Math.min(extraY, offsetY));
     mapLayer.style.transform = 'translate(-50%, -50%) translate(' + offsetX + 'px, ' + offsetY + 'px) scale(' + scale + ')';
+    mapLayer.style.setProperty('--pin-scale', 1 / scale);
   }
   new ResizeObserver(transformMap).observe(map);
 

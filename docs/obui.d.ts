@@ -1,0 +1,97 @@
+// Oblivion Duo · OBUI format 1
+// Editor declarations only. Use a triple-slash reference from your theme source.
+// No JavaScript package or global Obui object is created.
+
+declare namespace Obui {
+  interface Manifest {
+    formatVersion: 1;
+    id: string;
+    name: string;
+  }
+
+  type Vitals = [
+    health: number, maxHealth: number,
+    magicka: number, maxMagicka: number,
+    fatigue: number, maxFatigue: number,
+    bearingDegrees: number
+  ];
+
+  type Hud = { ready: false } | {
+    ready: true;
+    values: Vitals;
+    weapon: string;
+    spell: string;
+  };
+
+  /** 0 = weapon, 1 = spell. Empty source clears the slot. */
+  type IconSlot = 0 | 1;
+  type IconSource = "" | `data:image/png;base64,${string}`;
+
+  /** Character, Inventory, Magic, Map & Quests. */
+  type Section = 0 | 1 | 2 | 3;
+  type Page = 1 | 2 | 3 | 4 | 5;
+  /** Keyboard/mouse, Xbox, Switch, PlayStation, touch. */
+  type Layout = 0 | 1 | 2 | 3 | 4;
+
+  interface Row {
+    name: string;
+    detail: string;
+    icon: string;
+    action?: true;
+    equipped?: true;
+    // These are formatted strings. "0" and a missing field are different.
+    count?: string;
+    condition?: string;
+    armor?: string;
+    damage?: string;
+    weight?: string;
+    value?: string;
+    power?: string;
+    duration?: string;
+    magicka?: string;
+    // Map markers only.
+    player?: true;
+    x?: number;
+    y?: number;
+    crop?: [left: number, top: number];
+    tint?: [red: number, green: number, blue: number];
+    angle?: number;
+  }
+
+  interface OpenJournal {
+    section: Section;
+    page: Page;
+    layout: Layout;
+    generation: number;
+    selected: number;
+    focus: number;
+    rows: Row[];
+    detail: string;
+    map: string;
+    mapRevision: number;
+    mapAspect?: number;
+    location: string;
+    modal: number;
+    prompt: string;
+    answers: string[];
+    amount?: number;
+  }
+
+  /** Android sends {} on close. Test state.section !== undefined. */
+  type Journal = { section?: never } | OpenJournal;
+
+  /** Send JSON.stringify(command) to the transferred MessagePort. */
+  type Command =
+    | [op: 1, section: Section, generation: number, touch: boolean]
+    | [op: 2, page: Page, generation: number, touch: boolean]
+    | [op: 3, rowIndex: number, generation: number, touch: boolean]
+    | [op: 5, unused: 0, generation: number, touch: boolean];
+}
+
+interface Window {
+  updateHud: (state: Obui.Hud) => void;
+  updateIcon: (slot: Obui.IconSlot, source: Obui.IconSource) => void;
+  renderDuoJournal?: (state: Obui.Journal) => void;
+  /** Shared theme helper called by hud.js, never by Android directly. */
+  updateJournalResources?: (values: Obui.Vitals) => void;
+}

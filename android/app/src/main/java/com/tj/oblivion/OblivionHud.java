@@ -58,6 +58,7 @@ final class OblivionHud extends Presentation {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         configureDisplay(getWindow());
+        iconsWorker.execute(icons::prepare);
         content = new FrameLayout(getContext());
         content.setBackgroundColor(pack.appearance.paper(getContext()));
         web = new WebView(getContext());
@@ -90,7 +91,8 @@ final class OblivionHud extends Presentation {
                             }
                             view.evaluateJavascript("typeof window.renderDuoJournal === 'function'", journalReady -> {
                                 if (view != web || !"true".equals(journalReady)) return;
-                                journal = new DuoJournal(owner, getWindow(), view, pack.appearance);
+                                journal = new DuoJournal(owner, getWindow(), view, pack.appearance,
+                                        path -> iconsWorker.execute(() -> icons.loadPng(path)));
                                 if (watching) journal.start();
                             });
                             startWatching();
@@ -209,8 +211,10 @@ final class OblivionHud extends Presentation {
     private void requestIcon(int slot, String path) {
         if (path.equals(iconPaths[slot])) return;
         iconPaths[slot] = path;
-        showIcon(slot, "");
-        if (path.isEmpty()) return;
+        if (path.isEmpty()) {
+            showIcon(slot, "");
+            return;
+        }
         iconsWorker.execute(() -> {
             String icon = icons.load(path);
             ui.post(() -> {

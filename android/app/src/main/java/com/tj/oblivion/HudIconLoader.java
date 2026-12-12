@@ -3,64 +3,105 @@ package com.tj.oblivion;
 import android.graphics.Bitmap;
 import android.util.Base64;
 import android.util.LruCache;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.zip.InflaterInputStream;
 
-/** Reads the icons from the player's Data directory on the HUD worker. */
+/** Shared by the HUD worker and WebView's background resource requests. */
 final class HudIconLoader {
     private static final int MAX_DDS_SIZE = 8 * 1024 * 1024;
+    private static final byte[] MISSING = new byte[0];
     private final File data;
-    private final LruCache<String, String> cache = new LruCache<String, String>(512 * 1024) {
-        @Override protected int sizeOf(String key, String value) { return key.length() + value.length(); }
+    private final ConcurrentHashMap<String, FutureTask<byte[]>> loading = new ConcurrentHashMap<>();
+    private final LruCache<String, byte[]> cache = new LruCache<String, byte[]>(2 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, byte[] png) { return 2 * key.length() + png.length + 64; }
     };
+    private File textures;
     private Map<String, BsaEntry> archiveIndex;
 
     HudIconLoader(File gameFolder) {
         data = findChild(gameFolder, "Data");
     }
 
-    synchronized String load(String path) {
+    String load(String path) {
+        byte[] png = loadPng(path);
+        return png.length == 0 ? "" : "data:image/png;base64," + Base64.encodeToString(png, Base64.NO_WRAP);
+    }
+
+    byte[] loadPng(String path) {
         String key = texturePath(path);
-        if (key.isEmpty() || data == null || Thread.currentThread().isInterrupted()) return "";
-        String cached = cache.get(key);
+        if (key.isEmpty() || data == null || Thread.currentThread().isInterrupted()) return MISSING;
+        byte[] cached = cache.get(key);
         if (cached != null) return cached;
-        String icon = "";
+        // A visible row and its prefetch may race. Only decode that path once.
+        FutureTask<byte[]> task = loading.computeIfAbsent(key, k -> new FutureTask<>(() -> decode(k)));
+        task.run();
+        try {
+            return task.get();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return MISSING;
+        } catch (ExecutionException failed) {
+            if (failed.getCause() instanceof Error) throw (Error) failed.getCause();
+            throw new IllegalStateException("Could not decode " + key, failed.getCause());
+        } finally {
+            if (task.isDone()) loading.remove(key, task);
+        }
+    }
+
+    private byte[] decode(String key) {
+        byte[] icon = MISSING;
         try {
             byte[] dds = readDds(key);
             int[] decoded = dds == null ? null : decodeDds(dds);
             if (decoded != null) {
-                Bitmap bitmap = Bitmap.createBitmap(decoded, 2, decoded[0], decoded[0], decoded[1], Bitmap.Config.ARGB_8888);
-                try (ByteArrayOutputStream png = new ByteArrayOutputStream()) {
-                    if (bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)) {
-                        icon = "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP);
-                    }
-                } finally {
-                    bitmap.recycle();
-                }
+                byte[] png = encodePng(decoded);
+                if (png != null) icon = png;
             }
         } catch (IOException ignored) {
             // Optional icons can be missing or supplied by unsupported mod archives.
+            return MISSING;
         }
-        cache.put(key, icon);
+        // A world map must never evict the entire icon set.
+        if (icon.length <= 512 * 1024) cache.put(key, icon);
         return icon;
     }
 
+    static byte[] encodePng(int[] pixels) {
+        Bitmap bitmap = Bitmap.createBitmap(pixels, 2, pixels[0], pixels[0], pixels[1], Bitmap.Config.ARGB_8888);
+        try {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            return bitmap.compress(Bitmap.CompressFormat.PNG, 100, output) ? output.toByteArray() : null;
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
     private byte[] readDds(String path) throws IOException {
-        File loose = data;
-        for (String part : path.split("/")) {
-            loose = findChild(loose, part);
-            if (loose == null) break;
+        prepare();
+        File loose = textures;
+        if (loose != null) {
+            for (String part : path.substring("textures/".length()).split("/")) {
+                loose = findChild(loose, part);
+                if (loose == null) break;
+            }
         }
         if (loose != null && loose.isFile() && loose.length() <= MAX_DDS_SIZE
                 && loose.getCanonicalPath().startsWith(data.getCanonicalPath() + File.separator)) {
@@ -70,7 +111,6 @@ final class HudIconLoader {
                 return bytes;
             }
         }
-        if (archiveIndex == null) indexArchives();
         BsaEntry entry = archiveIndex.get(path);
         if (entry == null && path.startsWith("textures/menus/")) {
             entry = archiveIndex.get("textures/menus80/" + path.substring("textures/menus/".length()));
@@ -78,7 +118,11 @@ final class HudIconLoader {
         return entry == null ? null : entry.read();
     }
 
-    private void indexArchives() {
+    // Build the index once during game startup. Never hold this lock while
+    // decompressing textures or encoding PNGs, especially the world map.
+    synchronized void prepare() {
+        if (archiveIndex != null || data == null) return;
+        textures = findChild(data, "Textures");
         archiveIndex = new HashMap<>();
         File[] archives = data.listFiles(file -> file.getName().toLowerCase(Locale.ROOT).endsWith(".bsa"));
         if (archives == null) return;
@@ -94,7 +138,9 @@ final class HudIconLoader {
     }
 
     private void indexArchive(File archive) throws IOException {
-        try (RandomAccessFile file = new RandomAccessFile(archive, "r")) {
+        // BSA metadata is sequential. Avoid a storage call for each field
+        // in every file record, particularly on Android's emulated SD card.
+        try (DataInputStream file = new DataInputStream(new BufferedInputStream(new FileInputStream(archive), 64 * 1024))) {
             if (file.readInt() != 0x42534100 || readInt(file) != 103) return;
             long records = Integer.toUnsignedLong(readInt(file));
             int flags = readInt(file);
@@ -107,30 +153,30 @@ final class HudIconLoader {
                     || fileCount < 0 || fileCount > 250_000 || nameBytes < 0 || nameBytes > 16 * 1024 * 1024) return;
 
             // Version 103 stores folder blocks in the same order as the records.
-            file.seek(records);
-            int[] counts = new int[folderCount];
-            for (int i = 0; i < folderCount; i++) {
-                file.readLong(); // Hash.
-                counts[i] = readInt(file);
-                readInt(file); // Offset to folder block.
-            }
+            if (records < 36 || records > Integer.MAX_VALUE || file.skipBytes((int) records - 36) != records - 36) return;
+            ByteBuffer recordsTable = readRecords(file, folderCount);
             BsaEntry[] entries = new BsaEntry[fileCount];
             String[] folders = new String[fileCount];
             int cursor = 0;
-            for (int count : counts) {
+            for (int i = 0; i < folderCount; i++) {
+                int count = recordsTable.getInt(i * 16 + 8);
                 if (Thread.currentThread().isInterrupted() || count < 0 || count > fileCount - cursor) return;
                 byte[] folderBytes = new byte[file.readUnsignedByte()];
                 file.readFully(folderBytes);
                 int length = folderBytes.length;
                 if (length > 0 && folderBytes[length - 1] == 0) length--;
                 String folder = cleanPath(new String(folderBytes, 0, length, StandardCharsets.ISO_8859_1));
+                ByteBuffer files = readRecords(file, count);
+                if (!folder.startsWith("textures/")) {
+                    cursor += count;
+                    continue;
+                }
                 for (int j = 0; j < count; j++, cursor++) {
-                    file.readLong(); // Hash.
-                    int size = readInt(file);
-                    long offset = Integer.toUnsignedLong(readInt(file));
+                    int size = files.getInt(j * 16 + 8);
+                    long offset = Integer.toUnsignedLong(files.getInt(j * 16 + 12));
                     boolean compressed = ((flags & 4) != 0) ^ ((size & 0x40000000) != 0);
                     int bytes = size & 0x3FFFFFFF;
-                    if (folder.startsWith("textures/") && bytes <= MAX_DDS_SIZE) {
+                    if (bytes <= MAX_DDS_SIZE) {
                         folders[cursor] = folder;
                         entries[cursor] = new BsaEntry(archive, offset, bytes, compressed);
                     }
@@ -145,15 +191,24 @@ final class HudIconLoader {
                 while (end < names.length && names[end] != 0) end++;
                 if (entries[i] != null) {
                     String name = new String(names, start, end - start, StandardCharsets.ISO_8859_1);
-                    String key = cleanPath(folders[i] + "/" + name);
-                    if (key.endsWith(".dds")) archiveIndex.putIfAbsent(key, entries[i]);
+                    // The folder is already canonical. Avoid splitting the
+                    // same path for every single texture in the archive.
+                    name = name.toLowerCase(Locale.ROOT);
+                    if (name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) name = cleanPath(name);
+                    if (name.endsWith(".dds")) archiveIndex.putIfAbsent(folders[i] + "/" + name, entries[i]);
                 }
                 start = end + 1;
             }
         }
     }
 
-    private static int readInt(RandomAccessFile file) throws IOException {
+    private static ByteBuffer readRecords(DataInputStream file, int count) throws IOException {
+        byte[] records = new byte[count * 16];
+        file.readFully(records);
+        return ByteBuffer.wrap(records).order(ByteOrder.LITTLE_ENDIAN);
+    }
+
+    private static int readInt(DataInputStream file) throws IOException {
         return Integer.reverseBytes(file.readInt());
     }
 
@@ -182,6 +237,7 @@ final class HudIconLoader {
         if (path.startsWith("menus/") || path.startsWith("menus80/") || path.startsWith("menus50/")) {
             return "textures/" + path;
         }
+        if (path.startsWith("icons/") || path.startsWith("map/")) return "textures/menus/" + path;
         return "textures/menus/icons/" + path;
     }
 
@@ -202,16 +258,13 @@ final class HudIconLoader {
             try (RandomAccessFile file = new RandomAccessFile(archive, "r")) {
                 if (offset > file.length() - length || length < 4) return null;
                 file.seek(offset);
-                if (!compressed) {
-                    byte[] pixels = new byte[length];
-                    file.readFully(pixels);
-                    return pixels;
-                }
-                int decodedSize = readInt(file);
-                if (decodedSize < 128 || decodedSize > MAX_DDS_SIZE) return null;
-                byte[] packed = new byte[length - 4];
+                byte[] packed = new byte[length];
                 file.readFully(packed);
-                try (DataInputStream inflate = new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(packed)))) {
+                if (!compressed) return packed;
+                int decodedSize = ByteBuffer.wrap(packed).order(ByteOrder.LITTLE_ENDIAN).getInt();
+                if (decodedSize < 128 || decodedSize > MAX_DDS_SIZE) return null;
+                ByteArrayInputStream payload = new ByteArrayInputStream(packed, 4, length - 4);
+                try (DataInputStream inflate = new DataInputStream(new InflaterInputStream(payload))) {
                     byte[] bytes = new byte[decodedSize];
                     inflate.readFully(bytes);
                     return bytes;

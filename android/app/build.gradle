@@ -13,8 +13,8 @@ android {
         buildConfigField "boolean", "DUAL", dual ? "true" : "false"
         minSdkVersion 28
         targetSdkVersion 29  // legacy storage: plain file access with the normal storage prompt
-        versionCode 9
-        versionName "0.1.8"
+        versionCode 26
+        versionName "0.1.25"
         if (dual) versionNameSuffix "-dual"
         externalNativeBuild {
             cmake {

@@ -25,7 +25,7 @@ Surface blur_target;
 IDirect3DDevice9 *blur_device = nullptr;
 
 std::mutex map_lock;
-std::shared_ptr<const std::vector<uint8_t>> local_image;
+std::shared_ptr<const std::vector<jint>> local_image;
 uint32_t image_revision = 0;
 uint32_t local_root = 0;
 
@@ -65,7 +65,7 @@ struct MapCell {
 
 IDirect3DTexture9 *map_texture(uint32_t geometry) {
     // The local-map builder attaches textured geometry directly to its NiNode.
-    uint32_t link = M32(geometry + 0x98);
+    uint32_t link = M32(geometry + 0x9C); // NiAVObject::m_propertyList.start
     for (unsigned i = 0; i < 10 && guest_range(link, 12); ++i, link = M32(link)) {
         uint32_t property = M32(link + 8);
         if (!guest_range(property, 0x30) || M32(property) != 0xA7DB5C) continue; // NiTexturingProperty
@@ -104,10 +104,11 @@ bool read_map_cell(IDirect3DDevice9 *d, const MapCell &cell, uint8_t *pixels, si
                 out[0] = (rgb & 31) * 255 / 31;
                 out[1] = ((rgb >> 5) & 63) * 255 / 63;
                 out[2] = ((rgb >> 11) & 31) * 255 / 31;
+                out[3] = 255;
             } else {
-                std::memcpy(out, line + column * 4, 3);
+                std::memcpy(out, line + column * 4, 4);
+                if (desc.Format == D3DFMT_X8R8G8B8) out[3] = 255;
             }
-            out[3] = 255;
         }
     }
     copy->UnlockRect();
@@ -156,23 +157,15 @@ uint32_t oblivion_journal_local_map(uint32_t tile) {
     if (columns > 8 || rows > 8 || !d) return 0;
     uint32_t w = columns * tile_pixels, h = rows * tile_pixels;
     size_t stride = w * 4;
-    constexpr unsigned header = 54;
-    auto bitmap = std::make_shared<std::vector<uint8_t>>(header + stride * h);
-    auto *bytes = bitmap->data();
-    auto put = [&](unsigned offset, uint32_t value) { std::memcpy(bytes + offset, &value, 4); };
-    bytes[0] = 'B';
-    bytes[1] = 'M';
-    put(2, bitmap->size());
-    put(10, header);
-    put(14, 40);
-    put(18, w);
-    put(22, 0u - h);
-    put(26, 1 | (32 << 16));
+    auto bitmap = std::make_shared<std::vector<jint>>(2 + w * h);
+    (*bitmap)[0] = w;
+    (*bitmap)[1] = h;
+    auto *bytes = reinterpret_cast<uint8_t *>(bitmap->data() + 2);
     bool copied = false;
     for (const auto &cell : cells) {
         unsigned col = std::lround((cell.x - min_x) / step);
         unsigned row = std::lround((max_z - cell.z) / step);
-        auto *pixels = bytes + header + row * tile_pixels * stride + col * tile_pixels * 4;
+        auto *pixels = bytes + row * tile_pixels * stride + col * tile_pixels * 4;
         copied |= read_map_cell(d, cell, pixels, stride, tile_pixels);
     }
     if (!copied) return 0;
@@ -182,18 +175,18 @@ uint32_t oblivion_journal_local_map(uint32_t tile) {
     return ++image_revision;
 }
 
-extern "C" JNIEXPORT jbyteArray JNICALL
+extern "C" JNIEXPORT jintArray JNICALL
 Java_com_tj_oblivion_DuoJournal_readLocalMap(JNIEnv *env, jclass, jint revision) {
-    std::shared_ptr<const std::vector<uint8_t>> image;
+    std::shared_ptr<const std::vector<jint>> image;
     {
         std::lock_guard<std::mutex> lock(map_lock);
         if (static_cast<uint32_t>(revision) != image_revision) return nullptr;
         image = local_image;
     }
     if (!image) return nullptr;
-    auto bytes = env->NewByteArray(image->size());
-    if (bytes) env->SetByteArrayRegion(bytes, 0, image->size(), reinterpret_cast<const jbyte *>(image->data()));
-    return bytes;
+    auto pixels = env->NewIntArray(image->size());
+    if (pixels) env->SetIntArrayRegion(pixels, 0, image->size(), image->data());
+    return pixels;
 }
 
 extern "C" void __wrap_f_57F170(CPU *cpu) {

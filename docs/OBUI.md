@@ -1,0 +1,298 @@
+# Make an Oblivion Duo theme
+
+An **OBUI** is a ZIP archive with the extension `.obui`. Android reads its palette to style the launcher and loads its HTML, CSS and JavaScript into a WebView on the second screen. You can recolour the existing HUD and journal without writing JavaScript, or implement both views yourself.
+
+This guide covers **format 1**. The [TypeScript declarations](obui.d.ts) describe the data a theme can receive and the commands it can send. The [shared theme](../android/app/src/main/obui/common) is a working implementation.
+
+[First theme](#first-theme) · [Package rules](#package-rules) · [Palette](#palette) · [HUD](#hud) · [Journal](#journal) · [Commands](#commands) · [Images and maps](#images-and-maps) · [Testing](#testing)
+
+## First theme
+
+The app currently discovers **packages bundled in the APK**. A file copied to the device's Downloads folder will not appear in the picker. You need a configured [Android build](../README.md#build-from-source) to install a theme. You can edit and preview the web files independently.
+
+**1. Start with a working package.** In a macOS or Linux shell at the repository root, extract the default theme into a new directory. Keep this shell open for the packaging step.
+
+```sh
+PACKS="$PWD/android/app/src/main/assets/obui"
+THEME=$(mktemp -d)
+python3 -m zipfile -e "$PACKS/default.obui" "$THEME"
+echo "$THEME"
+```
+
+**2. Give it a unique identity.** Replace `manifest.json` in the extracted directory with the following content.
+
+```json
+{
+  "formatVersion": 1,
+  "id": "ember",
+  "name": "Ember"
+}
+```
+
+In `theme.css`, change the existing `--heading` to `#743820` and `--accent` to `#843b23`. Leave the other values in place. The tab text, launcher headings and Play button should change colour. Edit the extracted `hud.css` or `journal.css` if you want to change the layout too.
+
+**3. Package and install.** Run these commands from the same shell. Use a new filename if `ember.obui` already exists.
+
+```sh
+(cd "$THEME" && python3 -m zipfile -c "$PACKS/ember.obui" .)
+python3 -m zipfile -l "$PACKS/ember.obui"
+(cd android && sh gradlew :app:assembleDebug)
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The listing should start at the archive root, with entries such as `index.html` and `manifest.json`. Open the launcher, enable **Display → Use second screen**, then select **Duo Settings → Theme → Ember**. The launcher changes immediately. Start the game to test both views. Repack and rebuild after edits. Keep the editable sources somewhere permanent before removing the temporary directory.
+
+**Maintaining a theme in the repository.** For a palette that follows updates to the shared layout, copy [default/](../android/app/src/main/obui/default) to `android/app/src/main/obui/ember/`. Edit its two files and add `'ember'` to the `packObuiThemes` list in [app/build.gradle](../android/app/build.gradle). Run `cd android` and `sh gradlew :app:packEmberObui`. Gradle combines the shared files, theme directory and `parchment.webp`. The APK build runs these tasks automatically. Do not duplicate shared filenames in the theme directory. A standalone archive with its own markup can use the manual packaging method above without changing Gradle.
+
+## Package rules
+
+| Entry or limit | What the loader expects |
+| --- | --- |
+| `manifest.json` | UTF-8 JSON with integer `formatVersion: 1`, unique `id` matching `[a-z0-9][a-z0-9_-]*` and a non-blank display `name`. The launcher saves the ID. |
+| `index.html` | Entry page at `https://obui.invalid/index.html`. Include your own stylesheet and script links. |
+| `theme.css` | Required at the root. The native launcher reads it directly. Load it after the other stylesheets in your HTML. |
+| Other files | Local resources such as JS, CSS, fonts, SVG and WebP. Use conventional lowercase extensions so Android can infer the MIME type. |
+| Paths | Case-sensitive. Each segment uses ASCII letters, digits, dot, underscore or hyphen. Separate with `/`. Absolute paths, empty segments, `.`, `..` and duplicate file entries are rejected. |
+| Size | At most 256 non-directory entries and 16 MiB total uncompressed, including the three required files. |
+
+The loader reads `default.obui` first. Its ID is `parchment`. The other built-in package is `dark.obui` with ID `dark`. Keep both filenames and IDs reserved. The old ID `dark-parchment` resolves to `dark`. Invalid extra packs and duplicate IDs are skipped. Unknown selections fall back to the default pack.
+
+To rebuild only the bundled archives after editing shared files, run `sh gradlew :app:packDefaultObui :app:packDarkObui` from `android/`. The output directory is [assets/obui](../android/app/src/main/assets/obui).
+
+The WebView blocks network loads and file/content access. Resources are served from the in-memory archive. Use external local scripts with `defer`, local CSS and relative URLs. Inline scripts, inline event handlers, remote fonts, network requests and CDN dependencies are blocked. The two virtual image routes below are reserved. The page has this content security policy.
+
+```text
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'
+```
+
+## Palette
+
+Use the [light](../android/app/src/main/obui/default/theme.css) or [dark](../android/app/src/main/obui/dark/theme.css) palette as your starting point. Define each shared token once in `:root`. The launcher scans the text of `theme.css`, including comments. It reads literal `#RRGGBB` or `#RRGGBBAA` values with a trailing semicolon. It cannot evaluate `var()`, `color-mix()`, selectors or media queries. Missing native colours fall back to app resources.
+
+| CSS token | Purpose |
+| --- | --- |
+| `--paper`, `--paper-image`, `--edge` | Page base, stretched texture and outer borders. The launcher also uses the paper colour for text on the primary button. |
+| `--ink`, `--heading`, `--accent`, `--muted` | Body text, headings and controls, primary button and journal highlights, quieter text. |
+| `--rule`, `--icon-paper` | Dividers, outlines and the background of icons and settings groups. |
+| `--health`, `--magicka`, `--fatigue` | Resource colours. The native error and success colours also use health and fatigue. |
+| `--value`, `--minor-tick` | Numeric readouts and minor compass marks in the web UI. |
+| `--meter-track`, `--meter-edge`, `--glass-rim` | Empty bar, inner highlight and rim in the web UI. |
+
+For a shared texture use `--paper-image: url("parchment.webp");` with the exact path from the archive root. The launcher decodes the first matching image and stretches it to the screen. A literal `background-blend-mode: multiply` in `theme.css` also tints the native backdrop. Use a bitmap such as WebP or PNG for that image.
+
+The stock web layout derives `--journal-paper`, `--journal-stroke`, `--journal-ornament`, `--journal-wash` and `--journal-shadow` in [hud.css](../android/app/src/main/obui/common/hud.css). These and the tab shape in [journal.css](../android/app/src/main/obui/common/journal.css) are local styling details. You can replace the DOM and CSS entirely if you implement the following callbacks.
+
+## HUD
+
+Register functions on `window` before the page finishes loading. Android checks for **both** `updateHud` and `updateIcon` once. If either is missing, HUD observation and the journal bridge do not start. Add `renderDuoJournal` to opt into the lower-screen journal. A HUD-only pack leaves the game's journal in place.
+
+Android polls roughly every 100 ms and sends changed snapshots. Do not assume one call per frame or a new HUD update when the journal closes. A new WebView gets a fresh connection whenever the presentation is recreated.
+
+### `window.updateHud(state)`
+
+- `{ ready: false }` means live player data is unavailable. Show a placeholder and hide old stats.
+- `{ ready: true, values, weapon, spell }` contains the full HUD snapshot. `weapon` and `spell` are display strings and can be empty. Use fallback text for unequipped slots.
+
+| Index in `values` | Meaning |
+| --- | --- |
+| 0, 1 | Health, maximum Health |
+| 2, 3 | Magicka, maximum Magicka |
+| 4, 5 | Fatigue, maximum Fatigue |
+| 6 | Compass bearing in degrees, from 0 inclusive to 360 exclusive. A value of −1 means unavailable. |
+
+Values are numbers and can be fractional. Round only for display. Clamp bar ratios and guard against a zero maximum.
+
+### `window.updateIcon(slot, source)`
+
+Slot `0` is the weapon and `1` is the spell. A non-empty source is a `data:image/png;base64,…` URL ready for `img.src`. An empty string clears the slot. The images arrive asynchronously when paths change. Initialise both slots with fallbacks and keep existing images across unrelated HUD updates.
+
+The stock [hud.js](../android/app/src/main/obui/common/hud.js) also calls `window.updateJournalResources?.(values)` to update the compact journal vitals and bearing. This is a helper shared by the bundled scripts. Android calls only the two HUD callbacks and the optional journal callback.
+
+### Minimal HUD-only example
+
+Keep the manifest and palette from the quick start. Replace `index.html` with this page and put the script below in `main.js`. No special DOM IDs are required by Android.
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ember</title>
+  <link rel="stylesheet" href="theme.css">
+  <script defer src="main.js"></script>
+</head>
+<body>
+  <p id="status">Oblivion Duo</p>
+  <img id="weapon" width="48" height="48" alt="Weapon" hidden>
+  <img id="spell" width="48" height="48" alt="Spell" hidden>
+</body>
+</html>
+```
+
+```js
+const statusLine = document.getElementById('status');
+const icons = ['weapon', 'spell'].map(id => document.getElementById(id));
+
+window.updateHud = state => {
+  if (!state.ready) {
+    statusLine.textContent = 'Oblivion Duo';
+    icons.forEach(icon => { icon.hidden = true; });
+    return;
+  }
+  const [hp, max] = state.values;
+  statusLine.textContent = [
+    'Health ' + Math.round(hp) + '/' + Math.round(max),
+    state.weapon || 'Unarmed',
+    state.spell || 'No spell selected'
+  ].join(' · ');
+};
+
+window.updateIcon = (slot, source) => {
+  const icon = icons[slot];
+  icon.hidden = !source;
+  if (source) icon.src = source;
+  else icon.removeAttribute('src');
+};
+```
+
+Add `body { background: var(--paper); color: var(--ink); }` to `theme.css` to use the palette in this minimal page.
+
+## Journal
+
+### `window.renderDuoJournal(state)`
+
+Android sends a full snapshot on change. On close the payload is `{}`. Test `Number.isInteger(state.section)` because Character has ID `0`. Keep the last HUD state available underneath the journal. Touch input on the lower game display is enabled only while a journal section is active.
+
+| Field | Type and meaning |
+| --- | --- |
+| `section`, `page` | Integer section ID starting at 0 and page number starting at 1. See the table below. |
+| `layout` | Last input family. `0` keyboard/mouse, `1` Xbox, `2` Switch, `3` PlayStation, `4` touch. |
+| `generation` | Opaque integer identifying the current row targets. It changes when the page, modal or row identities change. |
+| `rows` | Ordered array for the current page. It can be empty. Each element's original index identifies the row for commands. |
+| `selected`, `focus` | Zero-based indices of the selected and navigation-focused rows. Each can be `-1`. Moving focus alone does not activate a row. |
+| `detail` | Selected item or spell tooltip text when supplied, otherwise an empty string. Separate from each row's summary. |
+| `map`, `mapRevision`, `mapAspect`, `location` | World texture path, local image revision, optional width/height ratio and location label. Empty paths and revision `0` mean no image of that kind. |
+| `modal` | `0` permits journal actions. Any other value means the game has a modal open. Known IDs include `0x3E9` for messages and `0x3F8` for quantities. |
+| `prompt`, `answers`, `amount` | Prompt string, array of answer labels and optional numeric quantity. Prompts can be empty. Android handles confirmation on the upper screen. |
+
+| ID | Section | Page 1 | Page 2 | Page 3 | Page 4 | Page 5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | Character | Profile | Attributes | Skills | Factions | Statistics |
+| 1 | Inventory | All | Weapons | Apparel | Alchemy | Misc. |
+| 2 | Magic | All | Target | Touch | Self | Active Effects |
+| 3 | Map & Quests | Local Map | World Map | Active Quest | Current Quests | Completed |
+
+### Row fields
+
+All rows have `name`, `detail` and `icon` strings. They can be empty. Game text may contain formatting tags and newlines. Use `textContent` for text from the game. Preserve the string `"0"` when substituting a dash for missing values.
+
+| Optional fields | Meaning |
+| --- | --- |
+| `action`, `equipped` | Flags included when true. An actionable row can trigger gameplay immediately. |
+| `count`, `condition`, `armor`, `damage`, `weight`, `value` | Inventory strings. A field can be absent when it does not apply to the item. |
+| `power`, `duration`, `magicka` | Magic magnitude, duration and cost as display strings. They can include units, percentages or `Varies`. |
+| `x`, `y`, `player` | Normalised marker position from the map's top left, in the range 0–1, and an optional true flag for the player. |
+| `crop`, `tint`, `angle` | Optional texture crop origin `[left, top]` in pixels, colour `[r, g, b]` from 0 to 255 and rotation in radians. A cropped marker uses a 32 × 32 sprite. |
+
+## Commands
+
+Register a `message` listener during page setup alongside `renderDuoJournal`. Android transfers one `MessagePort` in the `oblivion-duo-journal` event. Use that port for commands. Store the snapshot used to build each row so a delayed click cannot activate a different item at the same index.
+
+```js
+let journalPort;
+window.addEventListener('message', event => {
+  if (event.data !== 'oblivion-duo-journal' || event.ports.length !== 1) return;
+  journalPort = event.ports[0];
+  journalPort.start();
+});
+
+function sendJournal(snapshot, op, arg, event) {
+  if (!journalPort || !Number.isInteger(snapshot.section) || snapshot.modal) return;
+  const touch = event?.pointerType === 'touch';
+  journalPort.postMessage(JSON.stringify([op, arg, snapshot.generation, touch]));
+}
+
+// A simple interactive list. Add <section id="journal" hidden></section>
+// to the example page, and wrap the HUD elements in <main id="hud">.
+window.renderDuoJournal = state => {
+  const journal = document.getElementById('journal');
+  const open = Number.isInteger(state.section);
+  document.getElementById('hud').hidden = open;
+  journal.hidden = !open;
+  journal.replaceChildren();
+  if (!open) return;
+  function button(label, op, arg) {
+    const node = document.createElement('button');
+    node.textContent = label;
+    node.disabled = Boolean(state.modal);
+    node.onclick = event => sendJournal(state, op, arg, event);
+    journal.append(node);
+  }
+  ['Character', 'Inventory', 'Magic', 'Map & Quests'].forEach((label, i) => button(label, 1, i));
+  for (let page = 1; page <= 5; page++) button(String(page), 2, page);
+  state.rows.forEach((row, i) => button(row.name, 3, i));
+  button('Close', 5, 0);
+};
+```
+
+Send a JSON **string** of at most 96 characters containing exactly `[operation, argument, generation, touch]`. The first three fields are integers. The last is a boolean indicating actual touchscreen input. The WebView accepts these four operations.
+
+| Operation | Argument | Effect |
+| --- | --- | --- |
+| `1` | Section ID 0–3 | Open a section. |
+| `2` | Page 1–5 | Switch within the current section. |
+| `3` | Original zero-based row index | Select the row or map marker. If `action` is true this can equip, use, select or request travel. Send only on deliberate activation. |
+| `5` | `0` | Request journal close via Tab. |
+
+Commands are ignored outside the journal or during a modal. Stale generations are rejected for row actions. If you sort or filter, retain the original indices. Wait for the next snapshot after changing section or page before sending another command. There is no separate acknowledgement, hover-only command or exposed interface for answering prompts, adjusting quantities, rotating the character or running console commands. Keyboard, controller and upper-screen gestures are handled by the app.
+
+## Images and maps
+
+Use these same-origin paths directly in image elements. Both return PNG data when the resource is available.
+
+```js
+function textureUrl(path) {
+  return '/journal-texture/' + encodeURIComponent(path);
+}
+
+function mapUrl(state) {
+  if (state.mapRevision) return '/journal-local/' + state.mapRevision;
+  return state.map ? textureUrl(state.map) : '';
+}
+```
+
+- **Item, spell and marker icons** use `textureUrl(row.icon)` when the path is non-empty. The loader resolves relative DDS paths from the player's Data folder and BSA archives. It accepts both slash styles and looks up loose files first. Missing or unsupported textures need an `onerror` fallback. Keep game art out of the archive.
+- **World map** uses `state.map`. **Local map** uses only the current `state.mapRevision`. Drop old revisions and show an empty state when neither source exists. An image can be unavailable even while markers are present.
+- **Markers** share the map's coordinate system. Apply zoom and pan to positions, keep marker sizes readable, and pass the marker's original row index to command `3`. See [journal.js](../android/app/src/main/obui/common/journal.js) for sprite cropping, tint, map bounds and gestures.
+
+The texture route accepts relative `.dds` paths up to 320 characters. For example, `Menus/Shared/all_tabs_icons.dds` resolves under `Data/Textures/`. Bare icon paths resolve under `Data/Textures/Menus/Icons/`. Use the supplied path unchanged when available. The decoder accepts images up to 2048 × 2048 and DDS data up to 8 MiB. It handles DXT1 through DXT5 and uncompressed 16-, 24- and 32-bit RGB layouts. The local map route takes a revision number, never a file path.
+
+## Testing
+
+1. Open a copy of the extracted `index.html` in a browser to check layout. Use the console examples below with the bundled scripts. The Android image routes and message port exist only inside the app.
+2. In the APK, select the theme and check both the launcher and in-game HUD. Test an empty equipment slot, a new icon, long names, a zero cost, an empty page and a missing map image.
+3. Switch sections, select a row, close a confirmation on the main screen and close the journal. Verify that the last HUD is visible again. Also test with the second display disabled.
+4. If the theme is missing, check the root files, ID and size limits. If the page stays blank, check the two required globals and local script paths. Use `adb logcat -s ObuiPack OblivionHud DuoJournal chromium` for diagnostics.
+
+```js
+window.updateHud({ ready: false });
+window.updateHud({
+  ready: true, values: [68, 100, 45, 80, 90, 100, 315],
+  weapon: '', spell: 'Flare'
+});
+window.updateIcon(0, '');
+window.renderDuoJournal({
+  section: 2, page: 1, layout: 0, generation: 1, selected: 0, focus: 0,
+  rows: [{ name: 'Flare', detail: '', icon: '', equipped: true, action: true,
+           power: '6', duration: '1 s', magicka: '14' }],
+  detail: 'Fire damage', map: '', mapRevision: 0, location: '',
+  modal: 0, prompt: '', answers: []
+});
+// Run separately to return to the HUD.
+window.renderDuoJournal({});
+```
+
+For editor hints, reference [obui.d.ts](obui.d.ts) from your source with `/// <reference path="./obui.d.ts" />` if the files are adjacent. The declarations have no runtime dependency.
+
+The implementation lives in [ObuiPack](../android/app/src/main/java/com/tj/oblivion/ObuiPack.java), [ObuiAppearance](../android/app/src/main/java/com/tj/oblivion/ObuiAppearance.java), [OblivionHud](../android/app/src/main/java/com/tj/oblivion/OblivionHud.java), [DuoJournal](../android/app/src/main/java/com/tj/oblivion/DuoJournal.java), [HudIconLoader](../android/app/src/main/java/com/tj/oblivion/HudIconLoader.java) and the [journal snapshot producer](../runtime/oblivion_journal.cpp).
