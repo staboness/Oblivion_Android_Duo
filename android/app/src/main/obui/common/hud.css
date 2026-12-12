@@ -17,19 +17,12 @@ body {
 
 main {
   min-height: 100dvh;
-  padding: clamp(14px, 4vw, 26px);
+  padding: 10px clamp(10px, 3vw, 23px);
   display: flex;
 }
 
 #live-layout:not([hidden]) { display: flex; flex: 1; min-width: 0; }
-main:has(#duo-journal:not([hidden])) { height: 100dvh; padding: 10px clamp(10px, 3vw, 23px); }
-
-#game-hud:not([hidden]) {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
+main:has(#duo-journal:not([hidden])) { height: 100dvh; }
 
 #hud-placeholder {
   margin: auto;
@@ -43,104 +36,226 @@ main:has(#duo-journal:not([hidden])) { height: 100dvh; padding: 10px clamp(10px,
   font-weight: normal;
 }
 
-.compass {
+.book-page {
+  --journal-paper: color-mix(in srgb, var(--paper) 94%, #fff2ce);
+  --journal-stroke: color-mix(in srgb, var(--edge) 75%, var(--ink));
+  --journal-ornament: color-mix(in srgb, var(--edge) 70%, var(--accent));
+  --journal-wash: color-mix(in srgb, var(--edge) 22%, transparent);
+  --journal-shadow: #2e190e69;
   position: relative;
-  width: min(100%, 34rem);
-  height: 48px;
-  margin: 0 auto 15px;
-  overflow: hidden;
-  border-bottom: 1px solid var(--rule);
+  isolation: isolate;
+  flex: 1;
+  min-width: 0;
 }
 
-#compass-ticks span {
-  position: absolute;
-  top: 16px;
-  transform: translateX(-50%);
-  font-size: 15px;
-  line-height: 18px;
-}
-
-#compass-ticks .minor { color: var(--minor-tick); }
-
-.compass-marker {
-  position: absolute;
-  left: 50%;
-  top: 2px;
-  width: 7px;
-  height: 7px;
-  background: var(--accent);
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.vital { margin-bottom: clamp(10px, 3vh, 19px); }
-.vital-label { display: flex; justify-content: space-between; margin-bottom: 7px; }
-output { font-variant-numeric: tabular-nums; color: var(--value); }
-
-.meter {
-  position: relative;
-  height: 14px;
-  padding: 2px;
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--meter-track);
-  box-shadow: 0 1px 0 var(--meter-edge);
-}
-
-.meter-fill {
-  width: 0;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--meter-color);
-  transition: width 100ms linear;
-}
-
-.meter::after {
+.book-page::before {
   content: "";
   position: absolute;
-  inset: 0;
-  border: 1px solid var(--glass-rim);
-  border-radius: inherit;
-  background: linear-gradient(#fff8de57, #fff8de0d 38%, transparent 50%, #39251830);
-  box-shadow: inset 0 1px 0 #fff8ded1, inset 0 -1px 0 #fff8de40;
+  inset: -5px -5px -5px -7px;
+  z-index: -1;
+  border: 1px solid var(--journal-stroke);
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--journal-stroke), var(--journal-wash) 4px, transparent 12px);
+  box-shadow: inset 0 0 0 2px var(--journal-wash), 0 1px 3px var(--journal-shadow);
   pointer-events: none;
 }
 
+.page-corners::before, .page-corners::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: var(--corner-top, 2px);
+  width: clamp(17px, 5vw, 27px);
+  aspect-ratio: 1;
+  background: var(--journal-ornament);
+  mask: url("journal-corner.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+.page-corners::before { left: var(--corner-offset, -5px); }
+.page-corners::after { right: var(--corner-offset, -5px); transform: scaleX(-1); }
+
+output { font-variant-numeric: tabular-nums; color: var(--value); }
 .health { --meter-color: var(--health); }
 .magicka { --meter-color: var(--magicka); }
 .fatigue { --meter-color: var(--fatigue); }
 
-.equipment {
+#game-hud:not([hidden]) {
+  --gutter: clamp(14px, 4vw, 30px);
+  --corner-offset: calc(6px - var(--gutter));
+  --corner-top: 5px;
+  padding-inline: var(--gutter);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 15px;
-  border-top: 1px solid var(--rule);
+  grid-template-rows: auto 1fr auto;
+  border: 1px solid var(--rule);
+  box-shadow: inset 0 0 12px var(--journal-wash);
+  background: var(--paper-image) center / 100% 100% no-repeat var(--journal-paper);
+  background-blend-mode: multiply;
 }
 
-.item { display: flex; align-items: center; min-width: 0; }
+/* Isolate the masked compass and the page so WebView never clears adjacent parchment tiles. */
+#game-hud, #compass-ticks { transform: translateZ(0); }
+
+.compass {
+  position: relative;
+  height: clamp(40px, 15dvh, 85px);
+  border-bottom: 1px solid var(--rule);
+}
+
+#compass-ticks {
+  position: absolute;
+  inset: 12% 0 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 7% 93%, transparent);
+}
+#compass-ticks span {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--heading);
+  font-size: clamp(15px, 4.5dvh, 25px);
+  font-weight: 600;
+}
+#compass-ticks .minor {
+  width: 5px;
+  height: 5px;
+  color: var(--minor-tick);
+  font-size: 0;
+  border: 1px solid;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.compass-marker, .vitals::after {
+  position: absolute;
+  left: 50%;
+  width: clamp(52px, 17vw, 110px);
+  height: clamp(7px, 2.4dvh, 14px);
+  transform: translateX(-50%);
+  background: var(--accent);
+  clip-path: polygon(0 40%, 42% 31%, 46% 0, 50% 24%, 54% 0, 58% 31%, 100% 40%,
+                     58% 50%, 54% 75%, 50% 100%, 46% 75%, 42% 50%);
+}
+.compass-marker { top: 9%; }
+.compass-marker::before, .vitals::before {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  left: 50%;
+  top: 47%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--paper);
+}
+
+.vitals {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  align-items: center;
+  padding-block: clamp(3px, 1.6dvh, 14px);
+  border-bottom: 1px solid var(--rule);
+}
+.vitals::after { content: ""; top: 100%; transform: translate(-50%, -50%); }
+.vitals::before { top: 100%; z-index: 1; }
+
+.vital { padding-block: 4px; }
+.vital-label {
+  display: flex;
+  align-items: center;
+  gap: .36em;
+  margin: 0 .25em clamp(4px, 1.4dvh, 11px);
+  font-weight: 600;
+  font-size: clamp(15px, min(4.8vw, 5dvh), 28px);
+}
+.vital-label output { margin-left: auto; font-weight: 400; }
+.vital-label svg {
+  width: 1.28em;
+  height: 1.28em;
+  fill: color-mix(in srgb, var(--meter-color) 22%, transparent);
+  stroke: color-mix(in srgb, var(--meter-color) 62%, var(--ink));
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+.vital-label path + path { fill: none; stroke-width: 1.4; }
+
+/* The glass covers the whole inset, including the empty part of the gauge. */
+.meter {
+  --cap: clamp(6px, 2dvh, 11px);
+  --stud: radial-gradient(circle, var(--paper) 0 12%, var(--journal-stroke) 18% 30%, transparent 36%);
+  position: relative;
+  height: calc(2 * var(--cap));
+  padding: 2px var(--cap);
+  clip-path: polygon(0 50%, var(--cap) 0, calc(100% - var(--cap)) 0, 100% 50%, calc(100% - var(--cap)) 100%, var(--cap) 100%);
+  background: var(--stud) left 1px center / var(--cap) 100% no-repeat,
+              var(--stud) right 1px center / var(--cap) 100% no-repeat,
+              linear-gradient(var(--journal-stroke), var(--edge) 18%, var(--paper) 45%, var(--edge) 70%, var(--journal-stroke));
+}
+.meter::before, .meter::after {
+  content: "";
+  position: absolute;
+  inset: 2px var(--cap);
+}
+.meter::before { background: linear-gradient(var(--meter-track), var(--meter-track)), var(--paper); }
+.meter-fill {
+  position: relative;
+  width: 0;
+  height: 100%;
+  background: var(--meter-color);
+  transition: width 100ms linear;
+}
+.meter::after {
+  border: 1px solid var(--glass-rim);
+  background: linear-gradient(#fff8de57, #fff8de0d 38%, transparent 50%, #39251852);
+  box-shadow: 0 0 0 1px var(--journal-stroke), inset 0 1px 0 #fff8dec9, inset 0 -1px 0 var(--meter-edge);
+}
+
+.equipment {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: clamp(10px, 4dvh, 24px) clamp(13px, 5dvh, 32px);
+}
+.equipment::before, .equipment::after { top: auto; bottom: 5px; scale: 1 -1; }
+.item { display: flex; align-items: center; min-width: 0; gap: clamp(6px, 1.8vw, 14px); }
 .item:nth-child(2) { flex-direction: row-reverse; text-align: right; }
 
 .icon {
   position: relative;
-  flex: 0 0 52px;
-  height: 52px;
+  flex: none;
+  width: clamp(34px, min(12vw, 13dvh), 76px);
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
+  border: 3px double var(--journal-ornament);
+  border-radius: 50%;
   background: var(--icon-paper);
+  box-shadow: inset 0 0 6px var(--journal-wash), 0 1px 1px var(--journal-shadow);
   color: var(--accent);
-  font-size: 26px;
+  font-size: clamp(18px, 6dvh, 36px);
+}
+.icon img { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain; }
+.item-label { min-width: 0; }
+.item-label span {
+  display: block;
+  color: var(--accent);
+  font-size: clamp(12px, 3.5dvh, 20px);
+  font-style: italic;
+}
+.item-label strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: clamp(14px, min(3.6vw, 4dvh), 24px);
+  line-height: 1.15;
 }
 
-.icon img { position: absolute; inset: 5px; width: 40px; height: 40px; object-fit: contain; }
-.item-label { min-width: 0; padding: 0 10px; }
-.item-label span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
-.item-label strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-@media (max-width: 350px) {
-  .icon { flex-basis: 38px; height: 38px; font-size: 20px; }
-  .icon img { inset: 3px; width: 30px; height: 30px; }
-  .item-label { padding: 0 6px; }
+@media (max-height: 290px) {
+  .compass { height: 34px; }
+  .vitals { padding-block: 0; }
+  .vital { padding-block: 2px; }
+  .vital-label { margin-bottom: 2px; font-size: 14px; }
+  .equipment { padding-block: 6px 9px; }
 }

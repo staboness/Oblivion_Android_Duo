@@ -297,11 +297,11 @@ void platform_present_hook(void) {
             fflush(NULL);
             exit(0);
         }
-        if (text_event(&e)) continue;
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
         extern int oblivion_journal_input(const SDL_Event *);
         if (oblivion_journal_input(&e)) continue;
 #endif
+        if (text_event(&e)) continue;
         if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
             SDL_Scancode sc = e.key.keysym.scancode;
             int down = e.type == SDL_KEYDOWN;

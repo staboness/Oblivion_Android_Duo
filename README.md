@@ -1,68 +1,84 @@
-# The Elder Scrolls IV: Oblivion (PC, 2006) for Android
+# Oblivion Duo
 
-An unofficial "native" Android port of the original 2006 PC version of *The Elder Scrolls IV: Oblivion* (not Remastered). It should run on any arm64 phone with Vulkan 1.1 and is tested on a Snapdragon device with an Adreno 610 GPU (Retroid Pocket Duo Lite, if anyone is curious).
+**Oblivion Duo** adapts [Toby Tomkinson's Android port of The Elder Scrolls IV: Oblivion](https://github.com/ttom795/Oblivion_Android) for dual-screen handhelds. The game runs on the main display. The second display becomes a live status panel and a touch-controlled journal.
 
-This repository contains no game code or data. You need your own copy of the PC game, which is used as a basis for the recompilation. Tested using 1.2.0.416 from both Steam and disc installs. 
+The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
-Non-OBSE mods and DLC are supported by default.
+**First preview.** The dual-screen layout has been tested in the Android Emulator with a 1280 × 960 secondary display. Testing on a physical Retroid Pocket Duo is still pending.
 
-Discord: http://discord.gg/df3cK2JCqs
+[Build from source](#build-from-source) · [Create an OBUI theme](docs/OBUI.md) · [OBUI types](docs/obui.d.ts) · [Licence](LICENSE.md)
 
-#### This is a WIP build!
+## Two screens in play
 
-Youtube link below:
+- **Exploring** — the second screen shows the compass, Health, Magicka, Fatigue, equipped weapon and selected spell. Icons come from the player's game files.
+- **Journal** — open the journal to see the character preview on the main screen. Drag there to rotate the character. Tap through Character, Inventory, Magic and Map & Quests on the second screen. Pinch to zoom and drag to pan the map.
+- **Actions** — tap an item or spell to use or select it. When the game asks for confirmation or a quantity, answer on the main screen.
+- **Themes** — Parchment and Dark Parchment each supply a launcher palette, HUD and journal. The [OBUI guide](docs/OBUI.md) explains how to add another theme to your build.
 
-<div align="center">
-  <a href="https://www.youtube.com/watch?v=cWujRxtQTP0">
-    <img src="https://img.youtube.com/vi/cWujRxtQTP0/maxresdefault.jpg" width="75%">
-  </a>
-</div>
+## Set up the game
 
-## **Controls (NorthernUI)**
+Use an **arm64 Android device with Android 9 or later and Vulkan 1.1**. The second screen must be exposed to Android as a separate presentation display. Mirroring alone cannot show the journal independently.
 
-| Button                   | Action                |
-| ------------------------ | --------------------- |
-| Left stick / right stick | Move / look           |
-| A                        | Activate              |
-| B                        | Journal               |
-| X                        | Ready / sheath weapon |
-| Y                        | Jump                  |
-| LB                       | Grab objects          |
-| RB                       | Cast spell            |
-| LT                       | Block                 |
-| RT                       | Attack                |
-| L3                       | Toggle sneak          |
-| R3                       | Change camera         |
-| D-pad                    | Hotkeys 1 to 4        |
-| Back / Start             | Wait / pause          |
+1. Copy your own **2006 PC edition, version 1.2.0.416**, to a writable folder on the device. Oblivion Remastered uses a different game executable. Keep the full `Data/` directory, including `Data/Oblivion.esm`. Place both 32-bit DLLs, `binkw32.dll` and `d3dx9_27.dll`, beside `Oblivion.exe` at the top level.
+2. Open Oblivion Duo, grant the requested storage access and choose **Select folder**. Pick the folder containing `Oblivion.exe`. The launcher checks the executable and required files before enabling **Play**.
+3. On a dual-screen device, use the lower display for settings and press **Play** on the main display. On a single screen, use **Settings** beside the play button.
+4. To keep the original in-game HUD and journal, turn off **Display → Use second screen**. With Duo enabled, choose **Duo Settings → Theme**. The game falls back to its original interface if no secondary display is available.
+5. The default save folder is `/sdcard/OblivionSaves`. Put your `.ess` files directly there or choose **Saved games → Choose saves folder** before launching. Back up saves before testing a preview build.
 
-Hotkeys require the [NorthernUI Hotkeys](https://www.nexusmods.com/oblivion/mods/51534) addon.
+## Controls
 
-## Build
-**Windows:** run `build_windows.bat C:\path\to\OblivionFolder` (does steps 2-4 below with `tools/regen_gen.py`, no WSL needed; set `ANDROID_HOME` first). **Linux/macOS:** `python3 tools/regen_gen.py GAME` or `tools/regen_gen.sh GAME`.
+Default Xbox-style labels are shown below. The journal also has button hints for Switch and PlayStation layouts.
 
-1. Put in one folder `GAME`: `Oblivion.exe`, `d3dx9_27.dll` (32-bit, DirectX June 2010 redist), `binkw32.dll`.
-2. `pip install capstone==5.0.9 pefile==2024.8.26`, then `tools/regen_gen.sh GAME` (discovery takes minutes, not hours; lifting ~10 min; ~190 MB of C for the exe).
-3. `python3 tools/check_imports.py GAME/Oblivion.exe GAME/d3dx9_27.dll GAME/binkw32.dll` - anything listed has no shim.
-4. `cd android && ./gradlew assembleDebug -PndkVersion=29.0.14206865` (JDK 17, SDK 34, CMake 3.22.1, NDK r27+).
-5. Copy the whole Oblivion folder (with `Data/`, the two DLLs) to the phone and choose it in the app.
+| In the world | Action |
+| --- | --- |
+| Left / right stick | Move / look |
+| A / B | Activate / open journal |
+| X / Y | Ready or sheath / jump |
+| LB / RB | Grab / cast |
+| LT / RT | Block / attack |
+| L3 / R3 | Toggle sneak / change camera |
+| D-pad | Hotkeys 1–4 |
+| Back / Start | Wait / pause |
 
-## Known gaps
-- **Expect crashes.** `port/log.txt` lists imports with no shim and any `rt_unimpl` trap.
-- 271 of 48,462 discovered functions were rejected by the lifter (data mis-decoded as code, segment-register/BCD instructions); check `rejected` output of `lift.py`.
-- Default key bindings are Oblivion's PC defaults.
-- Mouse wheel zoom works only with a physical mouse. No gamepad rumble, no 4 GB patch/OBSE support.
+| In the Duo journal | Gamepad | Keyboard |
+| --- | --- | --- |
+| Change section | LB / RB | ↑ / ↓ |
+| Change page | D-pad left / right | ← / → |
+| Focus a row | D-pad up / down | — |
+| Inspect without using | X | — |
+| Confirm / go back | A / B | Enter / Esc |
 
-# Instructions
+For emulator testing, enable **Controls → Keyboard & mouse (emulator)** before pressing Play. Otherwise key presses can also drive the virtual controller, causing Tab to jump and E to cast. With this setting on, Tab opens the journal, E jumps, C casts and F8 toggles mouse capture so you can reach the lower display.
 
-## Game files you need
+## Build from source
 
-Everything comes from your own PC install of *The Elder Scrolls IV: Oblivion* (2006). Tested using 1.2.0.416 from Steam, GOG Deluxe, GOG GOTY, and disc installs.
+Use Python 3.10+, JDK 17, Android SDK Platform 34, Build Tools 34, CMake 3.22.1 and NDK `29.0.14206865`. Set `ANDROID_HOME` to the Android SDK directory. Set `JAVA_HOME` for the build shell if your default Java version differs.
 
-TODO: List
+On macOS or Linux, start in the repository root with a Python virtual environment active. Set `GAME` to your PC install directory. The first generation step produces a large local `gen/` directory.
 
-- Steam Oblivion folder
-- d3dx9_27.dll (32-bit)
+```sh
+GAME="/path/to/Oblivion"
+python3 -m pip install capstone==5.0.9 pefile==2024.8.26
+python3 tools/regen_gen.py "$GAME"
+python3 tools/check_imports.py "$GAME/Oblivion.exe" "$GAME/d3dx9_27.dll" "$GAME/binkw32.dll"
+cd android
+sh gradlew :app:assembleDebug
+```
 
-## Legal
-The Elder Scrolls, Oblivion, Bethesda and all related names and assets belong to their respective owners. This project is not affiliated with or endorsed by them. Do not redistribute anything produced from the game or game files. Third-party code keeps its own licenses: SDL2 (zlib) in `android/app/jni/SDL2`, dxvk-native (zlib) in `android/app/jni/dxvk`.
+The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. After changing only the UI, rerun the Gradle step. Use `-Pdual=true` for a separate install with package ID `com.tj.oblivion.dual`. The in-app display switch works in both builds.
+
+On Windows, run `build_windows.bat "C:\Games\Oblivion"` from the repository root with `ANDROID_HOME` set. The script downloads a local JDK 17 if needed and writes `Oblivion-debug.apk` at the root.
+
+## Compatibility and support
+
+The port supports DLC and mods that work without OBSE. OBSE plugins, gamepad rumble and the 4 GB patch are unsupported. The original port lists [NorthernUI Hotkeys](https://www.nexusmods.com/oblivion/mods/51534) for hotkeys. Compatibility can vary with the installed UI and game files.
+
+For a Duo issue, include the app version shown in the launcher, device, display sizes, theme, input method and steps to reproduce. The game folder contains `port/log.txt` for the latest run. Review logs for personal paths before sharing.
+
+[Original port demonstration](https://www.youtube.com/watch?v=cWujRxtQTP0) · [Upstream community](http://discord.gg/df3cK2JCqs)
+
+## Credits and licence
+
+Original Android port copyright © 2026 Toby Tomkinson. See [LICENSE.md](LICENSE.md) for the applicable terms and attribution requirements. Third-party components retain their own licences, including SDL2 in `android/app/jni/SDL2` and dxvk-native in `android/app/jni/dxvk`.
+
+The Elder Scrolls, Oblivion, Bethesda and related names and assets belong to their respective owners. This project is independent of Bethesda. Supply your own game files. Do not redistribute game files or anything generated from them, including through public commits or theme archives.

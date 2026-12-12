@@ -3,7 +3,6 @@ package com.tj.oblivion;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.text.Html;
-import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -21,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.Charset;
+import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -30,7 +30,7 @@ final class DuoJournal {
     private static final Uri ORIGIN = Uri.parse("https://obui.invalid");
     private static final String TEXTURE_PREFIX = "/journal-texture/";
     private static final String LOCAL_MAP_PREFIX = "/journal-local/";
-    private static final int INSPECT = 3, ACTIVATE = 4, CLOSE = 5, ANSWER = 7, CANCEL = 8, QUANTITY = 9;
+    private static final int SELECT_ROW = 3, CLOSE = 5, ANSWER = 7, QUANTITY = 9;
     private static final String[] CONFIRM = {"Enter", "A", "B", "×", ""};
     private static final String[] BACK = {"Esc", "B", "A", "○", ""};
 
@@ -38,6 +38,8 @@ final class DuoJournal {
     private final Window display;
     private final WebView web;
     private final ObuiAppearance appearance;
+    private final Consumer<String> prefetch;
+    private int prefetchedGeneration = -1;
     private final long[] revision = {-1};
     private FrameLayout upper;
     private LinearLayout actions;
@@ -47,11 +49,13 @@ final class DuoJournal {
     private boolean active;
     private String currentConfirmation = "";
 
-    DuoJournal(OblivionActivity owner, Window display, WebView web, ObuiAppearance appearance) {
+    DuoJournal(OblivionActivity owner, Window display, WebView web, ObuiAppearance appearance,
+               Consumer<String> prefetch) {
         this.owner = owner;
         this.display = display;
         this.web = web;
         this.appearance = appearance;
+        this.prefetch = prefetch;
     }
 
     void start() {
@@ -66,7 +70,7 @@ final class DuoJournal {
                     JSONArray command = new JSONArray(data);
                     if (command.length() != 4) return;
                     int operation = command.getInt(0);
-                    if ((operation >= 1 && operation <= INSPECT) || operation == CLOSE) {
+                    if ((operation >= 1 && operation <= SELECT_ROW) || operation == CLOSE) {
                         request(operation, command.getInt(1), command.getInt(2), command.getBoolean(3));
                     }
                 } catch (JSONException ignored) {
@@ -97,10 +101,27 @@ final class DuoJournal {
         try {
             JSONObject state = new JSONObject(new String(bytes, GUEST_TEXT));
             setActive(state.has("section"));
+            prefetchIcons(state);
             web.evaluateJavascript("window.renderDuoJournal(" + state + ")", null);
             renderConfirmation(state);
         } catch (JSONException e) {
             Log.w("DuoJournal", "Invalid engine journal snapshot", e);
+        }
+    }
+
+    // Start the first screen of icons while WebView is still building the
+    // rows. Focus and selection updates reuse the same row generation.
+    private void prefetchIcons(JSONObject state) {
+        int generation = state.optInt("generation", -1);
+        if (generation == prefetchedGeneration) return;
+        prefetchedGeneration = generation;
+        int section = state.optInt("section", -1);
+        JSONArray rows = state.optJSONArray("rows");
+        if (rows == null || (section != 1 && section != 2)) return;
+        for (int i = 0; i < Math.min(rows.length(), 10); ++i) {
+            JSONObject row = rows.optJSONObject(i);
+            String path = row == null ? "" : row.optString("icon");
+            if (!path.isEmpty()) prefetch.accept(path);
         }
     }
 
@@ -112,21 +133,17 @@ final class DuoJournal {
     }
 
     private void renderConfirmation(JSONObject state) {
-        int selected = state.optInt("selected", -1);
-        JSONArray rows = state.optJSONArray("rows");
-        JSONObject entry = rows != null ? rows.optJSONObject(selected) : null;
         int modal = state.optInt("modal");
         JSONArray answers = state.optJSONArray("answers");
-        if ((modal == 0 && (entry == null || !entry.optBoolean("action")))
-                || (modal != 0 && (answers == null || answers.length() == 0))) {
+        if (modal == 0 || answers == null || answers.length() == 0) {
             removeConfirmation();
             return;
         }
         int layout = Math.max(0, Math.min(CONFIRM.length - 1, state.optInt("layout")));
-        String title = modal != 0 ? state.optString("prompt") : entry.optString("name");
+        String title = state.optString("prompt");
         int amount = state.optInt("amount");
         int generation = state.optInt("generation");
-        String signature = modal + ":" + layout + ":" + selected + ":" + generation + ":" + title + ":" + amount + ":" + answers;
+        String signature = modal + ":" + layout + ":" + generation + ":" + title + ":" + amount + ":" + answers;
         if (signature.equals(currentConfirmation)) return;
         removeConfirmation();
         upper = owner.findViewById(android.R.id.content);
@@ -151,29 +168,21 @@ final class DuoJournal {
         actionScroll.addView(actions);
         confirmation.addView(actionScroll);
 
-        if (modal != 0) {
-            if (modal == 0x3F8) {
-                addButton("−", () -> request(QUANTITY, -1, generation, true));
-                TextView quantity = new TextView(owner);
-                quantity.setText(Integer.toString(amount));
-                quantity.setTextColor(appearance.color(owner, R.color.launcher_ink));
-                quantity.setPadding(dp(8), 0, dp(8), 0);
-                actions.addView(quantity);
-                addButton("+", () -> request(QUANTITY, 1, generation, true));
-            }
-            for (int i = 0; i < answers.length(); ++i) {
-                int index = i;
-                String legend = i == 0 ? CONFIRM[layout] : i == answers.length() - 1 ? BACK[layout] : "";
-                String label = answers.optString(i);
-                if (label.isEmpty()) label = i == 0 ? "OK" : "Cancel";
-                addButton(withLegend(legend, label), () -> request(ANSWER, index, generation, true));
-            }
-        } else {
-            String[] verbs = {"Choose", entry.optBoolean("equipped") ? "Unequip" : "Use",
-                    "Select spell", state.optInt("page") == 2 ? "Travel" : "Show quest"};
-            int section = Math.max(0, Math.min(3, state.optInt("section")));
-            addButton(withLegend(CONFIRM[layout], verbs[section]), () -> request(ACTIVATE, selected, generation, true));
-            addButton(withLegend(BACK[layout], "Cancel"), () -> request(CANCEL, 0, 0, true));
+        if (modal == 0x3F8) {
+            addButton("−", () -> request(QUANTITY, -1, generation, true));
+            TextView quantity = new TextView(owner);
+            quantity.setText(Integer.toString(amount));
+            quantity.setTextColor(appearance.color(owner, R.color.launcher_ink));
+            quantity.setPadding(dp(8), 0, dp(8), 0);
+            actions.addView(quantity);
+            addButton("+", () -> request(QUANTITY, 1, generation, true));
+        }
+        for (int i = 0; i < answers.length(); ++i) {
+            int index = i;
+            String legend = i == 0 ? CONFIRM[layout] : i == answers.length() - 1 ? BACK[layout] : "";
+            String label = answers.optString(i);
+            if (label.isEmpty()) label = i == 0 ? "OK" : "Cancel";
+            addButton(withLegend(legend, label), () -> request(ANSWER, index, generation, true));
         }
 
         FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(
@@ -218,23 +227,21 @@ final class DuoJournal {
         if (path.startsWith(LOCAL_MAP_PREFIX)) {
             try {
                 int version = Integer.parseInt(path.substring(LOCAL_MAP_PREFIX.length()));
-                byte[] bitmap = readLocalMap(version);
-                if (bitmap != null) return new WebResourceResponse("image/bmp", null, new ByteArrayInputStream(bitmap));
+                int[] pixels = readLocalMap(version);
+                byte[] png = pixels == null ? null : HudIconLoader.encodePng(pixels);
+                if (png != null) return new WebResourceResponse("image/png", null, new ByteArrayInputStream(png));
             } catch (NumberFormatException ignored) {
             }
-            return new WebResourceResponse("image/bmp", null, null);
+            return new WebResourceResponse("image/png", null, null);
         }
         if (!path.startsWith(TEXTURE_PREFIX)) return null;
-        String requested = Uri.decode(path.substring(TEXTURE_PREFIX.length()));
-        String source = assets.load(requested);
-        if (source.isEmpty()) return new WebResourceResponse("image/png", null, null);
-        int comma = source.indexOf(',');
-        byte[] png = Base64.decode(source.substring(comma + 1), Base64.DEFAULT);
+        byte[] png = assets.loadPng(Uri.decode(path.substring(TEXTURE_PREFIX.length())));
+        if (png.length == 0) return new WebResourceResponse("image/png", null, null);
         return new WebResourceResponse("image/png", null, new ByteArrayInputStream(png));
     }
 
     private static native void enable(boolean active);
     private static native void request(int operation, int value, int generation, boolean touch);
     private static native byte[] read(long[] revision, long previous);
-    private static native byte[] readLocalMap(int revision);
+    private static native int[] readLocalMap(int revision);
 }

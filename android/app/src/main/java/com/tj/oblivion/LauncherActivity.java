@@ -444,8 +444,6 @@ public class LauncherActivity extends Activity {
         homePage.setVisibility(onPrimary ? View.GONE : View.VISIBLE);
         settingsHost.setVisibility(onPrimary ? View.VISIBLE : View.GONE);
         settingsDisplayButton.setVisibility(settingsPresentation == null ? View.VISIBLE : View.GONE);
-        settingsDisplayButton.setText(settingsPresentation != null
-                ? R.string.launcher_settings_here : R.string.launcher_settings);
         boolean available = secondaryDisplay() != null;
         boolean dual = prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, available);
         secondScreenToggle.setChecked(dual);

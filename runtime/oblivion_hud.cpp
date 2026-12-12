@@ -14,7 +14,7 @@
 bool decode_dds_icon(const uint8_t *data, size_t size, std::vector<int32_t> &result);
 extern "C" void __real_f_70E0A0(CPU *c);
 bool oblivion_journal_open();
-bool oblivion_journal_rendering();
+bool oblivion_journal_hides_ui();
 bool oblivion_journal_hide(uint32_t menu);
 void oblivion_journal_frame(CPU *c);
 
@@ -173,7 +173,7 @@ extern "C" void __wrap_f_70E0A0(CPU *c) {
     };
 
     for (uint32_t menu_id : kHudMenuIds) hide_tile(menu_tile(menu_id));
-    bool journal = oblivion_journal_rendering();
+    bool journal = oblivion_journal_hides_ui();
     if (journal) for (uint32_t menu = first_menu; menu <= 0x41B; ++menu) {
         if (oblivion_journal_hide(menu)) hide_tile(menu_tile(menu));
     }
