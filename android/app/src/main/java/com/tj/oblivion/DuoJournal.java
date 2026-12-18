@@ -19,6 +19,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.nio.charset.Charset;
 import java.util.function.Consumer;
 import org.json.JSONArray;
@@ -38,6 +39,7 @@ final class DuoJournal {
     private final Window display;
     private final WebView web;
     private final ObuiAppearance appearance;
+    private final CheatMenu cheats;
     private final Consumer<String> prefetch;
     private int prefetchedGeneration = -1;
     private final long[] revision = {-1};
@@ -49,12 +51,13 @@ final class DuoJournal {
     private boolean active;
     private String currentConfirmation = "";
 
-    DuoJournal(OblivionActivity owner, Window display, WebView web, ObuiAppearance appearance,
+    DuoJournal(OblivionActivity owner, Window display, WebView web, ObuiAppearance appearance, File gameFolder,
                Consumer<String> prefetch) {
         this.owner = owner;
         this.display = display;
         this.web = web;
         this.appearance = appearance;
+        cheats = new CheatMenu(display, web, appearance, gameFolder);
         this.prefetch = prefetch;
     }
 
@@ -70,6 +73,8 @@ final class DuoJournal {
                     JSONArray command = new JSONArray(data);
                     if (command.length() != 4) return;
                     int operation = command.getInt(0);
+                    if (cheats.visible() || confirmation != null) return;
+                    if (operation == 10) { cheats.open(); return; }
                     if ((operation >= 1 && operation <= SELECT_ROW) || operation == CLOSE) {
                         request(operation, command.getInt(1), command.getInt(2), command.getBoolean(3));
                     }
@@ -84,6 +89,7 @@ final class DuoJournal {
     }
 
     void stop() {
+        cheats.stop();
         if (running) enable(false);
         running = false;
         if (port != null) {
@@ -96,11 +102,13 @@ final class DuoJournal {
 
     void poll() {
         if (!running) return;
+        cheats.poll();
         byte[] bytes = read(revision, revision[0]);
         if (bytes == null) return;
         try {
             JSONObject state = new JSONObject(new String(bytes, GUEST_TEXT));
             setActive(state.has("section"));
+            if (!active || state.optInt("modal") != 0) cheats.close();
             prefetchIcons(state);
             web.evaluateJavascript("window.renderDuoJournal(" + state + ")", null);
             renderConfirmation(state);

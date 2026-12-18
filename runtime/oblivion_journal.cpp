@@ -1,5 +1,6 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_ui.h"
+#include "oblivion_cheats.h"
 #include <SDL2/SDL.h>
 #include <jni.h>
 #include <array>
@@ -46,6 +47,7 @@ struct Row {
     uint32_t tile = 0;
     int action = 0;
     std::string name, detail, icon, count, condition;
+    WeaponCharge charge;
     std::array<std::string, 4> columns;
     float x = 0, y = 0, angle = 0;
     std::array<int, 3> color{255, 255, 255};
@@ -231,7 +233,7 @@ void spell_columns(Row &row, uint32_t form) {
     }
 }
 
-void list_rows(const MenuState &state, std::vector<Row> &rows) {
+void list_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows) {
     bool quests = state.section == Map;
     std::vector<uint32_t> spells;
     std::unordered_map<unsigned, uint32_t> scrolls;
@@ -269,6 +271,15 @@ void list_rows(const MenuState &state, std::vector<Row> &rows) {
             }
             if (state.section == Inventory) {
                 float type = number(entry, user + 9);
+                // user11 is the inventory index, independent of the UI's sort order.
+                float index = number(entry, user + 11, -1);
+                uint32_t player = M32(0xB333C4);
+                if (type == 1 && index >= 0 && index < 65536 && guest_range(player, 0x628)
+                        && M32(player) == 0xA73A0C) {
+                    uint32_t args[] = {static_cast<uint32_t>(index), 0};
+                    uint32_t item = call(cpu, 0x4D88F0, player, 2, args);
+                    row.charge = oblivion_weapon_charge(item, row.equipped);
+                }
                 if (type == 1) row.columns[1] = display_value(entry, user + 4);
                 if (type == 2) row.columns[0] = display_value(entry, user + 4);
                 row.columns[2] = display_value(entry, user + 3);
@@ -406,7 +417,7 @@ void prepare_selection(const MenuState &state) {
     }
 }
 
-void publish(const MenuState &state) {
+void publish(CPU *cpu, const MenuState &state) {
     if (!state) {
         std::lock_guard<std::mutex> lock(shared);
         if (!published.empty() && published != "{}") { published = "{}"; ++published_revision; }
@@ -421,7 +432,7 @@ void publish(const MenuState &state) {
     } else if (state.section == Map && state.page <= 2) {
         map = map_rows(state, rows);
     } else {
-        list_rows(state, rows);
+        list_rows(cpu, state, rows);
     }
     bool replaced = rows.size() != targets.size();
     if (!replaced) for (size_t i = 0; i < rows.size(); ++i) {
@@ -452,6 +463,10 @@ void publish(const MenuState &state) {
         }
         if (row.action) json += ",\"action\":true";
         if (row.equipped) json += ",\"equipped\":true";
+        if (row.charge.maximum > 0) {
+            json += ",\"charge\":{\"current\":" + std::to_string(row.charge.current)
+                    + ",\"max\":" + std::to_string(static_cast<int>(row.charge.maximum)) + '}';
+        }
         if (row.player) json += ",\"player\":true";
         if (row.marker) {
             json += ",\"x\":" + std::to_string(row.x) + ",\"y\":" + std::to_string(row.y);
@@ -685,7 +700,7 @@ void oblivion_journal_frame(CPU *cpu) {
     owns_controls.store(state && (!state.modal || custom_dialog(state.modal)) && !M8(0xB33415)); // Console open.
     if (!state) {
         if (was_open) {
-            publish(state);
+            publish(cpu, state);
             oblivion_journal_local_map(0);
             oblivion_journal_release_render_target();
             std::lock_guard<std::mutex> lock(shared);
@@ -713,12 +728,13 @@ void oblivion_journal_frame(CPU *cpu) {
     uint32_t now = SDL_GetTicks();
     if (!pending.empty() || now - sampled_at >= 90) {
         sampled_at = now;
-        publish(current_menu());
+        publish(cpu, current_menu());
     }
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_tj_oblivion_DuoJournal_enable(JNIEnv *, jclass, jboolean active) {
+    oblivion_cheats_reset();
     std::lock_guard<std::mutex> lock(shared);
     enabled.store(active);
     open.store(false);

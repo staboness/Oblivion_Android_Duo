@@ -13,8 +13,8 @@ android {
         buildConfigField "boolean", "DUAL", dual ? "true" : "false"
         minSdkVersion 28
         targetSdkVersion 29  // legacy storage: plain file access with the normal storage prompt
-        versionCode 26
-        versionName "0.1.25"
+        versionCode 28
+        versionName "0.1.27"
         if (dual) versionNameSuffix "-dual"
         externalNativeBuild {
             cmake {
@@ -61,7 +61,16 @@ def packObuiThemes = ['default', 'dark'].collect { theme ->
         }
     }
 }
-tasks.named('preBuild') { dependsOn(packObuiThemes) }
+def obuiGuide = tasks.register('obuiGuide', Sync) {
+    from('../../docs/OBUI.md') {
+        rename { 'README.md' }
+        filter { line -> line.replace('](../', '](https://github.com/staboness/Oblivion_Android_Duo/blob/main/')
+                .replace('](obui.d.ts)', '](https://github.com/staboness/Oblivion_Android_Duo/blob/main/docs/obui.d.ts)') }
+    }
+    into(layout.buildDirectory.dir('generated/obuiAssets/guide'))
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/obuiAssets'))
+tasks.named('preBuild') { dependsOn(packObuiThemes, obuiGuide) }
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')

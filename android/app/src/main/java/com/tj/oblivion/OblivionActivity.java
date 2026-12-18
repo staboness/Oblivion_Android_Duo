@@ -100,7 +100,7 @@ public class OblivionActivity extends SDLActivity {
         if (display == null || game == null) return;
         if (obui == null) {
             try {
-                obui = ObuiPack.select(ObuiPack.bundled(getAssets()), getIntent().getStringExtra(EXTRA_HUD_THEME));
+                obui = ObuiLibrary.load(ObuiLibrary.scan(getAssets()), getIntent().getStringExtra(EXTRA_HUD_THEME));
             } catch (IOException e) {
                 Log.w("OblivionHud", "Could not open the bundled OBUI archive", e);
                 return;

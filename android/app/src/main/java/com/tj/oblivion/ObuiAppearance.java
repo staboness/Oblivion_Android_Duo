@@ -65,7 +65,13 @@ final class ObuiAppearance {
         int paper = paper(context);
         int edge = token(context, "edge", R.color.launcher_side_border);
         if (paperBitmap == null && paperImage != null) {
-            paperBitmap = BitmapFactory.decodeByteArray(paperImage, 0, paperImage.length);
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(paperImage, 0, paperImage.length, opts);
+            opts.inJustDecodeBounds = false;
+            opts.inSampleSize = 1;
+            while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 2048) opts.inSampleSize *= 2;
+            paperBitmap = BitmapFactory.decodeByteArray(paperImage, 0, paperImage.length, opts);
         }
         Drawable texture = new ColorDrawable(Color.TRANSPARENT);
         if (paperBitmap != null) {

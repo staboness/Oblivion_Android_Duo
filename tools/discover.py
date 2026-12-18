@@ -108,6 +108,11 @@ def noreturn_call(op):
     if op.type == x86.X86_OP_MEM and op.mem.base == 0 and op.mem.index == 0:
         slot = op.mem.disp & 0xFFFFFFFF
     elif op.type == x86.X86_OP_IMM and in_text(op.imm):
+        # TES4 1.2.0.416 links _CxxThrowException statically. Falling
+        # through it decodes an inline switch table as instructions and
+        # discards the exterior-cell loader at 0x7A4950.
+        if op.imm == 0x983F4C and img[op.imm - BASE:op.imm - BASE + 9] == bytes.fromhex("55 8b ec 83 ec 20 8b 45 08"):
+            return True
         j = decode(op.imm)
         if not j or j.id != x86.X86_INS_JMP or j.operands[0].type != x86.X86_OP_MEM:
             return False
