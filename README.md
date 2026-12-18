@@ -77,6 +77,36 @@ For a Duo issue, include the app version shown in the launcher, device, display 
 
 [Original port demonstration](https://www.youtube.com/watch?v=cWujRxtQTP0) · [Upstream community](http://discord.gg/df3cK2JCqs)
 
+<details>
+<summary>Original Android port · release archive and download statistics</summary>
+
+[Upstream release notes](RELEASES.md) · [Original repository](https://github.com/ttom795/Oblivion_Android)
+
+The original project hid earlier APKs because of their icon. The counts below refer to the original port.
+
+<!-- DOWNLOAD_STATS_START -->
+<picture><img src="https://img.shields.io/badge/Archived%20Downloads-9%2C105-blue" alt="Archived Downloads"></picture>
+
+### Archived Releases
+
+| Release | Downloads |
+|---|---:|
+| Version 0.2.7 | 1,719 |
+| Version 0.2.6 | 856 |
+| Version 0.2.5 | 1,119 |
+| Version 0.2.4 | 614 |
+| Version 0.2.3 | 1,860 |
+| Version 0.2.2 | 1,944 |
+| Version 0.1.4 | 381 |
+| Version 0.1.3 | 377 |
+| Version 0.1.2 | 211 |
+| Test Version | 24 |
+
+**Archived downloads: 9,105**
+<!-- DOWNLOAD_STATS_END -->
+
+</details>
+
 ## Credits and licence
 
 Original Android port copyright © 2026 Toby Tomkinson. See [LICENSE.md](LICENSE.md) for the applicable terms and attribution requirements. Third-party components retain their own licences, including SDL2 in `android/app/jni/SDL2` and dxvk-native in `android/app/jni/dxvk`.
