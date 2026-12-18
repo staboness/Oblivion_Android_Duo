@@ -235,6 +235,39 @@ output { font-variant-numeric: tabular-nums; color: var(--value); }
   font-size: clamp(18px, 6dvh, 36px);
 }
 .icon img { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain; }
+.weapon-slot {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: center;
+  height: clamp(34px, min(12vw, 13dvh), 76px);
+}
+.weapon-slot:has(.weapon-charge:not([hidden])) .icon {
+  width: clamp(26px, min(11vw, 11dvh), 61px);
+}
+.weapon-charge:not([hidden]) {
+  display: grid;
+  gap: 2px;
+  margin-top: 3px;
+  font: 600 clamp(10px, 2.8dvh, 15px)/1 Georgia, serif;
+  color: var(--charge);
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.charge-track {
+  min-width: clamp(45px, 11vw, 77px);
+  height: var(--charge-height, 6px);
+  background: var(--charge-track, var(--meter-track));
+  box-shadow: 0 0 0 1px var(--glass-rim);
+  overflow: hidden;
+  border-radius: var(--charge-radius, 2px);
+}
+.charge-track span {
+  display: block;
+  height: 100%;
+  background: var(--charge-texture, none), var(--charge);
+}
 .item-label { min-width: 0; }
 .item-label span {
   display: block;

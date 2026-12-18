@@ -34,7 +34,8 @@ final class OblivionHud extends Presentation {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService iconsWorker = Executors.newSingleThreadExecutor();
     private final HudIconLoader icons;
-    private final float[] values = new float[7];
+    private final float[] values = new float[9];
+    private final File gameFolder;
     private final byte[][] equipment = new byte[4][];
     private final String[] iconPaths = {"", ""};
     private final Runnable update = this::update;
@@ -51,6 +52,7 @@ final class OblivionHud extends Presentation {
         super(owner, display, R.style.OblivionLauncherTheme);
         this.owner = owner;
         icons = new HudIconLoader(gameFolder);
+        this.gameFolder = gameFolder;
         this.pack = pack;
     }
 
@@ -91,7 +93,7 @@ final class OblivionHud extends Presentation {
                             }
                             view.evaluateJavascript("typeof window.renderDuoJournal === 'function'", journalReady -> {
                                 if (view != web || !"true".equals(journalReady)) return;
-                                journal = new DuoJournal(owner, getWindow(), view, pack.appearance,
+                                journal = new DuoJournal(owner, getWindow(), view, pack.appearance, gameFolder,
                                         path -> iconsWorker.execute(() -> icons.loadPng(path)));
                                 if (watching) journal.start();
                             });
@@ -191,7 +193,10 @@ final class OblivionHud extends Presentation {
             state.put("ready", ready);
             if (ready) {
                 JSONArray metrics = new JSONArray();
-                for (float value : values) metrics.put(value);
+                for (int i = 0; i < 7; ++i) metrics.put(values[i]);
+                if (values[8] > 0) {
+                    state.put("charge", new JSONObject().put("current", values[7]).put("max", values[8]));
+                }
                 state.put("values", metrics);
                 state.put("weapon", text(0));
                 state.put("spell", text(2));

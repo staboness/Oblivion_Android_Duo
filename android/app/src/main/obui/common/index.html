@@ -58,9 +58,15 @@
 
         <section class="equipment page-corners" aria-label="Equipped weapon and active spell">
           <div class="item">
-            <span class="icon">
-              <span class="symbol" aria-hidden="true">⚔︎</span>
-              <img alt="" hidden>
+            <span class="weapon-slot">
+              <span class="icon">
+                <span class="symbol" aria-hidden="true">⚔︎</span>
+                <img alt="" hidden>
+              </span>
+              <span class="weapon-charge" hidden>
+                <span class="charge-track"><span></span></span>
+                <output aria-label="Weapon charge"></output>
+              </span>
             </span>
             <div class="item-label"><span>Weapon</span><strong></strong></div>
           </div>
@@ -79,6 +85,7 @@
         <span class="health">Health <output>—</output></span>
         <span class="magicka">Magicka <output>—</output></span>
         <span class="fatigue">Fatigue <output>—</output></span>
+        <button id="journal-cheats" type="button">Cheats</button>
       </header>
       <nav id="journal-sections" aria-label="Journal sections" class="journal-sections"></nav>
       <div class="journal-sheet">

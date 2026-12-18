@@ -1,5 +1,6 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_ui.h"
+#include "oblivion_cheats.h"
 #include <SDL2/SDL.h>
 #include <jni.h>
 #include <algorithm>
@@ -48,7 +49,7 @@ constexpr std::array<uint32_t, 5> kHudMenuIds = {
 
 struct Snapshot {
     // Current and maximum health, magicka, fatigue, followed by compass degrees.
-    std::array<float, 7> values{};
+    std::array<float, 9> values{};
     // Weapon name and icon path, then magic name and icon path.
     std::array<std::string, 4> equipment;
 };
@@ -81,6 +82,9 @@ void read_equipment(CPU *c, uint32_t menu, uint32_t player, uint32_t process, Sn
     uint32_t entry = call(c, kGetEquippedWeapon, process, 1, &worn);
     uint32_t weapon = guest_range(entry, 12) ? M32(entry + 8) : 0;
     if (guest_range(weapon, 0x54) && M8(weapon + 4) == 0x21) {
+        WeaponCharge charge = oblivion_weapon_charge(entry);
+        next.values[7] = charge.current;
+        next.values[8] = charge.maximum;
         next.equipment[0] = read_bs_string(weapon + 0x28, 240);
         next.equipment[1] = read_bs_string(weapon + 0x4C, 320);
         if (next.equipment[1].empty()) next.equipment[1] = tile_icon(M32(menu + 0x38));
@@ -207,6 +211,7 @@ extern "C" void oblivion_hud_setup_guest(void) {
 
 void oblivion_hud_frame(CPU *c) {
     oblivion_journal_frame(c);
+    oblivion_cheats_frame(c);
     if (!observing.load(std::memory_order_relaxed) || !in_main_menu()) return;
     std::lock_guard<std::mutex> lock(snapshot_lock);
     ready = false;

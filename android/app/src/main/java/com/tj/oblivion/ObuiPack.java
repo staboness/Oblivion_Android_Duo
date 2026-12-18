@@ -8,6 +8,8 @@ import android.webkit.WebResourceResponse;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.File;
+import java.util.zip.ZipFile;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -37,12 +39,14 @@ final class ObuiPack {
         RESPONSE_HEADERS = Collections.unmodifiableMap(headers);
     }
 
+    final File source;
     final String id;
     final String name;
     final ObuiAppearance appearance;
     private final Map<String, byte[]> files;
 
-    private ObuiPack(String id, String name, Map<String, byte[]> files) {
+    private ObuiPack(String id, String name, Map<String, byte[]> files, File source) {
+        this.source = source;
         this.id = id;
         this.name = name;
         this.files = Collections.unmodifiableMap(files);
@@ -96,6 +100,34 @@ final class ObuiPack {
         if (manifest == null || !files.containsKey("index.html") || !files.containsKey("theme.css")) {
             throw new IOException("Incomplete OBUI archive");
         }
+        return metadata(manifest, files, null);
+    }
+
+    // Only read metadata in the picker. Inflate the chosen package once at use.
+    static ObuiPack describe(File file) throws IOException {
+        try (ZipFile zip = new ZipFile(file)) {
+            long total = 0;
+            Set<String> paths = new HashSet<>();
+            for (java.util.Enumeration<? extends ZipEntry> it = zip.entries(); it.hasMoreElements();) {
+                ZipEntry entry = it.nextElement();
+                if (entry.isDirectory()) continue;
+                long bytes = entry.getSize();
+                if (bytes < 0 || bytes > MAX_BYTES || (total += bytes) > MAX_BYTES
+                        || !validPath(entry.getName()) || !paths.add(entry.getName()) || paths.size() > MAX_FILES)
+                    throw new IOException("Invalid OBUI entry");
+            }
+            ZipEntry entry = zip.getEntry("manifest.json");
+            if (entry == null || entry.getSize() > 65536 || !paths.contains("index.html") || !paths.contains("theme.css"))
+                throw new IOException("Incomplete OBUI package");
+            byte[] bytes = new byte[(int) entry.getSize()];
+            try (java.io.DataInputStream stream = new java.io.DataInputStream(zip.getInputStream(entry))) {
+                stream.readFully(bytes);
+            }
+            return metadata(bytes, Collections.emptyMap(), file);
+        }
+    }
+
+    private static ObuiPack metadata(byte[] manifest, Map<String, byte[]> files, File source) throws IOException {
         try {
             JSONObject metadata = new JSONObject(new String(manifest, StandardCharsets.UTF_8));
             if (metadata.getInt("formatVersion") != 1) throw new IOException("Unsupported OBUI version");
@@ -104,7 +136,7 @@ final class ObuiPack {
             if (!id.matches("[a-z0-9][a-z0-9_-]*") || name.isEmpty()) {
                 throw new IOException("Invalid OBUI theme: " + id);
             }
-            return new ObuiPack(id, name, files);
+            return new ObuiPack(id, name, files, source);
         } catch (JSONException e) {
             throw new IOException("Invalid OBUI manifest", e);
         }

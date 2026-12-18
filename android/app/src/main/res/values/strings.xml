@@ -21,6 +21,7 @@
     <string name="launcher_display_detected">Second screen detected</string>
     <string name="launcher_display_missing">Waiting for a second screen</string>
     <string name="launcher_duo_settings">Duo Settings</string>
+    <string name="launcher_refresh_themes">Reload themes from Oblivion UI</string>
     <string name="launcher_hud_theme">Theme</string>
     <string name="launcher_themes_unavailable">Theme archive unavailable</string>
     <string name="launcher_graphics_settings">Graphics</string>

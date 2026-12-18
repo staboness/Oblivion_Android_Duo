@@ -74,6 +74,7 @@ public class LauncherActivity extends Activity {
     private List<ObuiPack> obuiPacks = Collections.emptyList();
     private ObuiAppearance appearance = new ObuiAppearance(Collections.emptyMap());
     private String appliedTheme;
+    private boolean themesStarted;
     private Spinner themeSpinner;
     private LinearLayout launcherRoot;
     private LinearLayout homePage;
@@ -148,8 +149,8 @@ public class LauncherActivity extends Activity {
         settingsOnPrimary = b != null && b.getBoolean(STATE_SETTINGS_ON_PRIMARY);
         if (b != null) pendingPicker = b.getInt(STATE_PENDING_PICKER);
         try {
-            obuiPacks = ObuiPack.bundled(getAssets());
-            ObuiPack initial = ObuiPack.select(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
+            obuiPacks = ObuiLibrary.scan(getAssets());
+            ObuiPack initial = ObuiLibrary.load(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
             appearance = initial.appearance;
             appliedTheme = initial.id;
         } catch (IOException e) {
@@ -194,6 +195,8 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (themesStarted) refreshThemes();
+        themesStarted = true;
         refreshFolder();
     }
 
@@ -413,21 +416,36 @@ public class LauncherActivity extends Activity {
             if (source != themeSpinner || isDestroyed() || isFinishing()
                     || source.getSelectedItemPosition() != obuiPacks.indexOf(pack)) return;
             saveChoices();
-            appearance = pack.appearance;
-            appliedTheme = pack.id;
-            View scroll = settingsPanel.findViewById(R.id.launcher_settings_scroll);
-            int position = scroll.getScrollY();
-            styleHome();
-            if (settingsPresentation == null) {
-                showSettingsOnPrimary();
-            } else {
-                settingsPresentation.setContentView(buildSecondarySettings(settingsPresentation));
-                refreshFolder();
-                updateSettingsUi();
-            }
-            View next = settingsPanel.findViewById(R.id.launcher_settings_scroll);
-            next.post(() -> next.scrollTo(0, position));
+            applyTheme(ObuiLibrary.load(obuiPacks, pack.id));
         });
+    }
+
+    private void refreshThemes() {
+        try {
+            saveChoices();
+            obuiPacks = ObuiLibrary.scan(getAssets());
+            applyTheme(ObuiLibrary.load(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null)));
+        } catch (IOException e) {
+            Log.w("OblivionLauncher", "Could not refresh themes", e);
+        }
+    }
+
+    private void applyTheme(ObuiPack pack) {
+        prefs.edit().putString(OblivionActivity.EXTRA_HUD_THEME, pack.id).apply();
+        appearance = pack.appearance;
+        appliedTheme = pack.id;
+        View scroll = settingsPanel.findViewById(R.id.launcher_settings_scroll);
+        int position = scroll.getScrollY();
+        styleHome();
+        if (settingsPresentation == null) {
+            showSettingsOnPrimary();
+        } else {
+            settingsPresentation.setContentView(buildSecondarySettings(settingsPresentation));
+            refreshFolder();
+            updateSettingsUi();
+        }
+        View next = settingsPanel.findViewById(R.id.launcher_settings_scroll);
+        next.post(() -> next.scrollTo(0, position));
     }
 
     private Display secondaryDisplay() {
@@ -580,6 +598,7 @@ public class LauncherActivity extends Activity {
             themeSpinner = spinnerField(duo, getString(R.string.launcher_hud_theme), names);
             ObuiPack saved = ObuiPack.select(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
             themeSpinner.setSelection(obuiPacks.indexOf(saved));
+            folderButton(duo, R.string.launcher_refresh_themes, v -> refreshThemes());
             themeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
                 @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                     if (parent == themeSpinner) useTheme(obuiPacks.get(position));
@@ -632,6 +651,7 @@ public class LauncherActivity extends Activity {
         super.onRequestPermissionsResult(req, perms, res);
         if (req != REQ_PERM) return;
         boolean ok = hasStorage();
+        if (ok) refreshThemes();
         if (ok && pendingPicker != 0) openPicker(pendingPicker);
         else if (ok && pendingPlay) play();
         pendingPicker = 0;

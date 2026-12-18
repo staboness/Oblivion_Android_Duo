@@ -26,6 +26,8 @@
   const resources = journal.querySelectorAll('header output');
   let port;
   let state = {};
+  const cheats = document.getElementById('journal-cheats');
+  cheats.addEventListener('click', event => send(10, 0, event));
   let rowFingerprint = '';
   let mapPath = '';
   let mapContentHeight = 1;
@@ -152,6 +154,12 @@
           status.textContent = 'Equipped';
           label.append(status);
         }
+        if (value.charge?.max > 0) {
+          const points = document.createElement('small');
+          points.className = 'journal-charge';
+          points.textContent = 'Charge ' + Math.round(value.charge.current) + ' / ' + value.charge.max;
+          label.append(points);
+        }
         title.append(label);
         line.append(title);
         if (columns.length) {
@@ -257,6 +265,7 @@
   window.renderDuoJournal = next => {
     const previous = state;
     state = next;
+    cheats.disabled = !!state.modal;
     const active = Number.isInteger(state.section);
     journal.hidden = !active;
     live.hidden = active;

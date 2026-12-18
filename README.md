@@ -13,7 +13,10 @@ The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/tt
 - **Exploring** — the second screen shows the compass, Health, Magicka, Fatigue, equipped weapon and selected spell. Icons come from the player's game files.
 - **Journal** — open the journal to see the character preview on the main screen. Drag there to rotate the character. Tap through Character, Inventory, Magic and Map & Quests on the second screen. Pinch to zoom and drag to pan the map.
 - **Actions** — tap an item or spell to use or select it. When the game asks for confirmation or a quantity, answer on the main screen.
-- **Themes** — Parchment and Dark Parchment each supply a launcher palette, HUD and journal. The [OBUI guide](docs/OBUI.md) explains how to add another theme to your build.
+- **Weapon charge** — an enchanted weapon has a purple meter and remaining points under its icon. Inventory rows also show charge.
+- **Cheat Menu** — open the journal and tap **Cheats**. Toggle God Mode, restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, open the console or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
+- **Catalog** — search active ESM and ESP records by display name, editor ID, plugin or Form ID. New content appears when the game loads the plugin. A file in Data alone does not activate a mod.
+- **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Give your copy a unique manifest ID and filename, then tap **Duo Settings → Reload themes from Oblivion UI**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
 
 ## Set up the game
 
@@ -54,7 +57,7 @@ For emulator testing, enable **Controls → Keyboard & mouse (emulator)** before
 
 Use Python 3.10+, JDK 17, Android SDK Platform 34, Build Tools 34, CMake 3.22.1 and NDK `29.0.14206865`. Set `ANDROID_HOME` to the Android SDK directory. Set `JAVA_HOME` for the build shell if your default Java version differs.
 
-On macOS or Linux, start in the repository root with a Python virtual environment active. Set `GAME` to your PC install directory. The first generation step produces a large local `gen/` directory.
+On macOS or Linux, start in the repository root with a Python virtual environment active. Set `GAME` to your PC install directory. Regenerate after updating the discovery tools to include the exterior travel code. The first generation step produces a large local `gen/` directory.
 
 ```sh
 GAME="/path/to/Oblivion"

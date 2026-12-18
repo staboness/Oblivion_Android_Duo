@@ -1,4 +1,9 @@
 :root {
+  --charge: #70418d;
+  --charge-texture: linear-gradient(#fff6e270, transparent 48%, #33154855);
+  --charge-track: #65453845;
+  --charge-height: 6px;
+  --charge-radius: 2px;
   --paper: #ebdcc0;
   --paper-image: url("parchment.webp");
   --edge: #90623d;

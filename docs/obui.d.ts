@@ -16,10 +16,13 @@ declare namespace Obui {
     bearingDegrees: number
   ];
 
+  interface Charge { current: number; max: number; }
+
   type Hud = { ready: false } | {
     ready: true;
     values: Vitals;
     weapon: string;
+    charge?: Charge;
     spell: string;
   };
 
@@ -39,6 +42,7 @@ declare namespace Obui {
     icon: string;
     action?: true;
     equipped?: true;
+    charge?: Charge;
     // These are formatted strings. "0" and a missing field are different.
     count?: string;
     condition?: string;
@@ -85,7 +89,7 @@ declare namespace Obui {
     | [op: 1, section: Section, generation: number, touch: boolean]
     | [op: 2, page: Page, generation: number, touch: boolean]
     | [op: 3, rowIndex: number, generation: number, touch: boolean]
-    | [op: 5, unused: 0, generation: number, touch: boolean];
+    | [op: 5 | 10, unused: 0, generation: number, touch: boolean];
 }
 
 interface Window {

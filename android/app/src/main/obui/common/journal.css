@@ -7,10 +7,29 @@
 
 .journal-resources {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(9px, 3.6vw, 22px);
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: clamp(8px, 2.5vw, 18px);
+  align-items: center;
   text-align: center;
   margin: 0 clamp(6px, 2.5vw, 16px) 7px;
+}
+#journal-cheats {
+  color: var(--accent);
+  font: bold italic clamp(13px, 2.8vw, 17px) Georgia, serif;
+  padding: 6px 9px;
+  min-height: 34px;
+  background: var(--journal-wash);
+  border-block: 1px solid var(--journal-ornament);
+}
+#journal-cheats:active { color: var(--ink); }
+.journal-row .journal-charge {
+  display: block;
+  text-align: left;
+  color: var(--charge);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 485px) {
+  .journal-resources output { display: block; }
 }
 .journal-resources span {
   position: relative;

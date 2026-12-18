@@ -8,13 +8,14 @@ This guide covers **format 1**. The [TypeScript declarations](obui.d.ts) describ
 
 ## First theme
 
-The app currently discovers **packages bundled in the APK**. A file copied to the device's Downloads folder will not appear in the picker. You need a configured [Android build](../README.md#build-from-source) to install a theme. You can edit and preview the web files independently.
+After the launcher has storage access, it creates **Oblivion UI** in internal storage. It puts a copy of the light theme and this README there. Existing files are left untouched. The two built-in themes always load from the APK.
 
-**1. Start with a working package.** In a macOS or Linux shell at the repository root, extract the default theme into a new directory. Keep this shell open for the packaging step.
+**1. Start with a working package.** Copy `default.obui` to a new directory, unzip it and edit the files. A file manager is enough. Here is an optional ADB workflow for macOS or Linux.
 
 ```sh
-PACKS="$PWD/android/app/src/main/assets/obui"
-THEME=$(mktemp -d)
+PACKS=$(mktemp -d)
+adb pull "/sdcard/Oblivion UI/default.obui" "$PACKS/"
+THEME="$PACKS/ember"
 python3 -m zipfile -e "$PACKS/default.obui" "$THEME"
 echo "$THEME"
 ```
@@ -31,16 +32,15 @@ echo "$THEME"
 
 In `theme.css`, change the existing `--heading` to `#743820` and `--accent` to `#843b23`. Leave the other values in place. The tab text, launcher headings and Play button should change colour. Edit the extracted `hud.css` or `journal.css` if you want to change the layout too.
 
-**3. Package and install.** Run these commands from the same shell. Use a new filename if `ember.obui` already exists.
+**3. Package and install.** Zip the contents of the theme directory directly, rename the archive to `ember.obui` and put it next to `default.obui`. If using ADB, run these commands in the same shell.
 
 ```sh
 (cd "$THEME" && python3 -m zipfile -c "$PACKS/ember.obui" .)
 python3 -m zipfile -l "$PACKS/ember.obui"
-(cd android && sh gradlew :app:assembleDebug)
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb push "$PACKS/ember.obui" "/sdcard/Oblivion UI/ember.obui"
 ```
 
-The listing should start at the archive root, with entries such as `index.html` and `manifest.json`. Open the launcher, enable **Display → Use second screen**, then select **Duo Settings → Theme → Ember**. The launcher changes immediately. Start the game to test both views. Repack and rebuild after edits. Keep the editable sources somewhere permanent before removing the temporary directory.
+The listing should start at the archive root, with entries such as `index.html` and `manifest.json`. Open the launcher, enable **Display → Use second screen**, then select **Duo Settings → Theme → Ember**. The launcher changes immediately. Start the game to test both views. After edits, repack the archive, copy it back and tap **Reload themes from Oblivion UI**. The filename is independent of the display name. Use only trusted packages because they contain JavaScript and can select inventory items. Keep the editable sources somewhere permanent before removing the temporary directory.
 
 **Maintaining a theme in the repository.** For a palette that follows updates to the shared layout, copy [default/](../android/app/src/main/obui/default) to `android/app/src/main/obui/ember/`. Edit its two files and add `'ember'` to the `packObuiThemes` list in [app/build.gradle](../android/app/build.gradle). Run `cd android` and `sh gradlew :app:packEmberObui`. Gradle combines the shared files, theme directory and `parchment.webp`. The APK build runs these tasks automatically. Do not duplicate shared filenames in the theme directory. A standalone archive with its own markup can use the manual packaging method above without changing Gradle.
 
@@ -48,7 +48,7 @@ The listing should start at the archive root, with entries such as `index.html` 
 
 | Entry or limit | What the loader expects |
 | --- | --- |
-| `manifest.json` | UTF-8 JSON with integer `formatVersion: 1`, unique `id` matching `[a-z0-9][a-z0-9_-]*` and a non-blank display `name`. The launcher saves the ID. |
+| `manifest.json` | UTF-8 JSON up to 64 KiB with integer `formatVersion: 1`, unique `id` matching `[a-z0-9][a-z0-9_-]*` and a non-blank display `name`. The launcher saves the ID. |
 | `index.html` | Entry page at `https://obui.invalid/index.html`. Include your own stylesheet and script links. |
 | `theme.css` | Required at the root. The native launcher reads it directly. Load it after the other stylesheets in your HTML. |
 | Other files | Local resources such as JS, CSS, fonts, SVG and WebP. Use conventional lowercase extensions so Android can infer the MIME type. |
@@ -80,6 +80,8 @@ Use the [light](../android/app/src/main/obui/default/theme.css) or [dark](../and
 
 For a shared texture use `--paper-image: url("parchment.webp");` with the exact path from the archive root. The launcher decodes the first matching image and stretches it to the screen. A literal `background-blend-mode: multiply` in `theme.css` also tints the native backdrop. Use a bitmap such as WebP or PNG for that image.
 
+The weapon slot uses `--charge` for the purple fill and numeric text, `--charge-track` for the empty bar, `--charge-texture` for the overlay (gradient or local image), `--charge-height` and `--charge-radius`. Change the slot geometry in `hud.css` and the inventory readout in `journal.css`.
+
 The stock web layout derives `--journal-paper`, `--journal-stroke`, `--journal-ornament`, `--journal-wash` and `--journal-shadow` in [hud.css](../android/app/src/main/obui/common/hud.css). These and the tab shape in [journal.css](../android/app/src/main/obui/common/journal.css) are local styling details. You can replace the DOM and CSS entirely if you implement the following callbacks.
 
 ## HUD
@@ -91,7 +93,9 @@ Android polls roughly every 100 ms and sends changed snapshots. Do not assume on
 ### `window.updateHud(state)`
 
 - `{ ready: false }` means live player data is unavailable. Show a placeholder and hide old stats.
-- `{ ready: true, values, weapon, spell }` contains the full HUD snapshot. `weapon` and `spell` are display strings and can be empty. Use fallback text for unequipped slots.
+- `{ ready: true, values, weapon, spell, charge? }` contains the full HUD snapshot. `weapon` and `spell` are display strings and can be empty. Use fallback text for unequipped slots.
+
+The optional `charge` object holds numeric `current` and `max` points for the equipped enchanted weapon. Hide the meter if absent. A current value of zero means an empty meter. The seven values below are unchanged.
 
 | Index in `values` | Meaning |
 | --- | --- |
@@ -189,6 +193,7 @@ All rows have `name`, `detail` and `icon` strings. They can be empty. Game text 
 
 | Optional fields | Meaning |
 | --- | --- |
+| `charge` | Optional weapon charge, same shape as the HUD. |
 | `action`, `equipped` | Flags included when true. An actionable row can trigger gameplay immediately. |
 | `count`, `condition`, `armor`, `damage`, `weight`, `value` | Inventory strings. A field can be absent when it does not apply to the item. |
 | `power`, `duration`, `magicka` | Magic magnitude, duration and cost as display strings. They can include units, percentages or `Varies`. |
@@ -236,7 +241,7 @@ window.renderDuoJournal = state => {
 };
 ```
 
-Send a JSON **string** of at most 96 characters containing exactly `[operation, argument, generation, touch]`. The first three fields are integers. The last is a boolean indicating actual touchscreen input. The WebView accepts these four operations.
+Send a JSON **string** of at most 96 characters containing exactly `[operation, argument, generation, touch]`. The first three fields are integers. The last is a boolean indicating actual touchscreen input. The WebView accepts these five operations.
 
 | Operation | Argument | Effect |
 | --- | --- | --- |
@@ -244,6 +249,7 @@ Send a JSON **string** of at most 96 characters containing exactly `[operation, 
 | `2` | Page 1–5 | Switch within the current section. |
 | `3` | Original zero-based row index | Select the row or map marker. If `action` is true this can equip, use, select or request travel. Send only on deliberate activation. |
 | `5` | `0` | Request journal close via Tab. |
+| `10` | `0` | Open the native Cheat Menu on the lower display. Only the player can trigger individual actions. |
 
 Commands are ignored outside the journal or during a modal. Stale generations are rejected for row actions. If you sort or filter, retain the original indices. Wait for the next snapshot after changing section or page before sending another command. There is no separate acknowledgement, hover-only command or exposed interface for answering prompts, adjusting quantities, rotating the character or running console commands. Keyboard, controller and upper-screen gestures are handled by the app.
 
