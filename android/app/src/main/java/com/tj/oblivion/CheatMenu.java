@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
 /** A trusted sheet above the journal. OBUI can ask to open it, but cannot execute actions. */
 final class CheatMenu {
     private static final int GOD = 1, HEALTH = 2, MAGICKA = 3, FATIGUE = 4,
-            RECHARGE = 5, REPAIR = 6, CONSOLE = 11;
+            RECHARGE = 5, REPAIR = 6;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private final Context context;
     private final Window display;
@@ -176,7 +176,6 @@ final class CheatMenu {
         amounts(body, "Add Lockpicks", 0xA);
         action(body, "Recharge Weapon", () -> run(RECHARGE, 0, 0, null, "Weapon recharged"));
         action(body, "Repair Equipment", () -> run(REPAIR, 0, 0, null, "Equipped gear repaired"));
-        action(body, "Console    ›", () -> run(CONSOLE, 0, 0, null, "Opening game console"));
         message.setText("Changes affect your current game. Save first.");
     }
 

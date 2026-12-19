@@ -29,7 +29,6 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -38,14 +37,8 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Writer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -89,7 +82,7 @@ public class LauncherActivity extends Activity {
     private Button primaryPlayButton, settingsDisplayButton;
     private boolean settingsOnPrimary;
     private DisplayManager displayManager;
-    private Presentation settingsPresentation;
+    private final LauncherDisplay settingsDisplay = new LauncherDisplay();
     private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
         @Override public void onDisplayAdded(int id) { updateSettingsDisplay(); }
         @Override public void onDisplayRemoved(int id) { updateSettingsDisplay(); }
@@ -97,52 +90,15 @@ public class LauncherActivity extends Activity {
     };
 
     /* option key -> labels, and the INI values each label stands for */
-    private static final int[] MODE_HEIGHTS = {1080, 900, 720, 648, 576, 540, 480, 432, 360, 288, 270, 216, 180, 144, 108};
-
-    // Aspect ratio of the picture. Very wide phones (20:9 and up) show the game
-    // at 16:9 or so with black bars instead of stretching its UI to the edges.
-    private static final String[] ASPECTS = {"16:9", "16:10", "4:3", "21:9", "Screen"};
-    private static final int[][] ASPECT_V = {{16, 9}, {16, 10}, {4, 3}, {21, 9}, {0, 0}};
-
     private int[] screen() {
         Point sz = new Point();
         getWindowManager().getDefaultDisplay().getRealSize(sz);
         return new int[]{Math.max(sz.x, sz.y), Math.min(sz.x, sz.y)};
     }
 
-    // Must match bridge_scaled_mode in runtime/d3d9_bridge.cpp: the game only
-    // accepts a size from the display mode list.
     private int[][] modes(int aspect) {
-        int[] s = screen();
-        int w = s[0], h = s[1];
-        int an = ASPECT_V[aspect][0], ad = ASPECT_V[aspect][1];
-        if (an == 0) { an = w; ad = h; }
-        int top = (int) Math.min(h, (long) w * ad / an);
-        java.util.ArrayList<int[]> l = new java.util.ArrayList<>();
-        l.add(new int[]{(int) ((long) top * an / ad) & ~1, top});
-        for (int mh : MODE_HEIGHTS)
-            if (mh < top) l.add(new int[]{(int) ((long) mh * an / ad) & ~1, mh});
-        return l.toArray(new int[0][]);
+        return LauncherSettings.modes(screen(), aspect);
     }
-
-    private static String[] modeNames(int[][] m) {
-        String[] r = new String[m.length];
-        for (int i = 0; i < m.length; i++) r[i] = m[i][0] + " x " + m[i][1];
-        return r;
-    }
-
-    private int defaultMode(int[][] m) {
-        for (int i = 0; i < m.length; i++) if (m[i][1] <= 540) return i;
-        return m.length - 1;
-    }
-    private static final String[] AA = {"Off", "2x", "4x"};
-    private static final int[] AA_V = {0, 2, 4};          // iMultiSample
-    private static final String[] TEXQ = {"Small", "Medium", "Large"};
-    private static final int[] TEXQ_V = {2, 1, 0};        // iTexMipMapSkip
-    private static final String[] SHADOW = {"Low", "Medium", "High"};
-    private static final int[] SHADOW_V = {512, 1024, 2048}; // iShadowMapResolution
-    private static final String[] FADE = {"Short", "Medium", "Far"};
-    private static final String[][] FADE_V = {{"2.0", "1.5"}, {"5.0", "3.0"}, {"10.0", "6.0"}};  // objects/items, actors
 
     @Override
     protected void onCreate(Bundle b) {
@@ -206,7 +162,7 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onStop() {
         if (displayManager != null) displayManager.unregisterDisplayListener(displayListener);
-        if (settingsPresentation != null) showSettingsOnPrimary();
+        if (settingsDisplay.active()) showSettingsOnPrimary();
         else saveChoices();
         super.onStop();
     }
@@ -440,10 +396,10 @@ public class LauncherActivity extends Activity {
         View scroll = settingsPanel.findViewById(R.id.launcher_settings_scroll);
         int position = scroll.getScrollY();
         styleHome();
-        if (settingsPresentation == null) {
+        if (!settingsDisplay.active()) {
             showSettingsOnPrimary();
         } else {
-            settingsPresentation.setContentView(buildSecondarySettings(settingsPresentation));
+            settingsDisplay.replaceContent(this::buildSecondarySettings);
             refreshFolder();
             updateSettingsUi();
         }
@@ -461,10 +417,10 @@ public class LauncherActivity extends Activity {
     }
 
     private void updateSettingsUi() {
-        boolean onPrimary = settingsOnPrimary && settingsPresentation == null;
+        boolean onPrimary = settingsOnPrimary && !settingsDisplay.active();
         homePage.setVisibility(onPrimary ? View.GONE : View.VISIBLE);
         settingsHost.setVisibility(onPrimary ? View.VISIBLE : View.GONE);
-        settingsDisplayButton.setVisibility(settingsPresentation == null ? View.VISIBLE : View.GONE);
+        settingsDisplayButton.setVisibility(!settingsDisplay.active() ? View.VISIBLE : View.GONE);
         boolean available = secondaryDisplay() != null;
         boolean dual = prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, available);
         secondScreenToggle.setChecked(dual);
@@ -487,9 +443,8 @@ public class LauncherActivity extends Activity {
     private void updateSettingsDisplay() {
         if (isFinishing() || isDestroyed()) return;
         Display secondary = prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, true) ? secondaryDisplay() : null;
-        if (settingsPresentation != null) {
-            if (!settingsOnPrimary && secondary != null
-                    && secondary.getDisplayId() == settingsPresentation.getDisplay().getDisplayId()) {
+        if (settingsDisplay.active()) {
+            if (!settingsOnPrimary && settingsDisplay.on(secondary)) {
                 updateSettingsUi();
                 return;
             }
@@ -501,21 +456,11 @@ public class LauncherActivity extends Activity {
         }
 
         saveChoices();
-        Presentation next = new Presentation(this, secondary, R.style.OblivionLauncherTheme);
-        next.setContentView(buildSecondarySettings(next));
-        next.setCancelable(false);
-        next.setOnDismissListener(ignored -> {
-            if (settingsPresentation == next) showSettingsOnPrimary();
-        });
-        try {
-            next.show();
-        } catch (WindowManager.InvalidDisplayException e) {
+        if (!settingsDisplay.show(this, secondary, this::buildSecondarySettings, this::showSettingsOnPrimary)) {
             showSettingsOnPrimary();
             return;
         }
-        next.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         settingsHost.removeAllViews();
-        settingsPresentation = next;
         refreshFolder();
         updateSettingsUi();
     }
@@ -528,11 +473,9 @@ public class LauncherActivity extends Activity {
     }
 
     private void showSettingsOnPrimary() {
-        if (settingsPresentation != null) {
+        if (settingsDisplay.active()) {
             saveChoices();
-            Presentation old = settingsPresentation;
-            settingsPresentation = null;
-            old.dismiss();
+            settingsDisplay.dismiss();
         }
         settingsHost.removeAllViews();
         settingsHost.addView(buildSettings(this, true));
@@ -573,13 +516,13 @@ public class LauncherActivity extends Activity {
         secondScreenToggle.setOnClickListener(v -> {
             boolean checked = ((CheckBox) v).isChecked();
             prefs.edit().putBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, checked).apply();
-            if (!checked && settingsPresentation != null) settingsOnPrimary = true;
+            if (!checked && settingsDisplay.active()) settingsOnPrimary = true;
             updateSettingsDisplay();
         });
 
-        Spinner aspect = spinner(display, "aspect", "Aspect ratio", ASPECTS, 0);
+        Spinner aspect = spinner(display, "aspect", "Aspect ratio", LauncherSettings.ASPECTS, 0);
         int[][] initialModes = modes(aspect.getSelectedItemPosition());
-        Spinner resolution = spinner(display, "res", "Resolution", modeNames(initialModes), defaultMode(initialModes));
+        Spinner resolution = spinner(display, "res", "Resolution", LauncherSettings.modeNames(initialModes), LauncherSettings.defaultMode(initialModes));
         aspect.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             private int previousAspect = aspect.getSelectedItemPosition();
 
@@ -590,8 +533,8 @@ public class LauncherActivity extends Activity {
                 int oldIndex = Math.max(0, Math.min(resolution.getSelectedItemPosition(), oldModes.length - 1));
                 int oldHeight = oldModes[oldIndex][1];
                 int[][] newModes = modes(position);
-                setSpinnerItems(resolution, modeNames(newModes));
-                int selected = defaultMode(newModes);
+                setSpinnerItems(resolution, LauncherSettings.modeNames(newModes));
+                int selected = LauncherSettings.defaultMode(newModes);
                 for (int i = 0; i < newModes.length; i++) {
                     if (newModes[i][1] == oldHeight) selected = i;
                 }
@@ -640,10 +583,10 @@ public class LauncherActivity extends Activity {
         }
 
         LinearLayout graphics = group(root, R.string.launcher_graphics_settings, false);
-        spinner(graphics, "aa", "Antialiasing", AA, 0);
-        spinner(graphics, "texq", "Texture size", TEXQ, 1);
-        spinner(graphics, "shadow", "Shadow map size", SHADOW, 0);
-        spinner(graphics, "fade", "Object fade distance", FADE, 0);
+        spinner(graphics, "aa", "Antialiasing", LauncherSettings.AA, 0);
+        spinner(graphics, "texq", "Texture size", LauncherSettings.TEXQ, 1);
+        spinner(graphics, "shadow", "Shadow map size", LauncherSettings.SHADOW, 0);
+        spinner(graphics, "fade", "Object fade distance", LauncherSettings.FADE, 0);
         check(graphics, "shadows", "Actor shadows", false);
         check(graphics, "grass", "Grass", false);
         check(graphics, "water", "Water reflections", false);
@@ -737,7 +680,7 @@ public class LauncherActivity extends Activity {
         refreshFolder();
         if (!askedAllFiles && !hasAllFiles()) {
             File chosen = new File(path);
-            boolean inaccessible = saveFolder ? !chosen.canRead() || !chosen.canWrite() : unreadable(checkFolder(path));
+            boolean inaccessible = saveFolder ? !chosen.canRead() || !chosen.canWrite() : unreadable(GameFiles.checkFolder(path, prefs));
             if (inaccessible) {
                 askedAllFiles = true;
                 requestAllFiles();
@@ -758,77 +701,13 @@ public class LauncherActivity extends Activity {
         return rel.isEmpty() ? base : base + "/" + rel;
     }
 
-    private static File findCi(File dir, String name) {
-        File f = new File(dir, name);
-        if (f.exists()) return f;
-        String[] l = dir.list();
-        if (l != null) for (String s : l) if (s.equalsIgnoreCase(name)) return new File(dir, s);
-        return null;
-    }
-
-    // SHA-1 of the Steam Oblivion.exe (1.2.0.416) the port was recompiled from:
-    // other builds have different code at different addresses and would crash.
-    private static final String SHA_OBLIVION_STEAM = "42b5268a3dc938683c3fe9ea6bdac99744ac6121";
-    // the same exe with the Steam wrapper removed (tools/unpack_oblivion.py)
-    private static final String SHA_OBLIVION_UNPACKED = "0881ee045b332bdab266ecccdd1f2279b89be41d";
-
-    private void checkSha(File f, String want, String name, List<String> bad) {
-        String got = sha1(f);
-        if (got == null) bad.add("cannot read " + name);
-        else if (!got.equals(want)) bad.add(name + " is the wrong version (SHA-1 " + got.substring(0, 8)
-                + ", expected " + want.substring(0, 8) + ")");
-    }
-
-    /* SHA-1 as hex, cached by path, size and modification time; null if unreadable. */
-    private String sha1(File f) {
-        String key = "sha1:" + f.getAbsolutePath(), stamp = f.length() + ":" + f.lastModified();
-        String cached = prefs.getString(key, null);
-        if (cached != null && cached.startsWith(stamp + "=")) return cached.substring(stamp.length() + 1);
-        try (java.io.InputStream in = new java.io.FileInputStream(f)) {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
-            byte[] buf = new byte[1 << 16];
-            for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
-            StringBuilder sb = new StringBuilder();
-            for (byte b : md.digest()) sb.append(String.format("%02x", b));
-            String hex = sb.toString();
-            prefs.edit().putString(key, stamp + "=" + hex).apply();
-            return hex;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /* Returns the list of problems with the folder (empty when it is ready). */
-    private List<String> checkFolder(String path) {
-        List<String> bad = new ArrayList<>();
-        if (path == null) { bad.add("no folder chosen"); return bad; }
-        File d = new File(path);
-        if (!d.isDirectory()) { bad.add("folder not found"); return bad; }
-        File data = findCi(d, "Data");
-        File esm = data != null ? findCi(data, "Oblivion.esm") : null;
-        if (data == null) bad.add("Data folder missing");
-        else if (esm == null) bad.add(data.canRead() ? "Data/Oblivion.esm missing" : "cannot read the Data folder");
-        else if (!esm.canRead()) bad.add("cannot read Data/Oblivion.esm");
-        File exe = findCi(d, "Oblivion.exe");
-        if (exe == null) bad.add("Oblivion.exe missing");
-        else {
-            String got = sha1(exe);
-            if (got == null) bad.add("cannot read Oblivion.exe");
-            else if (!got.equals(SHA_OBLIVION_STEAM) && !got.equals(SHA_OBLIVION_UNPACKED))
-                bad.add("Oblivion.exe is not 1.2.0.416 as tested (SHA-1 " + got.substring(0, 8) + ")");
-        }
-        for (String n : new String[] {"d3dx9_27.dll", "binkw32.dll"})
-            if (findCi(d, n) == null) bad.add(n + " missing");
-        return bad;
-    }
-
     private void refreshFolder() {
         String path = prefs.getString("folder", null);
         folderText.setVisibility(path == null ? View.GONE : View.VISIBLE);
         folderText.setText(path);
         savesFolderText.setText(savesDirectory().getPath());
         resetSavesFolder.setVisibility(prefs.contains(OblivionActivity.EXTRA_SAVES_DIR) ? View.VISIBLE : View.GONE);
-        List<String> problems = checkFolder(path);
+        List<String> problems = GameFiles.checkFolder(path, prefs);
         boolean ready = problems.isEmpty();
         if (preparingSaves) {
             showStatus(getText(R.string.launcher_preparing_saves), R.color.launcher_muted, true);
@@ -876,40 +755,19 @@ public class LauncherActivity extends Activity {
         if (isFinishing() || preparingSaves || !playButton.isEnabled()) return;
         if (!hasStorage()) { pendingPlay = true; requestStorage(); return; }
         saveChoices();
-        String folder = prefs.getString("folder", null);
-        File save = new File(folder, "port/save");
-        File iniDir = new File(save, "Documents/My Games/Oblivion");
-        iniDir.mkdirs();
+        GameLaunch launch;
         try {
-            writePrefs(new File(folder), new File(iniDir, "Oblivion.ini"));
-            // the native side builds the same mode list from this aspect (see modes())
-            int[] av = ASPECT_V[sel("aspect")];
-            try (Writer w = new OutputStreamWriter(new FileOutputStream(new File(save, "display.cfg")))) {
-                w.write(av[0] + " " + av[1] + "\n");
-            }
-            try (Writer w = new OutputStreamWriter(new FileOutputStream(new File(save, "touch.cfg")))) {
-                w.write((checks.get("touch").isChecked() ? "1" : "0") + " " + (checks.get("nintendo").isChecked() ? "1" : "0") + "\n");
-            }
-        } catch (Exception ex) {
+            launch = GameLaunch.prepare(this, prefs, modes(sel("aspect"))[sel("res")], savesDirectory());
+        } catch (IOException | RuntimeException ex) {
             showStatus(getString(R.string.launcher_write_error, ex.getLocalizedMessage()), R.color.launcher_error, true);
             return;
         }
-        Intent i = new Intent(this, OblivionActivity.class);
-        i.putExtra("game", folder);
-        i.putExtra(OblivionActivity.EXTRA_EMULATOR_INPUT, checks.get(OblivionActivity.EXTRA_EMULATOR_INPUT).isChecked());
-        i.putExtra(OblivionActivity.EXTRA_DUAL_SCREEN, prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, true));
-        i.putExtra(OblivionActivity.EXTRA_JOURNAL_MODE, sel(OblivionActivity.EXTRA_JOURNAL_MODE));
-        i.putExtra(OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL, checks.get(OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL).isChecked());
-        i.putExtra(OblivionActivity.EXTRA_HUD_THEME, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
-        File destination = savesDirectory();
-        i.putExtra(OblivionActivity.EXTRA_SAVES_DIR, destination.getPath());
-        File legacySaves = destination.equals(OblivionSaves.directory()) ? findCi(iniDir, "Saves") : null;
         preparingSaves = true;
         refreshFolder();
         new Thread(() -> {
             Exception failure = null;
             try {
-                OblivionSaves.prepare(destination, legacySaves);
+                launch.prepareSaves();
             } catch (IOException | SecurityException e) {
                 failure = e;
             }
@@ -923,90 +781,12 @@ public class LauncherActivity extends Activity {
                     return;
                 }
                 // Release the secondary display before the game attaches its HUD.
-                if (settingsPresentation != null) showSettingsOnPrimary();
+                if (settingsDisplay.active()) showSettingsOnPrimary();
                 ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
-                startActivity(i, options.toBundle());
+                startActivity(launch.intent, options.toBundle());
                 finish();
             });
         }, "OblivionSaves").start();
     }
 
-    /* Oblivion.ini: keep what is there, then apply the options. Key names are the
-     * ones the exe registers (see runtime/skyrim_shims.c, oblivion_seed_prefs). */
-    private void writePrefs(File game, File out) throws Exception {
-        LinkedHashMap<String, LinkedHashMap<String, String>> ini = new LinkedHashMap<>();
-        readIni(out, ini);
-        int[] mode = modes(sel("aspect"))[sel("res")];
-        put(ini, "Display", "iSize W", Integer.toString(mode[0]));
-        put(ini, "Display", "iSize H", Integer.toString(mode[1]));
-        put(ini, "Display", "bFull Screen", "1");
-        put(ini, "Display", "iMultiSample", Integer.toString(AA_V[sel("aa")]));
-        put(ini, "Display", "iTexMipMapSkip", Integer.toString(TEXQ_V[sel("texq")]));
-        put(ini, "Display", "iShadowMapResolution", Integer.toString(SHADOW_V[sel("shadow")]));
-        put(ini, "Display", "iPresentInterval", checks.get("vsync").isChecked() ? "1" : "0");
-        String sh = checks.get("shadows").isChecked() ? "1" : "0";
-        put(ini, "Display", "bDoActorShadows", sh);
-        put(ini, "Display", "bShadowsOnGrass", "0");
-        put(ini, "Display", "bDoCanopyShadowPass", "0");
-        put(ini, "Display", "bDoTallGrassEffect", checks.get("grass").isChecked() ? "1" : "0");
-        put(ini, "Grass", "bDrawShaderGrass", checks.get("grass").isChecked() ? "1" : "0");
-        String wr = checks.get("water").isChecked() ? "1" : "0";
-        put(ini, "Water", "bUseWaterReflections", wr);
-        put(ini, "Water", "bUseWaterHiRes", "0");
-        put(ini, "BlurShader", "bUseBlurShader", checks.get("bloom").isChecked() ? "1" : "0");
-        put(ini, "BlurShaderHDR", "bDoHighDynamicRange", checks.get("hdr").isChecked() ? "1" : "0");
-        String dl = checks.get("distant").isChecked() ? "1" : "0";
-        put(ini, "LOD", "bDisplayLODLand", dl);
-        put(ini, "LOD", "bDisplayLODBuildings", dl);
-        put(ini, "LOD", "bDisplayLODTrees", dl);
-        String[] f = FADE_V[sel("fade")];
-        put(ini, "LOD", "fLODFadeOutMultObjects", f[0]);
-        put(ini, "LOD", "fLODFadeOutMultItems", f[0]);
-        put(ini, "LOD", "fLODFadeOutMultActors", f[1]);
-        put(ini, "General", "bUseMyGamesDirectory", "1");
-        put(ini, "Controls", "bBackground Keyboard", "0");
-        put(ini, "Controls", "bBackground Mouse", "0");
-        if (checks.get("skipvid").isChecked()) {
-            put(ini, "General", "sIntroSequence", "");
-            put(ini, "General", "sMainMenuMovieIntro", "");
-            put(ini, "General", "sMainMenuMovie", "");
-            put(ini, "General", "sOblivionIntro", "");
-        }
-        try (Writer wr2 = new OutputStreamWriter(new FileOutputStream(out))) {
-            for (Map.Entry<String, LinkedHashMap<String, String>> s2 : ini.entrySet()) {
-                wr2.write("[" + s2.getKey() + "]\r\n");
-                for (Map.Entry<String, String> kv : s2.getValue().entrySet()) wr2.write(kv.getKey() + "=" + kv.getValue() + "\r\n");
-                wr2.write("\r\n");
-            }
-        }
-    }
-
-    private static void put(LinkedHashMap<String, LinkedHashMap<String, String>> ini, String sec, String k, String v) {
-        String sk = sec;
-        for (String s : ini.keySet()) if (s.equalsIgnoreCase(sec)) sk = s;
-        LinkedHashMap<String, String> m = ini.get(sk);
-        if (m == null) ini.put(sk, m = new LinkedHashMap<>());
-        String kk = k;
-        for (String s : m.keySet()) if (s.equalsIgnoreCase(k)) kk = s;
-        m.put(kk, v);
-    }
-
-    private static void readIni(File f, LinkedHashMap<String, LinkedHashMap<String, String>> ini) {
-        if (!f.exists()) return;
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f)))) {
-            String sec = "General", line;
-            while ((line = r.readLine()) != null) {
-                line = line.trim();
-                if (line.isEmpty() || line.startsWith(";") || line.startsWith("#")) continue;
-                if (line.startsWith("[")) {
-                    int e = line.indexOf(']');
-                    sec = (e > 0 ? line.substring(1, e) : line.substring(1)).trim();
-                    continue;
-                }
-                int eq = line.indexOf('=');
-                if (eq > 0) put(ini, sec, line.substring(0, eq).trim(), line.substring(eq + 1).trim());
-            }
-        } catch (Exception ignored) {
-        }
-    }
 }

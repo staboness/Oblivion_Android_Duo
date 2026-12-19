@@ -40,6 +40,17 @@ final class ObuiLibrary {
         }
     }
 
+    private static void exportStarterKit(AssetManager assets, File dir) throws IOException {
+        // Keep the original root starter for existing workflows; a versioned
+        // directory always offers the current, untouched example and guide.
+        example(assets, dir, "obui/default.obui", "default.obui");
+        example(assets, dir, "guide/README.md", "README.md");
+        File version = new File(dir, "Starter kits/" + BuildConfig.VERSION_NAME);
+        if (!version.isDirectory() && !version.mkdirs()) throw new IOException("Cannot create " + version);
+        example(assets, version, "obui/default.obui", "default.obui");
+        example(assets, version, "guide/README.md", "README.md");
+    }
+
     static List<ObuiPack> scan(AssetManager assets) throws IOException {
         List<ObuiPack> packs = new ArrayList<>(ObuiPack.bundled(assets));
         File dir = directory();
@@ -47,8 +58,7 @@ final class ObuiLibrary {
         try {
             if (!dir.isDirectory() && !dir.mkdirs()) return packs;
             try {
-                example(assets, dir, "obui/default.obui", "default.obui");
-                example(assets, dir, "guide/README.md", "README.md");
+                exportStarterKit(assets, dir);
             } catch (IOException e) {
                 Log.w("ObuiLibrary", "Could not export the starter kit", e);
             }

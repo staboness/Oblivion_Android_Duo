@@ -282,3 +282,14 @@
   min-width: 34px; min-height: 34px;
   border: 1px solid var(--rule); border-radius: 4px; background: var(--paper);
 }
+
+/* Keep the original representative icon, reveal individual locations when zoomed. */
+#duo-journal button.map-marker.cluster-hidden { display: none; }
+.map-cluster-count:not([hidden]) {
+  position: absolute; right: -5px; top: -5px; padding: 1px 3px;
+  min-width: 13px; font-size: 10px; text-align: center;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--rule);
+  border-radius: 6px; pointer-events: none;
+}
+#duo-journal .map-marker[aria-current="true"], #duo-journal .map-marker.focused { z-index: 3; }
+.journal-rows > .journal-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }

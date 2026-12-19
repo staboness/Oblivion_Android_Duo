@@ -2,6 +2,8 @@
 #include "oblivion_ui.h"
 #include "oblivion_journal_policy.h"
 #include "oblivion_cheats.h"
+#include "oblivion_journal_data.h"
+#include "oblivion_journal_map.h"
 #include <SDL2/SDL.h>
 #include <jni.h>
 #include <array>
@@ -10,53 +12,20 @@
 #include <deque>
 #include <mutex>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 using namespace oblivion_ui;
+using namespace oblivion_journal;
 
 extern "C" void platform_queue_key(int);
 extern "C" int input_nintendo_layout(void);
-uint32_t oblivion_journal_local_map(uint32_t tile, uint32_t cell = 0);
-uint32_t oblivion_journal_cached_map(uint32_t cell);
 void oblivion_journal_release_render_target();
 
 namespace {
-enum Section { Stats, Inventory, Magic, Map };
 enum Action { SectionAction = 1, PageAction, SelectRow, Close = 5, Rotate, Answer, Quantity = 9 };
 enum Layout { Keyboard, Xbox, Switch, PlayStation, Touch };
-constexpr uint32_t menu_ids[] = {0x3EB, 0x3EA, 0x3FE, 0x3FF};
-constexpr uint32_t show_section[] = {0x5A5E80, 0x5A5EF0, 0x5A5F60, 0x5A5FD0};
-constexpr const char *tabs[] = {"stat_tabs_p", "inv_tabs_p", "magic_tabs_p", "map_tabs_p"};
-constexpr uint32_t message_menu = 0x3E9;
-constexpr uint32_t quantity_menu = 0x3F8;
-constexpr uint32_t magic_popup = 0x400;
-constexpr uint32_t magic_scroll_list = 0xB1435C; // NiTListBase<MagicItemAndIndex>
-constexpr uint32_t menu_vtables[] = {0xA6D9DC, 0xA6C18C, 0xA6C974, 0xA6CC9C};
 constexpr std::array<const char *, 4> inventory_fields{"armor", "damage", "weight", "value"};
 constexpr std::array<const char *, 4> magic_fields{"power", "duration", "magicka", nullptr};
-constexpr uint16_t target = 0xFC9;
-constexpr uint16_t red = 0xFCC;
-constexpr uint16_t crop_y = 0xFD9, crop_x = 0xFDA;
-
-struct MenuState {
-    uint32_t manager = 0, modal = 0, root = 0, menu = 0;
-    int section = -1, page = 1;
-    explicit operator bool() const { return section >= 0; }
-};
-
-struct Row {
-    uint32_t tile = 0;
-    int action = 0;
-    std::string name, detail, icon, count, condition;
-    WeaponCharge charge;
-    std::array<std::string, 4> columns;
-    float x = 0, y = 0, angle = 0;
-    std::array<int, 3> color{255, 255, 255};
-    int crop_left = 0, crop_top = 0;
-    bool marker = false, atlas = false, equipped = false, player = false;
-};
-
 struct Command {
     int op, arg, generation;
     bool touch = false;
@@ -80,327 +49,6 @@ int layout = Keyboard, focus_row = -1;
 float preview_angle = 0;
 bool was_open = false;
 
-MenuState current_menu(bool include_fade = false) {
-    MenuState state;
-    state.manager = M32(interface_manager);
-    if (!guest_range(state.manager, 0x134)) return state;
-    int top = 0;
-    bool journal = false;
-    for (unsigned i = 0; i < 10; ++i) {
-        uint32_t entry = M32(state.manager + 0xE0 + i * 4);
-        if (!entry) break;
-        top = static_cast<int>(entry);
-        journal |= entry == 1;
-    }
-    // The engine pops the journal before fading its tiles out. Only the 2D
-    // cull pass follows that transition. Input and the lower HUD close now.
-    constexpr uint8_t fading_to_game = 4;
-    if (!journal && !(include_fade && !top && M8(state.manager + 8) == fading_to_game)) return state;
-    if (top != 1) state.modal = top;
-
-    float tab = number(menu_tile(0x3EC), user + 4, 1);
-    int preferred = static_cast<int>(std::clamp(tab, 1.f, 4.f)) - 1;
-    for (int n = 0; n < 4; ++n) {
-        int i = (preferred + n) % 4;
-        uint32_t root = menu_tile(menu_ids[i]);
-        uint32_t menu = menu_object(root);
-        if (!guest_range(menu, 0x2C) || M32(menu) != menu_vtables[i] || number(root, visible, 2) != 2) continue;
-        state.section = i;
-        state.root = root;
-        state.menu = menu;
-        uint32_t page_tile = i == Map ? M32(menu + 0x28) : root;
-        state.page = static_cast<int>(std::clamp(number(page_tile, user, 1), 1.f, 5.f));
-        break;
-    }
-    return state;
-}
-
-int tile_id(uint32_t tile) {
-    return static_cast<int>(std::clamp(number(tile, id, -1), -1.0f, 65535.0f));
-}
-
-void call_tile(CPU *cpu, uint32_t menu, uint32_t tile, unsigned slot, int explicit_id = -1) {
-    if (!guest_range(menu, 0x28) || !guest_range(tile, 0x40)) return;
-    uint32_t vtable = M32(menu);
-    if (!guest_range(vtable, 0x30)) return;
-    uint32_t callee = M32(vtable + slot * 4);
-    int tag = explicit_id >= 0 ? explicit_id : tile_id(tile);
-    if (tag < 0 || callee < 0x401000 || callee >= 0xA00000) return;
-    const uint32_t args[] = {static_cast<uint32_t>(tag), tile};
-    call(cpu, callee, menu, 2, args);
-}
-
-void append_text(std::string &out, const std::string &line) {
-    if (line.empty() || line == " " || line == "xxx" || line == "Item Name") return;
-    if (!out.empty()) out += '\n';
-    out += line;
-}
-
-std::string display_value(uint32_t tile, uint16_t trait) {
-    auto label = string(tile, trait, 160);
-    if (label == "First Value" || label == "Second Value" || label == "Third Value" || label == "Fourth Value") return {};
-    if (label.find_first_not_of(" \t\r\n") != std::string::npos) return label;
-    float numeric = number(tile, trait, NAN);
-    if (!std::isfinite(numeric)) return {};
-    char buffer[32];
-    std::snprintf(buffer, sizeof(buffer), "%.7g", numeric);
-    return buffer;
-}
-
-// A message button can contain several text tiles with the same caption
-// (including its decorative layers). Keep each distinct caption once.
-void collect_button_text(uint32_t tile, int depth, std::vector<std::string> &captions) {
-    if (!depth || !guest_range(tile, 0x40) || number(tile, visible, 2) == 1) return;
-    std::string label = string(tile, text);
-    auto first = label.find_first_not_of(" \t\r\n");
-    if (first != std::string::npos) {
-        label = label.substr(first, label.find_last_not_of(" \t\r\n") - first + 1);
-        if (std::find(captions.begin(), captions.end(), label) == captions.end())
-            captions.push_back(std::move(label));
-    }
-    children(tile, [&](uint32_t child) {
-        collect_button_text(child, depth - 1, captions);
-        return captions.size() >= 32;
-    });
-}
-
-std::string flatten_text(uint32_t tile) {
-    std::vector<std::string> captions;
-    collect_button_text(tile, 11, captions);
-    std::string result;
-    for (const auto &label : captions) {
-        append_text(result, label);
-        if (result.size() >= 2400) break;
-    }
-    return result;
-}
-
-std::string effect_card() {
-    uint32_t menu = menu_object(menu_tile(magic_popup));
-    if (!guest_range(menu, 0x59) || M8(menu + 0x58) > 1) return {};
-    std::string description;
-    // MagicPopupMenu writes the eight effect descriptions before evaluating the text tiles.
-    for (unsigned i = 0; i < 8; ++i) {
-        uint32_t effect = M32(menu + 0x2C + i * 4);
-        if (number(effect, visible, 1) == 2) append_text(description, string(effect, user, 750));
-    }
-    return description;
-}
-
-void stats_rows(uint32_t tile, std::vector<Row> &rows, int depth = 9) {
-    if (!depth || rows.size() >= 192 || number(tile, visible, 2) == 1) return;
-    std::string group = read_bs_string(tile + 8, 120);
-    // The resource strip already shows the three actor values on every page.
-    if (group == "stat_p1_health_layout" || group == "stat_p1_magica_layout" || group == "stat_p1_fatigue_layout") return;
-    if (group == "stat_misc_item") {
-        Row row;
-        row.tile = tile;
-        row.name = string(tile, user + 1, 200);
-        row.detail = display_value(tile, user + 2);
-        if (!row.name.empty() && row.name != "Label") rows.push_back(std::move(row));
-        return;
-    }
-    std::string label, block;
-    bool has_groups = false;
-    children(tile, [&](uint32_t child) {
-        if (number(child, visible, 2) == 1) return false;
-        if (M32(child + 0x3C)) has_groups = true;
-        else {
-            std::string name = read_bs_string(child + 8, 120);
-            if (name.size() >= 6 && name.compare(name.size() - 6, 6, "_label") == 0) {
-                append_text(label, string(child, text));
-            } else {
-                append_text(block, display_value(child, text));
-            }
-        }
-        return false;
-    });
-    if (!block.empty() || !label.empty()) {
-        auto sep = block.find('\n');
-        Row row;
-        row.tile = tile;
-        row.name = label.empty() ? block.substr(0, sep) : label;
-        row.detail = !label.empty() ? block : sep != std::string::npos ? block.substr(sep + 1) : "";
-        rows.push_back(std::move(row));
-    }
-    if (has_groups) children(tile, [&](uint32_t child) {
-        if (M32(child + 0x3C)) stats_rows(child, rows, depth - 1);
-        return rows.size() >= 192;
-    });
-}
-
-void summarize_effect_value(std::string &summary, std::string value) {
-    if (summary.empty()) summary = std::move(value);
-    else if (summary != value) summary = "Varies";
-}
-
-void spell_columns(Row &row, uint32_t form) {
-    if (!guest_range(form, 0x2C) || (M8(form + 4) != 0x10 && M8(form + 4) != 0x0F)) return; // SpellItem or EnchantmentItem.
-    // MagicItemForm::magicItem.list begins with an embedded EffectItemList node.
-    uint32_t node = form + 0x28;
-    for (unsigned i = 0; i < 128 && guest_range(node, 8); ++i, node = M32(node + 4)) {
-        uint32_t effect = M32(node);
-        if (!guest_range(effect, 0x20)) continue;
-        uint32_t setting = M32(effect + 0x1C);
-        if (!guest_range(setting, 0x5C)) continue;
-        uint32_t flags = M32(setting + 0x58);
-        if ((flags & 0x100) == 0) {
-            summarize_effect_value(row.columns[0], std::to_string(M32(effect + 4)) + ((flags & 8) ? "%" : ""));
-        }
-        if ((flags & 0x80) == 0 && M32(effect + 0xC)) {
-            summarize_effect_value(row.columns[1], std::to_string(M32(effect + 0xC)) + " s");
-        }
-    }
-}
-
-void list_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows) {
-    bool quests = state.section == Map;
-    std::vector<uint32_t> spells;
-    std::unordered_map<unsigned, uint32_t> scrolls;
-    if (state.section == Magic && state.page != 5) {
-        for (uint32_t node = state.menu + 0x38; spells.size() < 2048 && guest_range(node, 8); node = M32(node + 4)) {
-            spells.push_back(M32(node));
-        }
-        uint32_t node = M32(magic_scroll_list + 4);
-        for (unsigned i = 0; i < 2048 && guest_range(node, 12); ++i, node = M32(node)) {
-            uint32_t entry = M32(node + 8);
-            if (!guest_range(entry, 8)) continue;
-            uint32_t data = M32(entry);
-            uint32_t book = guest_range(data, 12) ? M32(data + 8) : 0;
-            if (guest_range(book, 0x68) && M8(book + 4) == 0x15) scrolls.emplace(M32(entry + 4), M32(book + 0x64));
-        }
-    }
-    auto list = M32(state.menu + (quests ? 0x48 : 0x2C));
-    children(list, [&](uint32_t entry) {
-        Row row;
-        row.name = string(entry, user + 1, 230);
-        if (row.name.empty() || row.name == "Item Name" || row.name == "xxx") return false;
-        if (quests) {
-            row.detail = string(entry, user + 2, 180);
-            append_text(row.detail, string(entry, user + 3));
-            row.icon = string(entry, user + 4, 320);
-            row.action = tile_id(entry) == 51 ? 1 : 0;
-        } else {
-            if (number(entry, user + 8, 2) == 1) return false;
-            row.icon = string(entry, user + 6, 320);
-            row.equipped = number(entry, user + 10) == 2;
-            row.action = tile_id(entry) >= 0x3E9 && !(state.section == Magic && state.page == 5);
-            // Older OBUI packages render the original summary as a single string.
-            for (uint16_t trait = user + 2; trait <= user + 5; ++trait) {
-                append_text(row.detail, display_value(entry, trait));
-            }
-            if (state.section == Inventory) {
-                float type = number(entry, user + 9);
-                // user11 is the inventory index, independent of the UI's sort order.
-                float index = number(entry, user + 11, -1);
-                uint32_t player = M32(0xB333C4);
-                if (type == 1 && index >= 0 && index < 65536 && guest_range(player, 0x628)
-                        && M32(player) == 0xA73A0C) {
-                    uint32_t args[] = {static_cast<uint32_t>(index), 0};
-                    uint32_t item = call(cpu, 0x4D88F0, player, 2, args);
-                    row.charge = oblivion_weapon_charge(item, row.equipped);
-                }
-                if (type == 1) row.columns[1] = display_value(entry, user + 4);
-                if (type == 2) row.columns[0] = display_value(entry, user + 4);
-                row.columns[2] = display_value(entry, user + 3);
-                row.columns[3] = display_value(entry, user + 2);
-                row.count = display_value(entry, user + 7);
-                row.condition = display_value(entry, user + 5);
-            } else {
-                float category = number(entry, user + 7);
-                float index = number(entry, user + 13, -1);
-                if (index >= 1 && index <= 65535) {
-                    unsigned id = static_cast<unsigned>(index);
-                    if (category == 8) {
-                        auto scroll = scrolls.find(id);
-                        if (scroll != scrolls.end()) spell_columns(row, scroll->second);
-                    } else if (category != 16 && id <= spells.size()) {
-                        spell_columns(row, spells[id - 1]);
-                    }
-                }
-                if (row.columns[0].empty()) row.columns[0] = display_value(entry, user + 3);
-                if (row.columns[1].empty()) row.columns[1] = display_value(entry, user + 4);
-                row.columns[2] = display_value(entry, user + 5);
-            }
-        }
-        row.tile = entry;
-        rows.push_back(std::move(row));
-        return rows.size() >= 300;
-    });
-}
-
-struct MapImage {
-    std::string path, title;
-    float width = 1, height = 1;
-    uint32_t revision = 0, cell = 0;
-};
-
-MapImage map_rows(const MenuState &state, std::vector<Row> &rows) {
-    bool world = state.page == 2;
-    uint32_t image = M32(state.menu + (world ? 0x58 : 0x64));
-    uint32_t icons = world ? image : M32(state.menu + 0x68);
-    MapImage map;
-    if (world) {
-        map.path = string(image, filename, 320);
-        // The default world map is inherited from XML; its texture trait can
-        // be empty before a native journal has ever been drawn.
-        if (map.path.empty()) {
-            uint32_t worldspace = M32(state.menu + 0xD0);
-            if (guest_range(worldspace, 0x80)) {
-                uint32_t parent = M32(worldspace + 0x7C);
-                map.path = read_bs_string((guest_range(parent, 0x30) ? parent : worldspace) + 0x28, 320);
-            }
-            if (map.path.empty()) map.path = "Menus\\Map\\World\\cyrodiil_resized.dds";
-        }
-    }
-    else {
-        uint32_t player = M32(0xB333C4);
-        uint32_t cell = guest_range(player, 0x44) ? M32(player + 0x40) : 0;
-        map.cell = guest_range(cell, 0x10) ? M32(cell + 0x0C) : 0;
-        map.revision = journal_policy::mode() == journal_policy::Mode::Paused
-            ? oblivion_journal_local_map(image, cell) : oblivion_journal_cached_map(cell);
-    }
-    map.title = string(state.root, user + 1, 200);
-    map.width = std::clamp(number(image, world ? width : user, 1024), 1.f, 16384.f);
-    map.height = std::clamp(number(image, world ? height : user + 1, 1024), 1.f, 16384.f);
-    children(icons, [&](uint32_t entry) {
-        int tag = tile_id(entry);
-        if (tag != (world ? 43 : 49)) return false;
-        Row row;
-        float kind = number(entry, user + 5);
-        row.player = kind == 98;
-        row.name = row.player ? "You are here" : string(entry, user + 4, 180);
-        if (row.name.empty() || number(entry, user, 2) == 1) return false;
-        row.icon = string(entry, filename, 320);
-        row.atlas = kind < 90;
-        // The stock XML computes the filename from numeric traits on marker tiles.
-        if (row.icon.empty()) {
-            if (row.atlas) row.icon = "Menus\\Icons\\Map\\map_icons_all.dds";
-            else if (row.player) row.icon = "Menus\\Map\\world_map_arrow_icon.dds";
-            else row.icon = "Menus\\HUD\\hud_compass_goal.dds";
-        }
-        row.crop_left = static_cast<int>(std::clamp(number(entry, crop_x), 0.f, 2048.f));
-        row.crop_top = static_cast<int>(std::clamp(number(entry, crop_y), 0.f, 2048.f));
-        for (size_t i = 0; i < row.color.size(); ++i) {
-            row.color[i] = static_cast<int>(std::clamp(number(entry, red + i, 255), 0.f, 255.f));
-        }
-        uint32_t node = M32(entry + scene_node);
-        if (row.player && guest_range(node, 0x4C)) {
-            // The 2D UI uses X to the right and Z upwards.
-            float angle = std::atan2(-MF32(node + 0x48), MF32(node + 0x30));
-            if (std::isfinite(angle)) row.angle = angle;
-        }
-        row.x = std::clamp(number(entry, user + 1, number(entry, x)) / map.width, 0.0f, 1.0f);
-        row.y = std::clamp(number(entry, user + 2, number(entry, y)) / map.height, 0.0f, 1.0f);
-        row.tile = entry;
-        row.action = world && !row.player && number(entry, target) == 2 && number(entry, user + 6) == 2;
-        row.marker = true;
-        rows.push_back(std::move(row));
-        return rows.size() >= 256;
-    });
-    return map;
-}
-
 void quote(std::string &json, std::string_view value) {
     json += '"';
     for (unsigned char c : value) {
@@ -411,32 +59,6 @@ void quote(std::string &json, std::string_view value) {
         else if (c >= 32) json += c;
     }
     json += '"';
-}
-
-bool custom_dialog(uint32_t id) {
-    return id == message_menu || id == quantity_menu;
-}
-
-std::vector<uint32_t> dialog_buttons(const MenuState &state) {
-    uint32_t menu = menu_object(menu_tile(state.modal));
-    std::vector<uint32_t> buttons;
-    if (state.modal == message_menu && guest_range(menu, 0x64)) {
-        for (int i = 0; i < 10; ++i) {
-            uint32_t button = M32(menu + 0x34 + i * 4);
-            if (guest_range(button, 0x40) && number(button, visible, 2) != 1 && !flatten_text(button).empty()) {
-                buttons.push_back(button);
-            }
-        }
-    } else if (state.modal == quantity_menu && guest_range(menu, 0x58)) {
-        buttons = {M32(menu + 0x38), M32(menu + 0x3C)};
-    }
-    return buttons;
-}
-
-std::string dialog_prompt(const MenuState &state) {
-    uint32_t menu = menu_object(menu_tile(state.modal));
-    if (!custom_dialog(state.modal) || !guest_range(menu, 0x38)) return {};
-    return string(M32(menu + 0x2C), text);
 }
 
 void prepare_selection(const MenuState &state) {
@@ -463,13 +85,13 @@ void publish(CPU *cpu, const MenuState &state) {
     prepare_selection(state);
     std::vector<Row> rows;
     MapImage map;
+    bool truncated = false;
     if (state.section == Stats) {
-        std::string page = "stat_p" + std::to_string(state.page);
-        stats_rows(find_tile(state.root, page.c_str()), rows);
+        character_rows(cpu, state, rows);
     } else if (state.section == Map && state.page <= 2) {
         map = map_rows(state, rows);
     } else {
-        list_rows(cpu, state, rows);
+        truncated = list_rows(cpu, state, rows);
     }
     bool replaced = rows.size() != targets.size();
     if (!replaced) for (size_t i = 0; i < rows.size(); ++i) {
@@ -515,7 +137,9 @@ void publish(CPU *cpu, const MenuState &state) {
         }
         json += '}';
     }
-    json += "],\"map\":"; quote(json, map.path);
+    json += "]";
+    if (truncated) json += ",\"truncated\":true";
+    json += ",\"map\":"; quote(json, map.path);
     json += ",\"mapRevision\":" + std::to_string(map.revision);
     json += ",\"mapCell\":" + std::to_string(map.cell);
     uint32_t player = M32(0xB333C4);
@@ -824,10 +448,16 @@ void oblivion_journal_warm_map(CPU *cpu) {
     const bool cached = oblivion_journal_cached_map(live_cell) != 0;
     if (!local_selected && (cached || live_section == Map)) return;
     static uint32_t attempted_cell = 0, attempted_at = 0;
+    static unsigned idle_misses = 0;
     uint32_t now = SDL_GetTicks();
-    if (attempted_cell == live_cell && now - attempted_at < (local_selected ? 650u : 1500u)) return;
+    if (attempted_cell != live_cell || cached) idle_misses = 0;
+    // Keep active map refresh responsive, but avoid repeatedly constructing
+    // native render targets when a hidden map cannot yet be rendered.
+    const uint32_t interval = local_selected ? 650u : std::min(15000u, 1500u << idle_misses);
+    if (attempted_cell == live_cell && now - attempted_at < interval) return;
     attempted_cell = live_cell;
     attempted_at = now;
+    if (!local_selected) idle_misses = std::min(4u, idle_misses + 1);
 
     LiveMenuScope scope(manager);
     MenuState state = live_menu(manager, Map);

@@ -74,10 +74,10 @@ inline uint32_t menu_object(uint32_t tile) {
 }
 
 template <typename Visit>
-bool children(uint32_t tile, Visit visit) {
+bool children(uint32_t tile, Visit visit, unsigned limit = 2048) {
     if (!guest_range(tile, 0x40)) return false;
     uint32_t link = M32(tile + 0x34);
-    for (unsigned i = 0; i < 2048 && guest_range(link, 12); ++i, link = M32(link)) {
+    for (unsigned i = 0; i < limit && guest_range(link, 12); ++i, link = M32(link)) {
         uint32_t child = M32(link + 8);
         if (guest_range(child, 0x40) && visit(child)) return true;
     }

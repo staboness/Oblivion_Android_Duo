@@ -124,7 +124,7 @@ std::string loaded_files() {
     return files;
 }
 
-enum Action { None, God, Health, Magicka, Fatigue, Recharge, Repair, Item, Cell, World, Marker, Console };
+enum Action { None, God, Health, Magicka, Fatigue, Recharge, Repair, Item, Cell, World, Marker };
 enum Result { Error = -1, Full = -2, Plain = -3, Busy = 0, Done = 1 };
 struct Command {
     int op = None;
@@ -187,7 +187,6 @@ int execute(CPU *cpu, const Command &cmd, uint32_t player) {
         case Cell: snprintf(line, sizeof(line), "coc \"%s\"", cmd.name.c_str()); break;
         case World: snprintf(line, sizeof(line), "cow \"%s\" %d %d", cmd.name.c_str(), cmd.x, cmd.y); break;
         case Marker: snprintf(line, sizeof(line), "player.moveto %08X", cmd.id); break;
-        case Console: platform_queue_key(SDL_SCANCODE_GRAVE); return Done;
         default: return Error;
     }
     return run_line(cpu, line) ? Done : Error;
@@ -277,7 +276,7 @@ void oblivion_cheats_frame(CPU *cpu) {
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_tj_oblivion_CheatMenu_submit(JNIEnv *env, jclass, jint op, jint id, jint count,
                                      jstring name, jint x, jint y) {
-    if (!oblivion_journal_open() || op < God || op > Console) return false;
+    if (!oblivion_journal_open() || op < God || op > Marker) return false;
     Command cmd{op, static_cast<uint32_t>(id), count, x, y, {}};
     if (op == Cell || op == World) {
         if (!name || env->GetStringUTFLength(name) > 180) return false;
