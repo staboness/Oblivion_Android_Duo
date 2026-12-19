@@ -14,9 +14,9 @@ The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/tt
 - **Journal** — Character, Inventory, Magic and Map & Quests remain available on the second display throughout gameplay. Tap to change pages, pinch to zoom and drag to pan the map. No Tab or character preview is required.
 - **Actions** — tap an item or spell to use or select it. When the game asks for confirmation or a quantity, answer on the main screen.
 - **Weapon charge** — enchanted weapon rows in the inventory show remaining charge.
-- **Cheat Menu** — tap **Cheats** on the lower display. Toggle God Mode, restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, open the console or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
+- **Cheat Menu** — tap **Cheats** on the lower display. Toggle God Mode, restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
 - **Catalog** — search active ESM and ESP records by display name, editor ID, plugin or Form ID. New content appears when the game loads the plugin. A file in Data alone does not activate a mod.
-- **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Give your copy a unique manifest ID and filename, then tap **Duo Settings → Reload themes from Oblivion UI**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
+- **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Updated untouched examples are also exported to `Oblivion UI/Starter kits/<app version>/`; existing files are never overwritten. Give your copy a unique manifest ID and filename, then tap **Duo Settings → Reload themes from Oblivion UI**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
 
 ## Set up the game
 
@@ -27,6 +27,8 @@ Use an **arm64 Android device with Android 9 or later and Vulkan 1.1**. The seco
 3. On a dual-screen device, use the lower display for settings and press **Play** on the main display. On a single screen, use **Settings** beside the play button.
 4. To keep the original in-game HUD and journal, turn off **Display → Use second screen**. With Duo enabled, choose **Duo Settings → Theme**. The game falls back to its original interface if no secondary display is available.
 5. The default save folder is `/sdcard/OblivionSaves`. Put your `.ess` files directly there or choose **Saved games → Choose saves folder** before launching. Back up saves before testing a preview build.
+
+**Executable compatibility:** the current APK is validated against the Steam 1.2.0.416 build. GOG and retail executables have not yet been verified; the launcher rejects unknown hashes rather than risking a crash. See [Duo architecture and binary comparison](docs/DUO_ARCHITECTURE.md).
 
 ## Controls
 

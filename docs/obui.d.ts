@@ -70,6 +70,7 @@ declare namespace Obui {
     selected: number;
     focus: number;
     rows: Row[];
+    truncated?: boolean; // Native list safety limit reached; narrow the category.
     detail: string;
     map: string;
     mapRevision: number;

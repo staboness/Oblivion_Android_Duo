@@ -10,11 +10,12 @@ This guide covers **format 1**. The [TypeScript declarations](obui.d.ts) describ
 
 After the launcher has storage access, it creates **Oblivion UI** in internal storage. It puts a copy of the light theme and this README there. Existing files are left untouched. The two built-in themes always load from the APK.
 
-**1. Start with a working package.** Copy `default.obui` to a new directory, unzip it and edit the files. A file manager is enough. Here is an optional ADB workflow for macOS or Linux.
+**1. Start with a working package.** Use the current starter from `Oblivion UI/Starter kits/<app version>/default.obui` (or the original root example if using an older release). Copy it to a new directory, unzip it and edit the files. Existing packages and guides are never overwritten. A file manager is enough. Here is an optional ADB workflow for macOS or Linux.
 
 ```sh
 PACKS=$(mktemp -d)
-adb pull "/sdcard/Oblivion UI/default.obui" "$PACKS/"
+VERSION=0.1.37 # replace with your installed app version
+adb pull "/sdcard/Oblivion UI/Starter kits/$VERSION/default.obui" "$PACKS/"
 THEME="$PACKS/ember"
 python3 -m zipfile -e "$PACKS/default.obui" "$THEME"
 echo "$THEME"
@@ -175,6 +176,7 @@ Android sends a full snapshot on change. Outside a loaded game the payload is `{
 | `generation` | Opaque integer identifying the current row targets. It changes when the page, modal or row identities change. |
 | `rows` | Ordered array for the current page. It can be empty. Each element's original index identifies the row for commands. |
 | `selected`, `focus` | Zero-based indices of the selected and navigation-focused rows. Each can be `-1`. Moving focus alone does not activate a row. |
+| `truncated` | Optional true flag when the native list safety limit is reached (4,096 rows). Suggest a narrower category. |
 | `detail` | Selected item or spell tooltip text when supplied, otherwise an empty string. Separate from each row's summary. |
 | `map`, `mapRevision`, `mapAspect`, `location` | World texture path, local image revision, optional width/height ratio and location label. Empty paths and revision `0` mean no image of that kind. |
 | `localMapPreload`, `mapCell` | Optional cached local image revision for background preloading and current local map cell form ID. Only display `mapRevision` when the local map is selected; keep an older decoded image only while the cell matches. |
@@ -270,7 +272,7 @@ function mapUrl(state) {
 
 - **Item, spell and marker icons** use `textureUrl(row.icon)` when the path is non-empty. The loader resolves relative DDS paths from the player's Data folder and BSA archives. It accepts both slash styles and looks up loose files first. Missing or unsupported textures need an `onerror` fallback. Keep game art out of the archive.
 - **World map** uses `state.map`. **Local map** uses only the current `state.mapRevision`. Drop old revisions and show an empty state when neither source exists. An image can be unavailable even while markers are present.
-- **Markers** share the map's coordinate system. Apply zoom and pan to positions, keep marker sizes readable, and pass the marker's original row index to command `3`. See [journal.js](../android/app/src/main/obui/common/journal.js) for sprite cropping, tint, map bounds and gestures.
+- **Markers** share the map's coordinate system. Apply zoom and pan to positions, keep marker sizes readable, and pass the marker's original row index to command `3`. See [journal-map.js](../android/app/src/main/obui/common/journal-map.js) for sprite cropping, tint, map bounds and gestures.
 
 The texture route accepts relative `.dds` paths up to 320 characters. For example, `Menus/Shared/all_tabs_icons.dds` resolves under `Data/Textures/`. Bare icon paths resolve under `Data/Textures/Menus/Icons/`. Use the supplied path unchanged when available. The decoder accepts images up to 2048 × 2048 and DDS data up to 8 MiB. It handles DXT1 through DXT5 and uncompressed 16-, 24- and 32-bit RGB layouts. The local map route takes a revision number, never a file path.
 

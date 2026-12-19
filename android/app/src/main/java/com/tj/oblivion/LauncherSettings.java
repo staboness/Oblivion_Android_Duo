@@ -1,0 +1,136 @@
+package com.tj.oblivion;
+
+import android.content.SharedPreferences;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Graphics option schema, native display mode calculation and INI persistence. */
+final class LauncherSettings {
+    private LauncherSettings() {}
+
+    private static final int[] MODE_HEIGHTS = {1080, 900, 720, 648, 576, 540, 480, 432, 360, 288, 270, 216, 180, 144, 108};
+
+    // Aspect ratio of the picture. Very wide phones (20:9 and up) show the game
+    // at 16:9 or so with black bars instead of stretching its UI to the edges.
+    static final String[] ASPECTS = {"16:9", "16:10", "4:3", "21:9", "Screen"};
+    static final int[][] ASPECT_V = {{16, 9}, {16, 10}, {4, 3}, {21, 9}, {0, 0}};
+
+    // Must match bridge_scaled_mode in runtime/d3d9_bridge.cpp: the game only
+    // accepts a size from the display mode list.
+    static int[][] modes(int[] s, int aspect) {
+        int w = s[0], h = s[1];
+        int an = ASPECT_V[aspect][0], ad = ASPECT_V[aspect][1];
+        if (an == 0) { an = w; ad = h; }
+        int top = (int) Math.min(h, (long) w * ad / an);
+        java.util.ArrayList<int[]> l = new java.util.ArrayList<>();
+        l.add(new int[]{(int) ((long) top * an / ad) & ~1, top});
+        for (int mh : MODE_HEIGHTS)
+            if (mh < top) l.add(new int[]{(int) ((long) mh * an / ad) & ~1, mh});
+        return l.toArray(new int[0][]);
+    }
+
+    static String[] modeNames(int[][] m) {
+        String[] r = new String[m.length];
+        for (int i = 0; i < m.length; i++) r[i] = m[i][0] + " x " + m[i][1];
+        return r;
+    }
+
+    static int defaultMode(int[][] m) {
+        for (int i = 0; i < m.length; i++) if (m[i][1] <= 540) return i;
+        return m.length - 1;
+    }
+    static final String[] AA = {"Off", "2x", "4x"};
+    private static final int[] AA_V = {0, 2, 4};          // iMultiSample
+    static final String[] TEXQ = {"Small", "Medium", "Large"};
+    private static final int[] TEXQ_V = {2, 1, 0};        // iTexMipMapSkip
+    static final String[] SHADOW = {"Low", "Medium", "High"};
+    private static final int[] SHADOW_V = {512, 1024, 2048}; // iShadowMapResolution
+    static final String[] FADE = {"Short", "Medium", "Far"};
+    private static final String[][] FADE_V = {{"2.0", "1.5"}, {"5.0", "3.0"}, {"10.0", "6.0"}};  // objects/items, actors
+
+    /* Oblivion.ini: keep what is there, then apply the options. Key names are the
+     * ones the exe registers (see runtime/skyrim_shims.c, oblivion_seed_prefs). */
+    static void writePrefs(File out, int[] mode, SharedPreferences prefs) throws IOException {
+        LinkedHashMap<String, LinkedHashMap<String, String>> ini = new LinkedHashMap<>();
+        readIni(out, ini);
+        put(ini, "Display", "iSize W", Integer.toString(mode[0]));
+        put(ini, "Display", "iSize H", Integer.toString(mode[1]));
+        put(ini, "Display", "bFull Screen", "1");
+        put(ini, "Display", "iMultiSample", Integer.toString(AA_V[prefs.getInt("aa", 0)]));
+        put(ini, "Display", "iTexMipMapSkip", Integer.toString(TEXQ_V[prefs.getInt("texq", 1)]));
+        put(ini, "Display", "iShadowMapResolution", Integer.toString(SHADOW_V[prefs.getInt("shadow", 0)]));
+        put(ini, "Display", "iPresentInterval", prefs.getBoolean("vsync", true) ? "1" : "0");
+        String sh = prefs.getBoolean("shadows", false) ? "1" : "0";
+        put(ini, "Display", "bDoActorShadows", sh);
+        put(ini, "Display", "bShadowsOnGrass", "0");
+        put(ini, "Display", "bDoCanopyShadowPass", "0");
+        put(ini, "Display", "bDoTallGrassEffect", prefs.getBoolean("grass", false) ? "1" : "0");
+        put(ini, "Grass", "bDrawShaderGrass", prefs.getBoolean("grass", false) ? "1" : "0");
+        String wr = prefs.getBoolean("water", false) ? "1" : "0";
+        put(ini, "Water", "bUseWaterReflections", wr);
+        put(ini, "Water", "bUseWaterHiRes", "0");
+        put(ini, "BlurShader", "bUseBlurShader", prefs.getBoolean("bloom", false) ? "1" : "0");
+        put(ini, "BlurShaderHDR", "bDoHighDynamicRange", prefs.getBoolean("hdr", false) ? "1" : "0");
+        String dl = prefs.getBoolean("distant", true) ? "1" : "0";
+        put(ini, "LOD", "bDisplayLODLand", dl);
+        put(ini, "LOD", "bDisplayLODBuildings", dl);
+        put(ini, "LOD", "bDisplayLODTrees", dl);
+        String[] f = FADE_V[prefs.getInt("fade", 0)];
+        put(ini, "LOD", "fLODFadeOutMultObjects", f[0]);
+        put(ini, "LOD", "fLODFadeOutMultItems", f[0]);
+        put(ini, "LOD", "fLODFadeOutMultActors", f[1]);
+        put(ini, "General", "bUseMyGamesDirectory", "1");
+        put(ini, "Controls", "bBackground Keyboard", "0");
+        put(ini, "Controls", "bBackground Mouse", "0");
+        if (prefs.getBoolean("skipvid", true)) {
+            put(ini, "General", "sIntroSequence", "");
+            put(ini, "General", "sMainMenuMovieIntro", "");
+            put(ini, "General", "sMainMenuMovie", "");
+            put(ini, "General", "sOblivionIntro", "");
+        }
+        try (Writer wr2 = new OutputStreamWriter(new FileOutputStream(out))) {
+            for (Map.Entry<String, LinkedHashMap<String, String>> s2 : ini.entrySet()) {
+                wr2.write("[" + s2.getKey() + "]\r\n");
+                for (Map.Entry<String, String> kv : s2.getValue().entrySet()) wr2.write(kv.getKey() + "=" + kv.getValue() + "\r\n");
+                wr2.write("\r\n");
+            }
+        }
+    }
+
+    private static void put(LinkedHashMap<String, LinkedHashMap<String, String>> ini, String sec, String k, String v) {
+        String sk = sec;
+        for (String s : ini.keySet()) if (s.equalsIgnoreCase(sec)) sk = s;
+        LinkedHashMap<String, String> m = ini.get(sk);
+        if (m == null) ini.put(sk, m = new LinkedHashMap<>());
+        String kk = k;
+        for (String s : m.keySet()) if (s.equalsIgnoreCase(k)) kk = s;
+        m.put(kk, v);
+    }
+
+    private static void readIni(File f, LinkedHashMap<String, LinkedHashMap<String, String>> ini) {
+        if (!f.exists()) return;
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f)))) {
+            String sec = "General", line;
+            while ((line = r.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith(";") || line.startsWith("#")) continue;
+                if (line.startsWith("[")) {
+                    int e = line.indexOf(']');
+                    sec = (e > 0 ? line.substring(1, e) : line.substring(1)).trim();
+                    continue;
+                }
+                int eq = line.indexOf('=');
+                if (eq > 0) put(ini, sec, line.substring(0, eq).trim(), line.substring(eq + 1).trim());
+            }
+        } catch (Exception ignored) {
+        }
+    }
+}

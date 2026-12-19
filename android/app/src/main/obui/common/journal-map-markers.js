@@ -1,0 +1,159 @@
+'use strict';
+
+// Cluster only ordinary location pins. Quest, player, selected and focused pins
+// remain independent. At full zoom every location is reachable.
+window.duoMapClusters = (markers, width, height, scale, selected, focused) => {
+  const groups = new Map(), grid = new Map(), radius = 30;
+  if (scale >= 4.99 || !width || !height) return groups;
+  for (let index = 0; index < markers.length; ++index) {
+    const pin = markers[index];
+    if (pin.player || !pin.crop || index === selected || index === focused) continue;
+    const px = pin.x * width * scale, py = pin.y * height * scale;
+    const gx = Math.floor(px / radius), gy = Math.floor(py / radius);
+    let representative = -1;
+    for (let x = gx - 1; x <= gx + 1 && representative < 0; ++x) {
+      for (let y = gy - 1; y <= gy + 1 && representative < 0; ++y) {
+        for (const candidate of grid.get(x + ':' + y) || []) {
+          const other = markers[candidate];
+          if (Math.hypot((pin.x - other.x) * width * scale,
+                         (pin.y - other.y) * height * scale) < radius) {
+            representative = candidate;
+            break;
+          }
+        }
+      }
+    }
+    if (representative < 0) {
+      const key = gx + ':' + gy;
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push(index);
+    } else {
+      if (!groups.has(representative)) groups.set(representative, [representative]);
+      groups.get(representative).push(index);
+    }
+  }
+  return groups;
+};
+
+// Reuse nodes and decoded sprites as snapshots update. No atlas decode or DOM
+// replacement is necessary just because the player moved or turned.
+window.createDuoMapMarkers = ({ container, texture, activate }) => {
+  const sources = new Map(), sprites = new Map();
+  let pins = [], state = {}, bearing = -1, groups = new Map();
+
+  function sourceFor(path) {
+    if (!sources.has(path)) {
+      if (sources.size >= 128) sources.delete(sources.keys().next().value);
+      sources.set(path, new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = texture(path);
+      }).catch(() => null));
+    }
+    return sources.get(path);
+  }
+
+  function spriteFor(marker, key) {
+    if (!sprites.has(key)) {
+      if (sprites.size >= 256) sprites.delete(sprites.keys().next().value);
+      sprites.set(key, sourceFor(marker.icon).then(source => {
+        if (!source) return '';
+        const [left, top] = marker.crop || [0, 0];
+        const width = marker.crop ? 32 : source.naturalWidth;
+        const height = marker.crop ? 32 : source.naturalHeight;
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        const context = canvas.getContext('2d');
+        context.drawImage(source, left, top, width, height, 0, 0, width, height);
+        if (marker.tint) {
+          context.globalCompositeOperation = 'multiply';
+          context.fillStyle = `rgb(${marker.tint.join(',')})`;
+          context.fillRect(0, 0, width, height);
+          context.globalCompositeOperation = 'destination-in';
+          context.drawImage(source, left, top, width, height, 0, 0, width, height);
+        }
+        return canvas.toDataURL();
+      }).catch(() => ''));
+    }
+    return sprites.get(key);
+  }
+
+  function createPin(index) {
+    const pin = document.createElement('button');
+    pin.type = 'button';
+    pin.dataset.marker = index;
+    const image = new Image();
+    image.alt = '';
+    image.draggable = false;
+    const badge = document.createElement('span');
+    badge.className = 'map-cluster-count';
+    badge.hidden = true;
+    pin.append(image, badge);
+    // Pointer activation is handled by the map's captured pointer gesture.
+    pin.addEventListener('click', event => { if (event.detail === 0) activate(index, event); });
+    container.append(pin);
+    return { pin, image, badge, visual: '' };
+  }
+
+  function updateAngle(entry, marker) {
+    const angle = marker.angle ?? (marker.player && bearing >= 0 ? bearing * Math.PI / 180 : 0);
+    entry.image.style.transform = angle ? `rotate(${angle}rad)` : '';
+  }
+
+  function update(next) {
+    state = next;
+    const rows = state.rows || [];
+    while (pins.length > rows.length) pins.pop().pin.remove();
+    rows.forEach((marker, index) => {
+      const entry = pins[index] || (pins[index] = createPin(index));
+      const { pin, image } = entry;
+      pin.className = 'map-marker' + (marker.player ? ' player' : '') + (index === state.focus ? ' focused' : '');
+      pin.style.left = (marker.x * 100) + '%';
+      pin.style.top = (marker.y * 100) + '%';
+      pin.disabled = !!state.modal;
+      if (index === state.selected) pin.setAttribute('aria-current', 'true');
+      else pin.removeAttribute('aria-current');
+      updateAngle(entry, marker);
+      const key = JSON.stringify([marker.icon, marker.crop, marker.tint]);
+      if (entry.visual !== key) {
+        entry.visual = key;
+        image.removeAttribute('src');
+        image.hidden = true;
+        if (marker.icon && (marker.crop || marker.tint)) {
+          spriteFor(marker, key).then(url => {
+            if (entry.visual === key && url) { image.src = url; image.hidden = false; }
+          });
+        } else if (marker.icon) {
+          image.src = texture(marker.icon);
+          image.hidden = false;
+        }
+      }
+    });
+  }
+
+  function layout(width, height, scale) {
+    groups = state.page === 2 ? window.duoMapClusters(state.rows || [], width, height, scale, state.selected, state.focus) : new Map();
+    const hidden = new Set();
+    groups.forEach(indices => indices.slice(1).forEach(i => hidden.add(i)));
+    pins.forEach(({ pin, badge }, index) => {
+      const count = groups.get(index)?.length || 0;
+      const name = state.rows[index].name;
+      pin.classList.toggle('cluster-hidden', hidden.has(index));
+      badge.hidden = count === 0;
+      badge.textContent = count || '';
+      pin.title = count ? name + ' · ' + count + ' locations — zoom in' : name;
+      pin.setAttribute('aria-label', pin.title);
+    });
+  }
+
+  return {
+    update,
+    layout,
+    cluster(index) { return groups.get(index); },
+    updateBearing(value) {
+      bearing = value;
+      (state.rows || []).forEach((marker, index) => { if (marker.player && pins[index]) updateAngle(pins[index], marker); });
+    }
+  };
+};
