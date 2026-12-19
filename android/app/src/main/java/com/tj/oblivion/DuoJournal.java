@@ -32,8 +32,8 @@ final class DuoJournal {
     private static final String TEXTURE_PREFIX = "/journal-texture/";
     private static final String LOCAL_MAP_PREFIX = "/journal-local/";
     private static final int SELECT_ROW = 3, CLOSE = 5, ANSWER = 7, QUANTITY = 9;
-    private static final String[] CONFIRM = {"Enter", "A", "B", "×", ""};
-    private static final String[] BACK = {"Esc", "B", "A", "○", ""};
+    private static final String[] CONFIRM = {"", "A", "B", "×", ""};
+    private static final String[] BACK = {"", "B", "A", "○", ""};
 
     private final OblivionActivity owner;
     private final Window display;
