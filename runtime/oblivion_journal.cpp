@@ -145,13 +145,31 @@ std::string display_value(uint32_t tile, uint16_t trait) {
     return buffer;
 }
 
-std::string flatten_text(uint32_t tile, int depth = 11) {
-    if (!depth || !guest_range(tile, 0x40) || number(tile, visible, 2) == 1) return {};
-    std::string result = string(tile, text);
+// A message button can contain several text tiles with the same caption
+// (including its decorative layers). Keep each distinct caption once.
+void collect_button_text(uint32_t tile, int depth, std::vector<std::string> &captions) {
+    if (!depth || !guest_range(tile, 0x40) || number(tile, visible, 2) == 1) return;
+    std::string label = string(tile, text);
+    auto first = label.find_first_not_of(" \t\r\n");
+    if (first != std::string::npos) {
+        label = label.substr(first, label.find_last_not_of(" \t\r\n") - first + 1);
+        if (std::find(captions.begin(), captions.end(), label) == captions.end())
+            captions.push_back(std::move(label));
+    }
     children(tile, [&](uint32_t child) {
-        append_text(result, flatten_text(child, depth - 1));
-        return result.size() >= 2400;
+        collect_button_text(child, depth - 1, captions);
+        return captions.size() >= 32;
     });
+}
+
+std::string flatten_text(uint32_t tile) {
+    std::vector<std::string> captions;
+    collect_button_text(tile, 11, captions);
+    std::string result;
+    for (const auto &label : captions) {
+        append_text(result, label);
+        if (result.size() >= 2400) break;
+    }
     return result;
 }
 
