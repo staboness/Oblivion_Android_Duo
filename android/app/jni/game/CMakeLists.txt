@@ -40,7 +40,8 @@ target_compile_options(main PRIVATE -O2 -fno-strict-aliasing -fwrapv -fsigned-ch
     $<$<COMPILE_LANGUAGE:C>:-std=gnu11>)
 if(ANDROID)
   # Apply Duo rendering to the guest's interface passes.
-  target_link_options(main PRIVATE "-Wl,--wrap=f_70E0A0" "-Wl,--wrap=f_57F170")
+  target_link_options(main PRIVATE "-Wl,--wrap=f_70E0A0" "-Wl,--wrap=f_57F170"
+    "-Wl,--wrap=f_403520" "-Wl,--wrap=f_4032D0")
 endif()
 target_link_libraries(main PRIVATE SDL2 dxvk_d3d9 m $<$<BOOL:${ANDROID}>:log> $<$<BOOL:${ANDROID}>:android>)
 if(HAVE_MESHOPT)

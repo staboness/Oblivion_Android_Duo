@@ -41,24 +41,34 @@ final class DuoJournal {
     private final ObuiAppearance appearance;
     private final CheatMenu cheats;
     private final Consumer<String> prefetch;
+    private final Consumer<Integer> prefetchLocalMap;
+    private int prefetchedMapRevision;
     private int prefetchedGeneration = -1;
     private final long[] revision = {-1};
     private FrameLayout upper;
     private LinearLayout actions;
     private LinearLayout confirmation;
     private WebMessagePort port;
+    private final DuoJournalMode mode;
+    private final boolean disableNative;
     private boolean running;
     private boolean active;
+    private boolean blocked;
     private String currentConfirmation = "";
 
     DuoJournal(OblivionActivity owner, Window display, WebView web, ObuiAppearance appearance, File gameFolder,
-               Consumer<String> prefetch) {
+               Consumer<String> prefetch, Consumer<Integer> prefetchLocalMap) {
         this.owner = owner;
+        mode = DuoJournalMode.fromId(owner.getIntent().getIntExtra(OblivionActivity.EXTRA_JOURNAL_MODE,
+                DuoJournalMode.LIVE.id));
+        disableNative = mode.allowsDisableNative() && owner.getIntent().getBooleanExtra(
+                OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL, false);
         this.display = display;
         this.web = web;
         this.appearance = appearance;
         cheats = new CheatMenu(display, web, appearance, gameFolder);
         this.prefetch = prefetch;
+        this.prefetchLocalMap = prefetchLocalMap;
     }
 
     void start() {
@@ -68,7 +78,7 @@ final class DuoJournal {
             @Override
             public void onMessage(WebMessagePort endpoint, WebMessage message) {
                 String data = message.getData();
-                if (!running || !active || data == null || data.length() > 96) return;
+                if (!running || !active || blocked || data == null || data.length() > 96) return;
                 try {
                     JSONArray command = new JSONArray(data);
                     if (command.length() != 4) return;
@@ -85,12 +95,12 @@ final class DuoJournal {
         });
         web.postWebMessage(new WebMessage("oblivion-duo-journal", new WebMessagePort[]{pair[1]}), ORIGIN);
         running = true;
-        enable(true);
+        enable(true, mode == DuoJournalMode.PAUSED, disableNative);
     }
 
     void stop() {
         cheats.stop();
-        if (running) enable(false);
+        if (running) enable(false, mode == DuoJournalMode.PAUSED, disableNative);
         running = false;
         if (port != null) {
             port.close();
@@ -108,7 +118,8 @@ final class DuoJournal {
         try {
             JSONObject state = new JSONObject(new String(bytes, GUEST_TEXT));
             setActive(state.has("section"));
-            if (!active || state.optInt("modal") != 0) cheats.close();
+            blocked = state.optInt("modal") != 0;
+            if (!active || blocked) cheats.close();
             prefetchIcons(state);
             web.evaluateJavascript("window.renderDuoJournal(" + state + ")", null);
             renderConfirmation(state);
@@ -120,11 +131,20 @@ final class DuoJournal {
     // Start the first screen of icons while WebView is still building the
     // rows. Focus and selection updates reuse the same row generation.
     private void prefetchIcons(JSONObject state) {
+        int mapRevision = state.optInt("localMapPreload", state.optInt("mapRevision"));
+        if (mapRevision != 0 && mapRevision != prefetchedMapRevision) {
+            prefetchedMapRevision = mapRevision;
+            prefetchLocalMap.accept(mapRevision);
+        }
         int generation = state.optInt("generation", -1);
         if (generation == prefetchedGeneration) return;
         prefetchedGeneration = generation;
         int section = state.optInt("section", -1);
         JSONArray rows = state.optJSONArray("rows");
+        if (section == 3 && state.optInt("page") == 2) {
+            String path = state.optString("map");
+            if (!path.isEmpty()) prefetch.accept(path);
+        }
         if (rows == null || (section != 1 && section != 2)) return;
         for (int i = 0; i < Math.min(rows.length(), 10); ++i) {
             JSONObject row = rows.optJSONObject(i);
@@ -235,8 +255,7 @@ final class DuoJournal {
         if (path.startsWith(LOCAL_MAP_PREFIX)) {
             try {
                 int version = Integer.parseInt(path.substring(LOCAL_MAP_PREFIX.length()));
-                int[] pixels = readLocalMap(version);
-                byte[] png = pixels == null ? null : HudIconLoader.encodePng(pixels);
+                byte[] png = localMap(assets, version);
                 if (png != null) return new WebResourceResponse("image/png", null, new ByteArrayInputStream(png));
             } catch (NumberFormatException ignored) {
             }
@@ -248,7 +267,11 @@ final class DuoJournal {
         return new WebResourceResponse("image/png", null, new ByteArrayInputStream(png));
     }
 
-    private static native void enable(boolean active);
+    static byte[] localMap(HudIconLoader assets, int revision) {
+        return assets.loadLocalMap(revision, DuoJournal::readLocalMap);
+    }
+
+    private static native void enable(boolean active, boolean pausedMode, boolean disableNative);
     private static native void request(int operation, int value, int generation, boolean touch);
     private static native byte[] read(long[] revision, long previous);
     private static native int[] readLocalMap(int revision);

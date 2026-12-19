@@ -20,7 +20,7 @@
   const detail = document.getElementById('journal-detail');
   const map = document.getElementById('journal-map');
   const mapLayer = document.getElementById('journal-map-layer');
-  const mapImage = document.getElementById('journal-map-image');
+  let mapImage = document.getElementById('journal-map-image');
   const mapMarkers = document.getElementById('journal-markers');
   const mapLabel = document.getElementById('journal-map-label');
   const resources = journal.querySelectorAll('header output');
@@ -30,7 +30,10 @@
   cheats.addEventListener('click', event => send(10, 0, event));
   let rowFingerprint = '';
   let mapPath = '';
+  const mapImages = new Map();
+  let markerFingerprint = '';
   let mapContentHeight = 1;
+  let displayedMapCell = 0;
   let playerBearing = -1;
   let scale = 1, offsetX = 0, offsetY = 0;
   let moved = false;
@@ -40,6 +43,10 @@
   // Keep the shared tab atlas ready even when the journal starts hidden.
   const tabAtlas = new Image();
   tabAtlas.src = texture('Menus\\Shared\\all_tabs_icons.dds');
+  // Decode the stock world map ahead of the first map-tab visit.
+  // The actual worldspace path in each snapshot remains authoritative.
+  const stockWorldMap = texture('Menus\\Map\\World\\cyrodiil_resized.dds');
+  getMapImage(stockWorldMap, true);
   sections.style.setProperty('--tab-atlas', 'url("' + tabAtlas.src + '")');
 
   window.addEventListener('message', event => {
@@ -78,7 +85,7 @@
   }
 
   function texture(path) {
-    return '/journal-texture/' + encodeURIComponent(path);
+    return '/journal-texture/' + encodeURIComponent(path.replace(/\\/g, '/').toLowerCase().replace(/^textures\//, ''));
   }
 
   function columnsForPage() {
@@ -231,17 +238,69 @@
     return pin;
   }
 
+  function getMapImage(key, world) {
+    let entry = mapImages.get(key);
+    if (entry) return entry;
+    const image = new Image();
+    image.alt = '';
+    image.draggable = false;
+    image.hidden = true;
+    entry = { image, height: 1, ready: false };
+    mapImages.set(key, entry);
+    // Keep only the latest local revision and current world texture.
+    for (const [other] of mapImages) {
+      if (other !== key && other.startsWith('/journal-local/') === key.startsWith('/journal-local/')) {
+        mapImages.delete(other);
+      }
+    }
+    image.onload = () => {
+      entry.height = world ? paintedMapHeight(image) : 1;
+      entry.ready = true;
+      if (mapPath === key) showMapImage(entry);
+    };
+    image.onerror = () => {
+      mapImages.delete(key);
+      if (mapPath === key) mapPath = '';
+    };
+    image.src = key;
+    return entry;
+  }
+
+  function showMapImage(entry) {
+    if (mapImage !== entry.image) {
+      mapImage.removeAttribute('id');
+      mapLayer.replaceChild(entry.image, mapImage);
+      mapImage = entry.image;
+      mapImage.id = 'journal-map-image';
+    }
+    mapContentHeight = entry.height;
+    mapImage.hidden = !entry.ready;
+    displayedMapCell = entry.ready ? (state.mapCell || 0) : 0;
+    transformMap();
+  }
+
   function drawMap() {
     const key = state.mapRevision ? '/journal-local/' + state.mapRevision : state.map ? texture(state.map) : '';
     if (key !== mapPath) {
       mapPath = key;
-      mapContentHeight = 1;
-      mapImage.hidden = true;
-      if (key) mapImage.src = key;
-      else mapImage.removeAttribute('src');
+      if (key) {
+        const entry = getMapImage(key, !state.mapRevision);
+        // Keep the correct cell on screen while the refreshed image decodes.
+        // Never keep terrain from a different cell or the world map.
+        if (entry.ready || !state.mapRevision || !state.mapCell || displayedMapCell !== state.mapCell) showMapImage(entry);
+      } else {
+        mapImage.hidden = true;
+        displayedMapCell = 0;
+        mapContentHeight = 1;
+      }
     }
-    mapLabel.textContent = cleanText(state.rows[state.selected]?.name || state.location);
-    mapMarkers.replaceChildren(...state.rows.map(drawMapMarker));
+    const label = cleanText(state.rows[state.selected]?.name || state.location);
+    mapLabel.textContent = key ? label : [label, 'Map unavailable'].filter(Boolean).join(' · ');
+    const fingerprint = JSON.stringify([state.page, state.modal, state.focus, state.selected, state.rows]);
+    if (fingerprint !== markerFingerprint) {
+      markerFingerprint = fingerprint;
+      mapMarkers.replaceChildren(...state.rows.map(drawMapMarker));
+    }
     transformMap();
   }
 
@@ -281,6 +340,7 @@
         scale = 1; offsetX = 0; offsetY = 0;
       }
     }
+    if (state.localMapPreload) getMapImage('/journal-local/' + state.localMapPreload, false);
     const isMap = state.section === 3 && state.page <= 2;
     map.hidden = !isMap;
     list.hidden = isMap;
@@ -298,24 +358,20 @@
     resources.forEach((output, index) => {
       const current = values[index * 2];
       const maximum = values[index * 2 + 1];
-      output.textContent = Number.isFinite(current) && Number.isFinite(maximum) ? Math.round(current) + '/' + Math.round(maximum) : '—';
+      const valid = Number.isFinite(current) && Number.isFinite(maximum);
+      output.textContent = valid ? Math.round(current) + '/' + Math.round(maximum) : '—';
+      const fraction = valid && maximum > 0 ? Math.max(0, Math.min(1, current / maximum)) : 0;
+      output.parentElement.style.setProperty('--resource-fill', `${100 * fraction}%`);
     });
   };
 
-  mapImage.onerror = () => { mapImage.hidden = true; };
-  mapImage.onload = () => {
-    mapContentHeight = state.map ? paintedMapHeight() : 1;
-    mapImage.hidden = false;
-    transformMap();
-  };
-
-  function paintedMapHeight() {
+  function paintedMapHeight(image) {
     // The world DDS can have solid black padding below the artwork.
     const strip = document.createElement('canvas');
-    strip.width = Math.min(64, mapImage.naturalWidth);
-    strip.height = mapImage.naturalHeight;
+    strip.width = Math.min(64, image.naturalWidth);
+    strip.height = image.naturalHeight;
     const context = strip.getContext('2d', { willReadFrequently: true });
-    context.drawImage(mapImage, 0, 0, strip.width, strip.height);
+    context.drawImage(image, 0, 0, strip.width, strip.height);
     const pixels = context.getImageData(0, 0, strip.width, strip.height).data;
     const stride = strip.width * 4;
     for (let row = strip.height - 1; row >= 0; --row) {

@@ -83,6 +83,9 @@ public class LauncherActivity extends Activity {
     private TextView homeTitle, credits, version;
     private CheckBox secondScreenToggle;
     private View duoSettingsGroup;
+    private Spinner journalMode;
+    private CheckBox disableNativeJournal;
+    private TextView journalHelp;
     private Button primaryPlayButton, settingsDisplayButton;
     private boolean settingsOnPrimary;
     private DisplayManager displayManager;
@@ -466,8 +469,19 @@ public class LauncherActivity extends Activity {
         boolean dual = prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, available);
         secondScreenToggle.setChecked(dual);
         duoSettingsGroup.setVisibility(dual ? View.VISIBLE : View.GONE);
+        updateJournalOptions(dual);
         secondScreenStatus.setText(!dual ? R.string.launcher_display_single
                 : available ? R.string.launcher_display_detected : R.string.launcher_display_missing);
+    }
+
+    private void updateJournalOptions(boolean dual) {
+        DuoJournalMode mode = DuoJournalMode.fromId(journalMode.getSelectedItemPosition());
+        boolean nativeOptionEnabled = dual && mode.allowsDisableNative();
+        journalMode.setEnabled(dual);
+        disableNativeJournal.setEnabled(nativeOptionEnabled);
+        disableNativeJournal.setAlpha(nativeOptionEnabled ? 1f : .45f);
+        journalHelp.setText(mode == DuoJournalMode.PAUSED
+                ? R.string.launcher_journal_paused_help : R.string.launcher_journal_live_help);
     }
 
     private void updateSettingsDisplay() {
@@ -592,6 +606,21 @@ public class LauncherActivity extends Activity {
 
         LinearLayout duo = group(root, R.string.launcher_duo_settings, false);
         duoSettingsGroup = (View) duo.getParent();
+        journalMode = spinner(duo, OblivionActivity.EXTRA_JOURNAL_MODE,
+                getString(R.string.launcher_journal_mode), new String[]{
+                        getString(DuoJournalMode.LIVE.label), getString(DuoJournalMode.PAUSED.label)
+                }, DuoJournalMode.LIVE.id);
+        journalMode.getLayoutParams().width = dp(context, 168);
+        disableNativeJournal = check(duo, OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL,
+                getString(R.string.launcher_disable_native_journal), false);
+        journalHelp = text(duo, "", 13, R.color.launcher_muted);
+        journalMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (parent == journalMode) updateJournalOptions(secondScreenToggle.isChecked());
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        updateJournalOptions(secondScreenToggle.isChecked());
         themeSpinner = null;
         if (!obuiPacks.isEmpty()) {
             String[] names = obuiPacks.stream().map(pack -> pack.name).toArray(String[]::new);
@@ -869,6 +898,8 @@ public class LauncherActivity extends Activity {
         i.putExtra("game", folder);
         i.putExtra(OblivionActivity.EXTRA_EMULATOR_INPUT, checks.get(OblivionActivity.EXTRA_EMULATOR_INPUT).isChecked());
         i.putExtra(OblivionActivity.EXTRA_DUAL_SCREEN, prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, true));
+        i.putExtra(OblivionActivity.EXTRA_JOURNAL_MODE, sel(OblivionActivity.EXTRA_JOURNAL_MODE));
+        i.putExtra(OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL, checks.get(OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL).isChecked());
         i.putExtra(OblivionActivity.EXTRA_HUD_THEME, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
         File destination = savesDirectory();
         i.putExtra(OblivionActivity.EXTRA_SAVES_DIR, destination.getPath());

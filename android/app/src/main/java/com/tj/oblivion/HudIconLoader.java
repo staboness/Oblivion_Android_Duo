@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.zip.InflaterInputStream;
+import java.util.function.IntFunction;
 
 /** Shared by the HUD worker and WebView's background resource requests. */
 final class HudIconLoader {
@@ -33,6 +34,13 @@ final class HudIconLoader {
     private final LruCache<String, byte[]> cache = new LruCache<String, byte[]>(2 * 1024 * 1024) {
         @Override protected int sizeOf(String key, byte[] png) { return 2 * key.length() + png.length + 64; }
     };
+    // Separate budget for large textures: a map must not evict equipment icons.
+    private final LruCache<String, byte[]> largeTextures = new LruCache<String, byte[]>(16 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, byte[] png) { return 2 * key.length() + png.length + 64; }
+    };
+    private final Object localMapLock = new Object();
+    private int localMapRevision;
+    private byte[] localMapPng;
     private File textures;
     private Map<String, BsaEntry> archiveIndex;
 
@@ -49,6 +57,7 @@ final class HudIconLoader {
         String key = texturePath(path);
         if (key.isEmpty() || data == null || Thread.currentThread().isInterrupted()) return MISSING;
         byte[] cached = cache.get(key);
+        if (cached == null) cached = largeTextures.get(key);
         if (cached != null) return cached;
         // A visible row and its prefetch may race. Only decode that path once.
         FutureTask<byte[]> task = loading.computeIfAbsent(key, k -> new FutureTask<>(() -> decode(k)));
@@ -81,7 +90,21 @@ final class HudIconLoader {
         }
         // A world map must never evict the entire icon set.
         if (icon.length <= 512 * 1024) cache.put(key, icon);
+        else largeTextures.put(key, icon);
         return icon;
+    }
+
+    byte[] loadLocalMap(int revision, IntFunction<int[]> read) {
+        synchronized (localMapLock) {
+            if (localMapRevision == revision && localMapPng != null) return localMapPng;
+            int[] pixels = read.apply(revision);
+            byte[] png = pixels == null ? null : encodePng(pixels);
+            if (png != null) {
+                localMapRevision = revision;
+                localMapPng = png;
+            }
+            return png;
+        }
     }
 
     static byte[] encodePng(int[] pixels) {

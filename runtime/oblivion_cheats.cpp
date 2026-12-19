@@ -7,6 +7,7 @@
 #include <mutex>
 
 bool oblivion_journal_open();
+bool oblivion_journal_paused();
 extern "C" void platform_queue_key(int);
 namespace {
 using namespace oblivion_ui;
@@ -222,12 +223,13 @@ void oblivion_cheats_reset() {
 
 void oblivion_cheats_frame(CPU *cpu) {
     bool open = oblivion_journal_open();
+    bool paused = oblivion_journal_paused();
     if (generation != session.load()) {
         generation = session.load();
         travel = {};
         wasOpen = false;
     }
-    if (!open && !wasOpen && !travel.op) return;
+    if (!open && !wasOpen && !travel.op && result != Busy) return;
     if (open && !wasOpen) {
         std::lock_guard<std::mutex> guard(lock);
         plugins = loaded_files();
@@ -258,9 +260,10 @@ void oblivion_cheats_frame(CPU *cpu) {
         cmd = std::move(pending);
         pending = {};
     }
-    if (!valid || !open || M32(manager + 0xE0) != 1 || M32(manager + 0xE4)) {
+    if (!valid || !open || (paused ? M32(manager + 0xE0) != 1 || M32(manager + 0xE4)
+                                    : M32(manager + 0xE0) || M8(manager + 8) == 4)) {
         result = Error;
-    } else if (cmd.op >= Cell) {
+    } else if (paused && cmd.op >= Cell) {
         travel = std::move(cmd);
         waitFrames = 240;
         platform_queue_key(SDL_SCANCODE_TAB);

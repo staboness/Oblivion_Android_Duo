@@ -20,6 +20,8 @@ import org.libsdl.app.SDLActivity;
 public class OblivionActivity extends SDLActivity {
     static final String EXTRA_EMULATOR_INPUT = "emulator_input";
     static final String EXTRA_DUAL_SCREEN = "dual_screen";
+    static final String EXTRA_JOURNAL_MODE = "journal_mode";
+    static final String EXTRA_DISABLE_NATIVE_JOURNAL = "disable_native_journal";
     static final String EXTRA_HUD_THEME = "hud_theme";
     static final String EXTRA_SAVES_DIR = "saves_dir";
 
