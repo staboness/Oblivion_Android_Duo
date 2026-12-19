@@ -275,6 +275,11 @@ def main():
         print("tail-call starts %d" % len(TAIL_STARTS), flush=True)
     entry = BASE + pe.OPTIONAL_HEADER.AddressOfEntryPoint
     roots = {entry} | {a for a in EXPORTS.values() if in_text(a)}
+    # Duo live journal invokes these engine data providers directly. Some
+    # are normally reached only by tail jumps from preview-dependent wrappers.
+    if NEW_BASE is None:
+        roots.update(a for a in (0x5AB5A0, 0x5BB6C0, 0x5BB1B0) if in_text(a))
+
     # Code pointers in data sections.
     for s in pe.sections:
         if s.Name.startswith(b".text") or s.Name.startswith(b".rsrc"):

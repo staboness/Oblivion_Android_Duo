@@ -21,6 +21,12 @@
     <string name="launcher_display_detected">Second screen detected</string>
     <string name="launcher_display_missing">Waiting for a second screen</string>
     <string name="launcher_duo_settings">Duo Settings</string>
+    <string name="launcher_journal_mode">Journal mode</string>
+    <string name="launcher_journal_live">Without pause</string>
+    <string name="launcher_journal_paused">With pause</string>
+    <string name="launcher_disable_native_journal">Disable native journal</string>
+    <string name="launcher_journal_live_help">Keep the lower journal open during gameplay. Disable native journal to block the original journal shortcut.</string>
+    <string name="launcher_journal_paused_help">Tab opens the lower journal and pauses the game. The original journal shortcut is required in this mode.</string>
     <string name="launcher_refresh_themes">Reload themes from Oblivion UI</string>
     <string name="launcher_hud_theme">Theme</string>
     <string name="launcher_themes_unavailable">Theme archive unavailable</string>

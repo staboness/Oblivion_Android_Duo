@@ -44,7 +44,9 @@
   height: 6px;
   margin-top: 3px;
   border: 1px solid var(--journal-stroke);
-  background: linear-gradient(#fff4d76b, transparent 42%, #2d180b48), var(--meter-color);
+  background: linear-gradient(#fff4d76b, transparent 42%, #2d180b48),
+              linear-gradient(to right, var(--meter-color) var(--resource-fill, 0%),
+                              var(--meter-track) var(--resource-fill, 0%)), var(--paper);
   clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 50%, calc(100% - 3px) 100%, 3px 100%, 0 50%);
 }
 .journal-resources span + span::before {

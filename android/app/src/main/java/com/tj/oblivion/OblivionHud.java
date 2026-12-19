@@ -33,6 +33,7 @@ final class OblivionHud extends Presentation {
     private final OblivionActivity owner;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService iconsWorker = Executors.newSingleThreadExecutor();
+    private final ExecutorService mapsWorker = Executors.newSingleThreadExecutor();
     private final HudIconLoader icons;
     private final float[] values = new float[9];
     private final File gameFolder;
@@ -61,6 +62,7 @@ final class OblivionHud extends Presentation {
         super.onCreate(state);
         configureDisplay(getWindow());
         iconsWorker.execute(icons::prepare);
+        mapsWorker.execute(() -> icons.loadPng("Menus\\Map\\World\\cyrodiil_resized.dds"));
         content = new FrameLayout(getContext());
         content.setBackgroundColor(pack.appearance.paper(getContext()));
         web = new WebView(getContext());
@@ -94,7 +96,8 @@ final class OblivionHud extends Presentation {
                             view.evaluateJavascript("typeof window.renderDuoJournal === 'function'", journalReady -> {
                                 if (view != web || !"true".equals(journalReady)) return;
                                 journal = new DuoJournal(owner, getWindow(), view, pack.appearance, gameFolder,
-                                        path -> iconsWorker.execute(() -> icons.loadPng(path)));
+                                        path -> iconsWorker.execute(() -> icons.loadPng(path)),
+                                        revision -> mapsWorker.execute(() -> DuoJournal.localMap(icons, revision)));
                                 if (watching) journal.start();
                             });
                             startWatching();
@@ -169,6 +172,7 @@ final class OblivionHud extends Presentation {
         watching = false;
         ui.removeCallbacksAndMessages(null);
         iconsWorker.shutdownNow();
+        mapsWorker.shutdownNow();
         if (web != null) {
             content.removeView(web);
             web.destroy();

@@ -166,7 +166,7 @@ Add `body { background: var(--paper); color: var(--ink); }` to `theme.css` to us
 
 ### `window.renderDuoJournal(state)`
 
-Android sends a full snapshot on change. On close the payload is `{}`. Test `Number.isInteger(state.section)` because Character has ID `0`. Keep the last HUD state available underneath the journal. Touch input on the lower game display is enabled only while a journal section is active.
+Android sends a full snapshot on change. Outside a loaded game the payload is `{}`. During gameplay the journal stays active; a native pause or dialogue temporarily blocks its actions. Test `Number.isInteger(state.section)` because Character has ID `0`. Keep the last HUD state available underneath the journal. Touch input on the lower game display is enabled only while a journal section is active.
 
 | Field | Type and meaning |
 | --- | --- |
@@ -177,8 +177,9 @@ Android sends a full snapshot on change. On close the payload is `{}`. Test `Num
 | `selected`, `focus` | Zero-based indices of the selected and navigation-focused rows. Each can be `-1`. Moving focus alone does not activate a row. |
 | `detail` | Selected item or spell tooltip text when supplied, otherwise an empty string. Separate from each row's summary. |
 | `map`, `mapRevision`, `mapAspect`, `location` | World texture path, local image revision, optional width/height ratio and location label. Empty paths and revision `0` mean no image of that kind. |
-| `modal` | `0` permits journal actions. Any other value means the game has a modal open. Known IDs include `0x3E9` for messages and `0x3F8` for quantities. |
-| `prompt`, `answers`, `amount` | Prompt string, array of answer labels and optional numeric quantity. Prompts can be empty. Android handles confirmation on the upper screen. |
+| `localMapPreload`, `mapCell` | Optional cached local image revision for background preloading and current local map cell form ID. Only display `mapRevision` when the local map is selected; keep an older decoded image only while the cell matches. |
+| `modal` | `0` permits journal actions. Any other value means the game has a modal open. A value of `1` indicates that a native menu or the console owns gameplay input. |
+| `prompt`, `answers`, `amount` | Prompt string, array of answer labels and optional numeric quantity. Prompts can be empty. The main display retains native confirmations. |
 
 | ID | Section | Page 1 | Page 2 | Page 3 | Page 4 | Page 5 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -237,7 +238,6 @@ window.renderDuoJournal = state => {
   ['Character', 'Inventory', 'Magic', 'Map & Quests'].forEach((label, i) => button(label, 1, i));
   for (let page = 1; page <= 5; page++) button(String(page), 2, page);
   state.rows.forEach((row, i) => button(row.name, 3, i));
-  button('Close', 5, 0);
 };
 ```
 
@@ -248,7 +248,7 @@ Send a JSON **string** of at most 96 characters containing exactly `[operation, 
 | `1` | Section ID 0–3 | Open a section. |
 | `2` | Page 1–5 | Switch within the current section. |
 | `3` | Original zero-based row index | Select the row or map marker. If `action` is true this can equip, use, select or request travel. Send only on deliberate activation. |
-| `5` | `0` | Request journal close via Tab. |
+| `5` | `0` | Close the paused journal; ignored in live journal mode. |
 | `10` | `0` | Open the native Cheat Menu on the lower display. Only the player can trigger individual actions. |
 
 Commands are ignored outside the journal or during a modal. Stale generations are rejected for row actions. If you sort or filter, retain the original indices. Wait for the next snapshot after changing section or page before sending another command. There is no separate acknowledgement, hover-only command or exposed interface for answering prompts, adjusting quantities, rotating the character or running console commands. Keyboard, controller and upper-screen gestures are handled by the app.

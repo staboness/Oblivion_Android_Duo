@@ -15,6 +15,7 @@
 bool decode_dds_icon(const uint8_t *data, size_t size, std::vector<int32_t> &result);
 extern "C" void __real_f_70E0A0(CPU *c);
 bool oblivion_journal_open();
+bool oblivion_journal_paused();
 bool oblivion_journal_hides_ui();
 bool oblivion_journal_hide(uint32_t menu);
 void oblivion_journal_frame(CPU *c);
@@ -159,7 +160,7 @@ void update_hud(CPU *c) {
 extern "C" void __wrap_f_70E0A0(CPU *c) {
     uint32_t scene = M32(interface_scene);
     uint32_t active_scene = M32(c->r[4] + 8);
-    if (!observing.load(std::memory_order_relaxed) || !scene || active_scene != scene) {
+    if (!oblivion_journal_paused() || !observing.load(std::memory_order_relaxed) || !scene || active_scene != scene) {
         __real_f_70E0A0(c);
         return;
     }
@@ -193,7 +194,7 @@ extern "C" void __wrap_f_70E0A0(CPU *c) {
 }
 
 bool oblivion_hud_hides_touch_overlay(void) {
-    if (!observing.load(std::memory_order_relaxed) || M8(kConsoleOpen)) return false;
+    if (!oblivion_journal_paused() || !observing.load(std::memory_order_relaxed) || M8(kConsoleOpen)) return false;
     if (oblivion_journal_open()) return true;
     std::lock_guard<std::mutex> lock(snapshot_lock);
     return ready;

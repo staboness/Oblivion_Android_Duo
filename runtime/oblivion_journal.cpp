@@ -1,5 +1,6 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_ui.h"
+#include "oblivion_journal_policy.h"
 #include "oblivion_cheats.h"
 #include <SDL2/SDL.h>
 #include <jni.h>
@@ -16,7 +17,8 @@ using namespace oblivion_ui;
 
 extern "C" void platform_queue_key(int);
 extern "C" int input_nintendo_layout(void);
-uint32_t oblivion_journal_local_map(uint32_t tile);
+uint32_t oblivion_journal_local_map(uint32_t tile, uint32_t cell = 0);
+uint32_t oblivion_journal_cached_map(uint32_t cell);
 void oblivion_journal_release_render_target();
 
 namespace {
@@ -60,7 +62,7 @@ struct Command {
     bool touch = false;
 };
 
-std::atomic<bool> enabled{false}, open{false}, owns_controls{false};
+std::atomic<bool> open{false}, owns_controls{false};
 std::mutex shared;
 std::deque<Command> commands;
 std::string published;
@@ -330,7 +332,7 @@ void list_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows) {
 struct MapImage {
     std::string path, title;
     float width = 1, height = 1;
-    uint32_t revision = 0;
+    uint32_t revision = 0, cell = 0;
 };
 
 MapImage map_rows(const MenuState &state, std::vector<Row> &rows) {
@@ -338,8 +340,26 @@ MapImage map_rows(const MenuState &state, std::vector<Row> &rows) {
     uint32_t image = M32(state.menu + (world ? 0x58 : 0x64));
     uint32_t icons = world ? image : M32(state.menu + 0x68);
     MapImage map;
-    if (world) map.path = string(image, filename, 320);
-    else map.revision = oblivion_journal_local_map(image);
+    if (world) {
+        map.path = string(image, filename, 320);
+        // The default world map is inherited from XML; its texture trait can
+        // be empty before a native journal has ever been drawn.
+        if (map.path.empty()) {
+            uint32_t worldspace = M32(state.menu + 0xD0);
+            if (guest_range(worldspace, 0x80)) {
+                uint32_t parent = M32(worldspace + 0x7C);
+                map.path = read_bs_string((guest_range(parent, 0x30) ? parent : worldspace) + 0x28, 320);
+            }
+            if (map.path.empty()) map.path = "Menus\\Map\\World\\cyrodiil_resized.dds";
+        }
+    }
+    else {
+        uint32_t player = M32(0xB333C4);
+        uint32_t cell = guest_range(player, 0x44) ? M32(player + 0x40) : 0;
+        map.cell = guest_range(cell, 0x10) ? M32(cell + 0x0C) : 0;
+        map.revision = journal_policy::mode() == journal_policy::Mode::Paused
+            ? oblivion_journal_local_map(image, cell) : oblivion_journal_cached_map(cell);
+    }
     map.title = string(state.root, user + 1, 200);
     map.width = std::clamp(number(image, world ? width : user, 1024), 1.f, 16384.f);
     map.height = std::clamp(number(image, world ? height : user + 1, 1024), 1.f, 16384.f);
@@ -427,7 +447,6 @@ void prepare_selection(const MenuState &state) {
         ++target_generation;
         last_section = state.section;
         last_page = state.page;
-        if (state.section != Map || state.page != 1) oblivion_journal_local_map(0);
     }
     if (state.modal != last_modal) {
         ++target_generation;
@@ -498,6 +517,10 @@ void publish(CPU *cpu, const MenuState &state) {
     }
     json += "],\"map\":"; quote(json, map.path);
     json += ",\"mapRevision\":" + std::to_string(map.revision);
+    json += ",\"mapCell\":" + std::to_string(map.cell);
+    uint32_t player = M32(0xB333C4);
+    uint32_t cell = guest_range(player, 0x44) ? M32(player + 0x40) : 0;
+    json += ",\"localMapPreload\":" + std::to_string(oblivion_journal_cached_map(cell));
     if (state.section == Map && state.page <= 2) {
         json += ",\"mapAspect\":" + std::to_string(std::clamp(map.width / map.height, .5f, 2.f));
     }
@@ -521,7 +544,7 @@ void publish(CPU *cpu, const MenuState &state) {
     }
     json += "]}";
     std::lock_guard<std::mutex> lock(shared);
-    if (enabled.load() && json != published) {
+    if (journal_policy::active() && json != published) {
         published = std::move(json);
         ++published_revision;
     }
@@ -602,7 +625,7 @@ int controller_layout(SDL_JoystickID device) {
 
 void enqueue(Command command) {
     std::lock_guard<std::mutex> lock(shared);
-    if (enabled.load() && commands.size() < 24) commands.push_back(command);
+    if (journal_policy::active() && open.load() && commands.size() < 24) commands.push_back(command);
 }
 
 enum Navigation {
@@ -666,9 +689,10 @@ int navigation_key(int scancode) {
 }
 } // namespace
 
-bool oblivion_journal_open() { return enabled.load() && open.load(); }
-bool oblivion_journal_rendering() { return enabled.load() && static_cast<bool>(current_menu()); }
-bool oblivion_journal_hides_ui() { return enabled.load() && static_cast<bool>(current_menu(true)); }
+bool oblivion_journal_open() { return journal_policy::active() && open.load(); }
+bool oblivion_journal_paused() { return journal_policy::paused(); }
+bool oblivion_journal_rendering() { return oblivion_journal_paused() && static_cast<bool>(current_menu()); }
+bool oblivion_journal_hides_ui() { return oblivion_journal_paused() && static_cast<bool>(current_menu(true)); }
 float oblivion_journal_preview_angle() { return preview_angle; }
 
 bool oblivion_journal_hide(uint32_t menu) {
@@ -677,7 +701,7 @@ bool oblivion_journal_hide(uint32_t menu) {
 }
 
 extern "C" int oblivion_journal_input(const SDL_Event *event) {
-    if (!enabled.load()) return 0;
+    if (!journal_policy::active()) return 0;
     bool journal = owns_controls.load();
     if (event->type == SDL_CONTROLLERBUTTONDOWN) {
         layout = controller_layout(event->cbutton.which);
@@ -704,22 +728,138 @@ extern "C" int oblivion_journal_input(const SDL_Event *event) {
     return 0;
 }
 
-extern "C" int oblivion_journal_owns_pad(void) { return enabled.load() && owns_controls.load(); }
-extern "C" int oblivion_journal_is_open(void) { return oblivion_journal_open(); }
+extern "C" int oblivion_journal_owns_pad(void) { return journal_policy::active() && owns_controls.load(); }
+extern "C" int oblivion_journal_is_open(void) { return oblivion_journal_paused() && oblivion_journal_open(); }
 
 extern "C" void oblivion_journal_filter_keys(uint8_t *keys) {
     for (auto key : {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
                     SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_ESCAPE}) keys[key] = 0;
 }
 
-void oblivion_journal_frame(CPU *cpu) {
-    MenuState state = enabled.load() ? current_menu() : MenuState{};
+namespace {
+// Use the original menu data providers, not the journal-opening functions.
+// These four initializers create the XML data model without the character
+// preview. All work happens on the guest render thread between game frames.
+constexpr uint32_t create_menu[] = {0x5DCB70, 0x5AB5A0, 0x5B3760, 0x5BB6C0};
+constexpr uint32_t refresh_menu[] = {0x5DCEF0, 0x5AADC0, 0x5B2B70, 0x5BB1B0};
+int live_section = Stats;
+int live_pages[4] = {1, 1, 1, 1};
+uint32_t live_root = 0, live_player = 0, live_cell = 0;
+bool suspended = false;
+
+void set_visibility(CPU *cpu, uint32_t root, bool show) {
+    if (!root) return;
+    uint32_t args[] = {visible, show ? 0x40000000u : 0x3f800000u};
+    call(cpu, 0x58CEB0, root, 2, args);
+}
+
+MenuState live_menu(uint32_t manager, int section) {
+    MenuState state;
+    state.manager = manager;
+    state.root = menu_tile(menu_ids[section]);
+    state.menu = menu_object(state.root);
+    if (!guest_range(state.menu, 0x2C) || M32(state.menu) != menu_vtables[section]) return {};
+    state.section = section;
+    uint32_t page_tile = section == Map ? M32(state.menu + 0x28) : state.root;
+    state.page = static_cast<int>(std::clamp(number(page_tile, user, 1), 1.f, 5.f));
+    return state;
+}
+
+// A menu initializer may temporarily register a stack entry. Restore the
+// gameplay interface state before returning to the engine. A real dialog
+// caused by a user action (e.g. fast travel) keeps its own native stack entry.
+struct LiveMenuScope {
+    uint32_t manager, mode;
+    uint8_t transition;
+    uint32_t focus, active_tile, active_menu;
+    LiveMenuScope(uint32_t m) : manager(m), mode(M32(m+8)),
+        transition(M8(0xB42D54)), focus(M32(m+0x88)), active_tile(M32(m+0x98)), active_menu(M32(m+0x9C)) {}
+    ~LiveMenuScope() {
+        if (M32(interface_manager) != manager) return;
+        uint32_t stack[10]{};
+        int count = 0;
+        for (int i = 0; i < 10; ++i) {
+            uint32_t entry = M32(manager + 0xE0 + 4*i);
+            if (!entry) break;
+            bool auxiliary = entry == 1 || entry == magic_popup;
+            for (auto menu : menu_ids) auxiliary |= entry == menu;
+            if (!auxiliary) stack[count++] = entry;
+        }
+        for (int i = 0; i < 10; ++i) M32(manager + 0xE0 + 4*i) = stack[i];
+        if (!count) {
+            M32(manager+8) = mode;
+            M8(0xB42D54) = transition;
+            M32(manager+0x88) = focus;
+            M32(manager+0x98) = active_tile;
+            M32(manager+0x9C) = active_menu;
+        }
+    }
+};
+
+void suspend_journal() {
+    if (suspended) return;
+    suspended = true;
+    std::lock_guard<std::mutex> lock(shared);
+    commands.clear();
+    auto pos = published.find("\"modal\":0");
+    if (pos != std::string::npos) {
+        published.replace(pos, 9, "\"modal\":1");
+        ++published_revision;
+    }
+}
+} // namespace
+
+// Warm and update local-map render targets in the engine's gameplay input
+// phase. Present is too late to generate their artwork: on that path DXVK
+// can return successful readbacks of empty render targets.
+void oblivion_journal_warm_map(CPU *cpu) {
+    using journal_policy::Mode;
+    if (journal_policy::mode() != Mode::Live && journal_policy::mode() != Mode::LiveNoNative) return;
+    if (!was_open || suspended || !live_cell) return;
+    uint32_t manager = M32(interface_manager), player = M32(0xB333C4);
+    if (!guest_range(manager, 0x134) || !guest_range(player, 0x628) || player != live_player
+            || M32(player + 0x40) != live_cell || M32(manager+0xE0)
+            || M8(manager+8) == 4 || M8(0xB33415) || number(menu_tile(0x3EC), visible) != 2) return;
+    const bool local_selected = live_section == Map && live_pages[Map] == 1;
+    const bool cached = oblivion_journal_cached_map(live_cell) != 0;
+    if (!local_selected && (cached || live_section == Map)) return;
+    static uint32_t attempted_cell = 0, attempted_at = 0;
+    uint32_t now = SDL_GetTicks();
+    if (attempted_cell == live_cell && now - attempted_at < (local_selected ? 650u : 1500u)) return;
+    attempted_cell = live_cell;
+    attempted_at = now;
+
+    LiveMenuScope scope(manager);
+    MenuState state = live_menu(manager, Map);
+    if (!state) {
+        call(cpu, create_menu[Map], 0);
+        state = live_menu(manager, Map);
+    }
+    if (!state) return;
+    // Never switch another visible Map & Quests page behind the user's back.
+    if (live_section == Map && state.page != 1) return;
+    const uint32_t old_flags = M32(state.menu+0x24);
+    M32(state.menu+0x24) = 8;
+    set_visibility(cpu, state.root, true);
+    if (state.page != 1) set_page(cpu, state, 1);
+    state = live_menu(manager, Map);
+    if (state) {
+        const uint32_t update = 1, force = 0;
+        call(cpu, 0x58FBA0, state.root, 1, &update);
+        call(cpu, 0x5BA4D0, 0, 1, &force);
+        oblivion_journal_local_map(M32(state.menu+0x64), live_cell);
+        set_visibility(cpu, state.root, false);
+        M32(state.menu+0x24) = old_flags;
+    }
+}
+
+static void paused_journal_frame(CPU *cpu) {
+    MenuState state = journal_policy::active() ? current_menu() : MenuState{};
     open.store(static_cast<bool>(state));
     owns_controls.store(state && (!state.modal || custom_dialog(state.modal)) && !M8(0xB33415)); // Console open.
     if (!state) {
         if (was_open) {
             publish(cpu, state);
-            oblivion_journal_local_map(0);
             oblivion_journal_release_render_target();
             std::lock_guard<std::mutex> lock(shared);
             commands.clear();
@@ -750,11 +890,138 @@ void oblivion_journal_frame(CPU *cpu) {
     }
 }
 
+void oblivion_journal_frame(CPU *cpu) {
+    // Mode changes are applied on the guest thread. Discard handles belonging
+    // to the previous native menu before starting the other provider.
+    using journal_policy::Mode;
+    static Mode previous_mode = Mode::Off;
+    const Mode mode = journal_policy::mode();
+    if (mode != previous_mode) {
+        previous_mode = mode;
+        was_open = false;
+        last_section = -1;
+        preview_angle = 0;
+        live_root = live_player = live_cell = 0;
+        suspended = false;
+        oblivion_journal_local_map(0);
+        oblivion_journal_release_render_target();
+    }
+    if (mode == Mode::Paused) { paused_journal_frame(cpu); return; }
+    owns_controls.store(false);
+    uint32_t manager = M32(interface_manager);
+    uint32_t player = M32(0xB333C4);
+    bool in_world = journal_policy::active() && guest_range(manager, 0x134)
+        && guest_range(player, 0x628) && M32(player) == 0xA73A0C && M32(player+0x40)
+        && number(menu_tile(0x414), visible) != 2;
+    if (!in_world) {
+        open.store(false);
+        if (was_open) {
+            publish(cpu, {});
+            oblivion_journal_local_map(0);
+            std::lock_guard<std::mutex> lock(shared);
+            commands.clear();
+        }
+        was_open = false;
+        last_section = -1;
+        live_root = live_player = live_cell = 0;
+        return;
+    }
+    // Ordinary pause, loading, dialogue, console and native Tab are owned by
+    // the game. Keep the last lower-screen page but don't accept actions.
+    if (M32(manager+0xE0) || M8(manager+8) == 4 || M8(0xB33415)
+            || number(menu_tile(0x3EC), visible) != 2) {
+        open.store(false);
+        live_root = 0;
+        suspend_journal();
+        return;
+    }
+    if (!was_open || live_player != player) {
+        live_section = Stats;
+        std::fill(std::begin(live_pages), std::end(live_pages), 1);
+        live_root = 0;
+        last_section = -1;
+        live_player = player;
+    }
+    uint32_t cell = M32(player+0x40);
+    if (cell != live_cell) {
+        live_cell = cell;
+        if (live_section == Map) live_root = 0;
+        oblivion_journal_local_map(0);
+    }
+    was_open = true;
+    open.store(true);
+    std::deque<Command> pending;
+    {
+        std::lock_guard<std::mutex> lock(shared);
+        commands.swap(pending);
+    }
+    uint32_t now = SDL_GetTicks();
+    if (pending.empty() && !suspended && live_root && now - sampled_at < 650) return;
+    suspended = false;
+    LiveMenuScope scope(manager);
+    MenuState state = live_menu(manager, live_section);
+    // Initializers replace native roots. Never keep a row handle across a
+    // replacement or native menu session.
+    bool created = !state || state.root != live_root;
+    if (created) {
+        if (live_section != Map || !state || !oblivion_journal_cached_map(cell)) {
+            call(cpu, create_menu[live_section], 0);
+            state = live_menu(manager, live_section);
+        }
+        if (!state) { open.store(false); return; }
+        live_root = state.root;
+        last_section = -1;
+    }
+    const uint32_t old_flags = M32(state.menu+0x24);
+    M32(state.menu+0x24) = 8;
+    set_visibility(cpu, state.root, true);
+    if (created) {
+        set_page(cpu, state, live_pages[live_section]);
+        state = live_menu(manager, live_section);
+        if (!state) { open.store(false); live_root = 0; return; }
+    }
+    // Revalidate currently displayed row handles before performing an action.
+    // Periodic updates also reflect loot, skill changes and equipped items.
+    if (!created && pending.empty() && !(state.section == Map && state.page == 1)) call(cpu, refresh_menu[live_section], state.section == Stats ? state.menu : 0);
+    state = live_menu(manager, live_section);
+    publish(cpu, state);
+    for (const auto &command : pending) {
+        if (command.touch) layout = Touch;
+        if (command.op == SectionAction && command.arg >= 0 && command.arg < 4) {
+            if (live_section != command.arg) {
+                live_section = command.arg;
+                live_root = 0;
+                break;
+            }
+        } else if (command.op == PageAction) {
+            set_page(cpu, state, command.arg);
+            state = live_menu(manager, live_section);
+            live_pages[live_section] = state.page;
+            publish(cpu, state);
+            break;
+        } else if (command.op == SelectRow) {
+            select_row(cpu, state, command.arg, command.generation, true);
+            // The engine may recreate the root as part of a native action.
+            state = live_menu(manager, live_section);
+            if (state) publish(cpu, state);
+            break;
+        }
+    }
+    sampled_at = now;
+    if (state) {
+        set_visibility(cpu, state.root, false);
+        M32(state.menu+0x24) = old_flags;
+    }
+    // Hover populates the original effect card. Don't leave that popup visible
+    // on the main screen once the text has been copied.
+    call(cpu, 0x57BD80, 0);
+}
+
 extern "C" JNIEXPORT void JNICALL
-Java_com_tj_oblivion_DuoJournal_enable(JNIEnv *, jclass, jboolean active) {
+Java_com_tj_oblivion_DuoJournal_enable(JNIEnv *, jclass, jboolean active, jboolean paused, jboolean disabled) {
     oblivion_cheats_reset();
     std::lock_guard<std::mutex> lock(shared);
-    enabled.store(active);
+    journal_policy::configure(active, paused, disabled);
     open.store(false);
     owns_controls.store(false);
     commands.clear();

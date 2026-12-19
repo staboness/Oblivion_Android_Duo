@@ -99,6 +99,19 @@ void decode_rect(D3DFORMAT f, const BcLevel &lv, const RECT &r, uint8_t *host, I
 }
 } // namespace
 
+// Decode a locked BC texture into BGRA without a DDS file wrapper.
+bool decode_bc_surface(D3DFORMAT format, const uint8_t *source, int pitch,
+                       unsigned width, unsigned height, uint8_t *output) {
+    if (!is_dxt(format) || !source || !output || !width || !height
+            || pitch < int((width + 3) / 4 * block_bytes(format))) return false;
+    const unsigned block = block_bytes(format);
+    for (unsigned y = 0; y < height; y += 4)
+        for (unsigned x = 0; x < width; x += 4)
+            decode_block(format, source + (y / 4) * pitch + (x / 4) * block,
+                         output + (y * width + x) * 4, width * 4, width - x, height - y);
+    return true;
+}
+
 bool decode_dds_icon(const uint8_t *data, size_t size, std::vector<int32_t> &result) {
     if (size < 128 || std::memcmp(data, "DDS ", 4) != 0) return false;
     auto read32 = [data](size_t offset) {

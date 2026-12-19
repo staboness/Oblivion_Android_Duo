@@ -33,3 +33,7 @@ extern "C" {
 void *platform_window(void);
 void platform_present_hook(void);
 }
+
+// Decode a locked BC surface into tightly packed BGRA pixels.
+bool decode_bc_surface(D3DFORMAT format, const uint8_t *source, int pitch,
+                       unsigned width, unsigned height, uint8_t *output);

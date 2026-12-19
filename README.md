@@ -1,6 +1,6 @@
 # Oblivion Duo
 
-**Oblivion Duo** adapts [Toby Tomkinson's Android port of The Elder Scrolls IV: Oblivion](https://github.com/ttom795/Oblivion_Android) for dual-screen handhelds. The game runs on the main display. The second display becomes a live status panel and a touch-controlled journal.
+**Oblivion Duo** adapts [Toby Tomkinson's Android port of The Elder Scrolls IV: Oblivion](https://github.com/ttom795/Oblivion_Android) for dual-screen handhelds. The game runs on the main display. The second display becomes a permanently available, touch-controlled journal.
 
 The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
@@ -10,11 +10,11 @@ The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/tt
 
 ## Two screens in play
 
-- **Exploring** — the second screen shows the compass, Health, Magicka, Fatigue, equipped weapon and selected spell. Icons come from the player's game files.
-- **Journal** — open the journal to see the character preview on the main screen. Drag there to rotate the character. Tap through Character, Inventory, Magic and Map & Quests on the second screen. Pinch to zoom and drag to pan the map.
+- **Exploring** — the main display keeps the original game HUD, controls and camera.
+- **Journal** — Character, Inventory, Magic and Map & Quests remain available on the second display throughout gameplay. Tap to change pages, pinch to zoom and drag to pan the map. No Tab or character preview is required.
 - **Actions** — tap an item or spell to use or select it. When the game asks for confirmation or a quantity, answer on the main screen.
-- **Weapon charge** — an enchanted weapon has a purple meter and remaining points under its icon. Inventory rows also show charge.
-- **Cheat Menu** — open the journal and tap **Cheats**. Toggle God Mode, restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, open the console or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
+- **Weapon charge** — enchanted weapon rows in the inventory show remaining charge.
+- **Cheat Menu** — tap **Cheats** on the lower display. Toggle God Mode, restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, open the console or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
 - **Catalog** — search active ESM and ESP records by display name, editor ID, plugin or Form ID. New content appears when the game loads the plugin. A file in Data alone does not activate a mod.
 - **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Give your copy a unique manifest ID and filename, then tap **Duo Settings → Reload themes from Oblivion UI**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
 
@@ -43,15 +43,13 @@ Default Xbox-style labels are shown below. The journal also has button hints for
 | D-pad | Hotkeys 1–4 |
 | Back / Start | Wait / pause |
 
-| In the Duo journal | Gamepad | Keyboard |
-| --- | --- | --- |
-| Change section | LB / RB | ↑ / ↓ |
-| Change page | D-pad left / right | ← / → |
-| Focus a row | D-pad up / down | — |
-| Inspect without using | X | — |
-| Confirm / go back | A / B | Enter / Esc |
+Choose **Duo Settings → Journal mode**:
+- **Without pause** (default): the lower journal stays open during gameplay, with the original HUD on the primary display. Native dialogs and pause menus temporarily prevent journal actions. Enable **Disable native journal** to suppress the game's journal hotkey (including its controller binding and F1–F4 shortcuts).
+- **With pause**: Tab opens the lower journal and displays the character preview on the primary display. The native journal shortcut is required and its disable option is unavailable.
 
-For emulator testing, enable **Controls → Keyboard & mouse (emulator)** before pressing Play. Otherwise key presses can also drive the virtual controller, causing Tab to jump and E to cast. With this setting on, Tab opens the journal, E jumps, C casts and F8 toggles mouse capture so you can reach the lower display.
+Both options are unavailable when the second screen is disabled; the original single-screen game remains unchanged. The settings take effect on the next game launch.
+
+For emulator testing, enable **Controls → Keyboard & mouse (emulator)** before pressing Play. Otherwise key presses can also drive the virtual controller, causing Tab to jump and E to cast. With this setting on, Tab opens the journal unless the native shortcut is disabled, E jumps, C casts and F8 toggles mouse capture so you can reach the lower display.
 
 ## Build from source
 
