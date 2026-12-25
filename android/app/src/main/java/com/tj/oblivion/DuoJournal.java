@@ -31,7 +31,7 @@ final class DuoJournal {
     private static final Uri ORIGIN = Uri.parse("https://obui.invalid");
     private static final String TEXTURE_PREFIX = "/journal-texture/";
     private static final String LOCAL_MAP_PREFIX = "/journal-local/";
-    private static final int SELECT_ROW = 3, CLOSE = 5, ANSWER = 7, QUANTITY = 9;
+    private static final int INSPECT_ROW = 4, CLOSE = 5, ANSWER = 7, DROP_ROW = 8, QUANTITY = 9;
     private static final String[] CONFIRM = {"", "A", "B", "×", ""};
     private static final String[] BACK = {"", "B", "A", "○", ""};
 
@@ -85,7 +85,7 @@ final class DuoJournal {
                     int operation = command.getInt(0);
                     if (cheats.visible() || confirmation != null) return;
                     if (operation == 10) { cheats.open(); return; }
-                    if ((operation >= 1 && operation <= SELECT_ROW) || operation == CLOSE) {
+                    if ((operation >= 1 && operation <= INSPECT_ROW) || operation == CLOSE || operation == DROP_ROW) {
                         request(operation, command.getInt(1), command.getInt(2), command.getBoolean(3));
                     }
                 } catch (JSONException ignored) {

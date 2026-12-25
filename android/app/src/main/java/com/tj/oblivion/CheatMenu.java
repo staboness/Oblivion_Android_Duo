@@ -160,7 +160,7 @@ final class CheatMenu {
 
     private void home() {
         browsing = false;
-        header("Cheat Menu");
+        header("Arcane Tools");
         ScrollView scroll = new ScrollView(context);
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);

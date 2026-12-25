@@ -1,7 +1,7 @@
 'use strict';
 
 // Data-table columns, row rendering and selected-item details.
-window.createDuoJournalRows = ({ button, texture, cleanText }) => {
+window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
   const inventoryColumns = [['armor', 'Armor'], ['damage', 'Damage'], ['weight', 'Weight'], ['value', 'Value']];
   const magicColumns = [['power', 'Power'], ['duration', 'Time', 'Duration'], ['magicka', 'Cost', 'Magicka cost']];
   const list = document.getElementById('journal-list');
@@ -9,7 +9,8 @@ window.createDuoJournalRows = ({ button, texture, cleanText }) => {
   const rows = document.getElementById('journal-rows');
   const detail = document.getElementById('journal-detail');
   let state = {};
-  let rowFingerprint = '';
+  let rowFingerprint = '', detailFingerprint = '';
+  const HOLD_MS = 500, MOVE_LIMIT = 12;
 
   function columnsForPage() {
     if (state.section === 1) {
@@ -22,6 +23,48 @@ window.createDuoJournalRows = ({ button, texture, cleanText }) => {
     }
     if (state.section === 2) return state.page === 5 ? magicColumns.slice(0, 2) : magicColumns;
     return [];
+  }
+
+  function rowButton(index) {
+    const line = document.createElement('button');
+    line.type = 'button';
+    line.disabled = !!state.modal;
+    let timer, pointer, startX, startY, suppressClick = false;
+    function cancel() {
+      clearTimeout(timer);
+      timer = undefined;
+      pointer = undefined;
+    }
+    line.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || state.modal) return;
+      cancel();
+      suppressClick = false;
+      pointer = event.pointerId;
+      startX = event.clientX;
+      startY = event.clientY;
+      const generation = state.generation;
+      if (state.section !== 0) timer = setTimeout(() => {
+        if (pointer === undefined || !line.isConnected || state.modal || state.generation !== generation) return;
+        suppressClick = true;
+        send(4, index, event);
+      }, HOLD_MS);
+    });
+    line.addEventListener('pointermove', event => {
+      if (event.pointerId === pointer && Math.hypot(event.clientX - startX, event.clientY - startY) > MOVE_LIMIT) {
+        suppressClick = true;
+        cancel();
+      }
+    });
+    line.addEventListener('pointerup', cancel);
+    line.addEventListener('pointercancel', () => { suppressClick = true; cancel(); });
+    line.addEventListener('pointerleave', cancel);
+    line.addEventListener('contextmenu', event => event.preventDefault());
+    line.addEventListener('click', event => {
+      cancel();
+      if (suppressClick) { suppressClick = false; return; }
+      send(3, index, event);
+    });
+    return line;
   }
 
   function renderRows() {
@@ -51,8 +94,9 @@ window.createDuoJournalRows = ({ button, texture, cleanText }) => {
         rows.append(empty);
       }
       data.forEach((value, index) => {
-        const line = button('', 3, index, false);
+        const line = rowButton(index);
         line.className = columns.length ? 'journal-row journal-row-columns' : 'journal-row';
+        if (value.equipped) line.classList.add('equipped');
         const title = document.createElement('span');
         title.className = 'journal-row-title';
         if (value.icon) {
@@ -67,7 +111,20 @@ window.createDuoJournalRows = ({ button, texture, cleanText }) => {
           }
           image.src = texture(value.icon);
           image.onerror = () => { image.hidden = true; };
-          title.append(image);
+          const icon = document.createElement('span');
+          icon.className = 'journal-item-icon';
+          icon.append(image);
+          if (value.stolen) {
+            if (value.statusIcon) {
+              const stolen = new Image();
+              stolen.className = 'journal-stolen-icon';
+              stolen.alt = 'Stolen';
+              stolen.src = texture(value.statusIcon);
+              stolen.onerror = () => { stolen.hidden = true; };
+              icon.append(stolen);
+            }
+          }
+          title.append(icon);
         }
         const label = document.createElement('span');
         label.textContent = cleanText(value.name);
@@ -82,6 +139,12 @@ window.createDuoJournalRows = ({ button, texture, cleanText }) => {
           const status = document.createElement('small');
           status.className = 'journal-equipped';
           status.textContent = 'Equipped';
+          label.append(status);
+        }
+        if (value.stolen) {
+          const status = document.createElement('small');
+          status.className = 'journal-stolen';
+          status.textContent = 'Stolen';
           label.append(status);
         }
         if (value.charge?.max > 0) {
@@ -116,37 +179,102 @@ window.createDuoJournalRows = ({ button, texture, cleanText }) => {
         rows.append(warning);
       }
     }
-    const selected = rows.children[state.selected];
+    const selected = rows.children[state.inspected];
     const focused = rows.children[state.focus];
     for (const row of rows.children) {
       row.classList.toggle('focused', row === focused);
-      if (row === selected) row.setAttribute('aria-current', 'true');
+      row.classList.toggle('inspected', row === selected);
+      if (row.classList.contains('equipped')) row.setAttribute('aria-current', 'true');
       else row.removeAttribute('aria-current');
     }
     if (focused && state.focus !== state.previousFocus) focused.scrollIntoView({ block: 'nearest' });
   }
 
   function renderDetail() {
-    const entry = state.rows[state.selected];
-    const condition = cleanText(entry?.condition);
-    let summary = entry?.detail;
-    if (state.section === 1) summary = condition && condition !== '-' ? 'Condition ' + condition : '';
-    if (state.section === 2) summary = '';
-    const description = entry && [summary, state.detail].map(cleanText).filter(Boolean).join('\n');
-    detail.hidden = !entry || (!description && state.section === 1);
+    const index = state.inspected ?? -1;
+    const entry = state.rows[index];
+    const fingerprint = JSON.stringify([state.generation, state.section, index, entry, state.detail, !!state.modal]);
+    if (fingerprint === detailFingerprint && detail.hidden === !entry) return;
+    detailFingerprint = fingerprint;
+    detail.hidden = !entry;
     detail.replaceChildren();
-    if (detail.hidden) return;
+    if (!entry) return;
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'journal-detail-toolbar';
+    if (state.section === 1 && entry.action) {
+      const drop = button('Drop item', 8, index, false);
+      drop.className = 'journal-drop';
+      toolbar.append(drop);
+    }
+    const close = button('×', 4, -1, false);
+    close.className = 'journal-detail-close';
+    close.setAttribute('aria-label', 'Close details');
+    toolbar.append(close);
+    detail.append(toolbar);
+
+    const heading = document.createElement('div');
+    heading.className = 'journal-detail-heading';
+    if (entry.icon) {
+      const icon = new Image();
+      icon.alt = '';
+      icon.src = texture(entry.icon);
+      icon.onerror = () => { icon.hidden = true; };
+      heading.append(icon);
+    }
+    const caption = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = cleanText(entry.name);
-    const body = document.createElement('p');
-    body.textContent = description || '-';
-    detail.append(title, body);
+    caption.append(title);
+    if (entry.kind) {
+      const kind = document.createElement('small');
+      kind.textContent = cleanText(entry.kind);
+      caption.append(kind);
+    }
+    heading.append(caption);
+    detail.append(heading);
+
+    const metrics = document.createElement('dl');
+    metrics.className = 'journal-detail-metrics';
+    const fields = state.section === 1
+      ? [...inventoryColumns, ['condition', 'Condition'], ['count', 'Quantity']]
+      : state.section === 2 ? magicColumns : [];
+    for (const [field, label, fullName] of fields) {
+      const value = cleanText(entry[field]);
+      if (!value || value === '-') continue;
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = fullName || label;
+      dd.textContent = value;
+      metrics.append(dt, dd);
+    }
+    if (entry.charge?.max > 0) {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = 'Charge';
+      dd.textContent = Math.round(entry.charge.current) + ' / ' + entry.charge.max;
+      dd.className = 'journal-charge';
+      metrics.append(dt, dd);
+    }
+    if (metrics.children.length) detail.append(metrics);
+    if (entry.equipped || entry.stolen) {
+      const status = document.createElement('p');
+      status.className = 'journal-detail-status';
+      status.textContent = [entry.equipped ? 'Equipped' : '', entry.stolen ? 'Stolen' : ''].filter(Boolean).join(' · ');
+      detail.append(status);
+    }
+    const description = (cleanText(state.detail) || (state.section === 3 ? cleanText(entry.detail) : ''))
+      .split('\n').filter(line => line.trim() !== cleanText(entry.kind)).join('\n').trim();
+    if (description) {
+      const body = document.createElement('p');
+      body.className = 'journal-detail-description';
+      body.textContent = description;
+      detail.append(body);
+    }
   }
 
   return {
-    reset() { rowFingerprint = ''; },
+    reset() { rowFingerprint = detailFingerprint = ''; },
     resetScroll() { rows.scrollTop = 0; },
-    hideDetail() { detail.hidden = true; },
+    hideDetail() { detail.hidden = true; detailFingerprint = ''; },
     render(next, previousFocus) {
       state = { ...next, previousFocus };
       renderRows();

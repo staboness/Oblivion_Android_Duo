@@ -22,7 +22,7 @@ extern "C" int input_nintendo_layout(void);
 void oblivion_journal_release_render_target();
 
 namespace {
-enum Action { SectionAction = 1, PageAction, SelectRow, Close = 5, Rotate, Answer, Quantity = 9 };
+enum Action { SectionAction = 1, PageAction, SelectRow, InspectRow, Close, Rotate, Answer, DropRow, Quantity };
 enum Layout { Keyboard, Xbox, Switch, PlayStation, Touch };
 constexpr std::array<const char *, 4> inventory_fields{"armor", "damage", "weight", "value"};
 constexpr std::array<const char *, 4> magic_fields{"power", "duration", "magicka", nullptr};
@@ -40,7 +40,7 @@ jlong published_revision = 0;
 // The guest thread alone accesses tiles, row handles and preview transforms.
 std::vector<Row> targets;
 int target_generation = 0;
-int selected = -1;
+int selected = -1, inspected = -1;
 std::string selected_tooltip;
 int last_section = -1, last_page = -1;
 uint32_t last_modal = 0;
@@ -64,7 +64,7 @@ void quote(std::string &json, std::string_view value) {
 void prepare_selection(const MenuState &state) {
     if (state.section != last_section || state.page != last_page) {
         targets.clear();
-        selected = focus_row = -1;
+        selected = inspected = focus_row = -1;
         selected_tooltip.clear();
         ++target_generation;
         last_section = state.section;
@@ -91,18 +91,18 @@ void publish(CPU *cpu, const MenuState &state) {
     } else if (state.section == Map && state.page <= 2) {
         map = map_rows(state, rows);
     } else {
-        truncated = list_rows(cpu, state, rows);
+        truncated = list_rows(cpu, state, rows, inspected >= 0 && inspected < static_cast<int>(targets.size()) ? targets[inspected].tile : 0);
     }
     bool replaced = rows.size() != targets.size();
     if (!replaced) for (size_t i = 0; i < rows.size(); ++i) {
         if (rows[i].tile != targets[i].tile || rows[i].name != targets[i].name) { replaced = true; break; }
     }
-    if (replaced) { ++target_generation; selected = -1; focus_row = -1; selected_tooltip.clear(); }
+    if (replaced) { ++target_generation; selected = inspected = focus_row = -1; selected_tooltip.clear(); }
     targets = std::move(rows);
     std::string json = "{\"section\":" + std::to_string(state.section) + ",\"page\":" + std::to_string(state.page)
             + ",\"layout\":" + std::to_string(layout) + ",\"modal\":" + std::to_string(state.modal)
             + ",\"generation\":" + std::to_string(target_generation) + ",\"selected\":" + std::to_string(selected)
-            + ",\"focus\":" + std::to_string(focus_row) + ",\"rows\":[";
+            + ",\"inspected\":" + std::to_string(inspected) + ",\"focus\":" + std::to_string(focus_row) + ",\"rows\":[";
     bool first = true;
     for (const Row &row : targets) {
         if (!first) json += ',';
@@ -122,6 +122,9 @@ void publish(CPU *cpu, const MenuState &state) {
         }
         if (row.action) json += ",\"action\":true";
         if (row.equipped) json += ",\"equipped\":true";
+        if (row.stolen) json += ",\"stolen\":true";
+        if (!row.status_icon.empty()) { json += ",\"statusIcon\":"; quote(json, row.status_icon); }
+        if (!row.kind.empty()) { json += ",\"kind\":"; quote(json, row.kind); }
         if (row.charge.maximum > 0) {
             json += ",\"charge\":{\"current\":" + std::to_string(row.charge.current)
                     + ",\"max\":" + std::to_string(static_cast<int>(row.charge.maximum)) + '}';
@@ -181,26 +184,54 @@ void set_page(CPU *cpu, const MenuState &state, int page) {
     call_tile(cpu, state.menu, target, 3, page);
 }
 
-void select_row(CPU *cpu, const MenuState &state, int row, int generation, bool activate) {
-    if (generation != target_generation || row < 0 || row >= static_cast<int>(targets.size())) return;
-    const auto &target = targets[row];
-    if (!target.tile || !guest_range(state.menu, 0x28)) return;
-    // The target must still belong to the same menu after a list refresh.
-    uint32_t parent = target.tile;
+bool valid_row(const MenuState &state, int row, int generation) {
+    if (generation != target_generation || row < 0 || row >= static_cast<int>(targets.size())) return false;
+    uint32_t parent = targets[row].tile;
+    if (!guest_range(state.menu, 0x28)) return false;
     for (int i = 0; i < 16 && guest_range(parent, 0x40); ++i, parent = M32(parent + 0x10)) {
-        if (parent != state.root) continue;
-        selected = focus_row = row;
-        if (state.section == Inventory || state.section == Magic) {
-            // Ask the game to populate its item/effect card before an action changes the list.
-            call(cpu, 0x57BD80, 0); // Hide the previous MagicPopupMenu.
-            call_tile(cpu, state.menu, target.tile, 4);
-            selected_tooltip = effect_card();
-            if (activate && target.action) call_tile(cpu, state.menu, target.tile, 3);
-        } else if (state.section == Map && state.page >= 2) {
-            call_tile(cpu, state.menu, target.tile, activate && target.action ? 3 : 4);
-        }
+        if (parent == state.root) return true;
+    }
+    return false;
+}
+
+void clear_inspection() {
+    inspected = -1;
+    selected_tooltip.clear();
+}
+
+void select_row(CPU *cpu, const MenuState &state, int row, int generation, bool activate) {
+    if (generation != target_generation) return;
+    if (!activate && row == -1) { clear_inspection(); return; }
+    if (!valid_row(state, row, generation)) return;
+    const auto &target = targets[row];
+    focus_row = row;
+    if (activate) {
+        selected = row;
+        clear_inspection();
+        if (target.action) call_tile(cpu, state.menu, target.tile, 3);
         return;
     }
+    if (state.section == Inventory || state.section == Magic || state.section == Map) {
+        inspected = row;
+        selected_tooltip.clear();
+        if (state.section == Inventory || state.section == Magic) {
+            call(cpu, 0x57BD80, 0);
+            call_tile(cpu, state.menu, target.tile, 4);
+            selected_tooltip = effect_card();
+            if (state.section == Inventory) {
+                std::string description = inventory_description(cpu, target.tile);
+                if (!description.empty()) {
+                    if (!selected_tooltip.empty()) selected_tooltip += '\n';
+                    selected_tooltip += description;
+                }
+            }
+        }
+    }
+}
+
+void drop_row(CPU *cpu, const MenuState &state, int row, int generation) {
+    if (row != inspected || !valid_row(state, row, generation)) return;
+    if (drop_inventory_row(cpu, state, targets[row].tile)) clear_inspection();
 }
 
 void answer(CPU *cpu, const MenuState &state, int button) {
@@ -227,6 +258,8 @@ void execute(CPU *cpu, const MenuState &state, const Command &command) {
         break;
     case PageAction: set_page(cpu, state, command.arg); break;
     case SelectRow: select_row(cpu, state, command.arg, command.generation, true); break;
+    case InspectRow: select_row(cpu, state, command.arg, command.generation, false); break;
+    case DropRow: drop_row(cpu, state, command.arg, command.generation); break;
     case Close: platform_queue_key(SDL_SCANCODE_TAB); break;
     case Rotate: preview_angle = std::remainder(preview_angle + command.arg * .001f, 6.2831853f); break;
     }
@@ -629,8 +662,8 @@ void oblivion_journal_frame(CPU *cpu) {
             live_pages[live_section] = state.page;
             publish(cpu, state);
             break;
-        } else if (command.op == SelectRow) {
-            select_row(cpu, state, command.arg, command.generation, true);
+        } else if (command.op == SelectRow || command.op == InspectRow || command.op == DropRow) {
+            execute(cpu, state, command);
             // The engine may recreate the root as part of a native action.
             state = live_menu(manager, live_section);
             if (state) publish(cpu, state);

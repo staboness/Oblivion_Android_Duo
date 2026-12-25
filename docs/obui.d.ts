@@ -42,6 +42,9 @@ declare namespace Obui {
     icon: string;
     action?: true;
     equipped?: true;
+    stolen?: true;
+    statusIcon?: string;
+    kind?: string;
     charge?: Charge;
     // These are formatted strings. "0" and a missing field are different.
     count?: string;
@@ -68,6 +71,7 @@ declare namespace Obui {
     layout: Layout;
     generation: number;
     selected: number;
+    inspected?: number; // Detail panel, -1 when closed.
     focus: number;
     rows: Row[];
     truncated?: boolean; // Native list safety limit reached; narrow the category.
