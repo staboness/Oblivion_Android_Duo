@@ -14,7 +14,7 @@ The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/tt
 - **Journal** — Character, Inventory, Magic and Map & Quests remain available on the second display throughout gameplay. Tap to change pages, pinch to zoom and drag to pan the map. No Tab or character preview is required.
 - **Actions** — tap an item or spell to use or select it. When the game asks for confirmation or a quantity, answer on the main screen.
 - **Weapon charge** — enchanted weapon rows in the inventory show remaining charge.
-- **Cheat Menu** — tap **Cheats** on the lower display. Toggle God Mode, restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
+- **Arcane Tools** — tap **Arcane Tools** on the lower display. Toggle God Mode, restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
 - **Catalog** — search active ESM and ESP records by display name, editor ID, plugin or Form ID. New content appears when the game loads the plugin. A file in Data alone does not activate a mod.
 - **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Updated untouched examples are also exported to `Oblivion UI/Starter kits/<app version>/`; existing files are never overwritten. Give your copy a unique manifest ID and filename, then tap **Duo Settings → Reload themes from Oblivion UI**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
 

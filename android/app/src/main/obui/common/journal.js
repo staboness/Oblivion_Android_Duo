@@ -64,7 +64,7 @@
   }
 
   const mapView = window.createDuoJournalMap({ button, texture, cleanText, send });
-  const rowView = window.createDuoJournalRows({ button, texture, cleanText });
+  const rowView = window.createDuoJournalRows({ button, texture, cleanText, send });
 
   window.renderDuoJournal = next => {
     const previous = state;

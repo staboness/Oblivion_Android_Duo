@@ -7,42 +7,68 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function element() {
+  const classes = new Set(), listeners = {};
   return {
-    children: [], attributes: {}, style: { setProperty() {} },
-    classList: { toggle() {} }, scrollTop: 0,
+    children: [], attributes: {}, style: { setProperty() {} }, isConnected: true,
+    classList: {
+      add(name) { classes.add(name); },
+      contains(name) { return classes.has(name); },
+      toggle(name, on) { if (on) classes.add(name); else classes.delete(name); }
+    }, scrollTop: 0,
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
     setAttribute(key, value) { this.attributes[key] = value; },
     removeAttribute(key) { delete this.attributes[key]; },
+    addEventListener(name, call) { listeners[name] = call; },
+    event(name, props = {}) { listeners[name]?.({ button: 0, pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0, preventDefault() {}, ...props }); },
     scrollIntoView() {},
   };
 }
 
-test('stock journal rows render columns, icons, charge, selection and empty pages', () => {
+test('stock journal rows render columns, icons, charge, inspection and empty pages', () => {
+  const commands = [];
+  let hold;
   const elements = new Map([
     'journal-list', 'journal-columns', 'journal-rows', 'journal-detail'
   ].map(id => [id, element()]));
   const context = {
     window: {},
+    setTimeout: fn => { hold = fn; return 1; }, clearTimeout: () => { hold = null; },
     document: { getElementById: id => elements.get(id), createElement: element },
     Image: function () { return element(); }
   };
   const script = path.join(__dirname, '../android/app/src/main/obui/common/journal-rows.js');
   vm.runInNewContext(fs.readFileSync(script, 'utf8'), context);
   const view = context.window.createDuoJournalRows({
-    button: element, texture: value => value, cleanText: value => (value || '').trim()
+    button: (label, op, arg) => { const e = element(); e.textContent = label; e.addEventListener('click', () => commands.push([op,arg])); return e; }, texture: value => value, cleanText: value => (value || '').trim(), send: (op,arg) => commands.push([op,arg])
   });
-  const sword = { name: 'Test', icon: 'icon.dds', equipped: true, charge: { current: 3, max: 5 }, damage: '7' };
+  const sword = { name: 'Test', icon: 'icon.dds', action: true, equipped: true, stolen: true, statusIcon: 'stolen.dds', charge: { current: 3, max: 5 }, damage: '7' };
   const rows = elements.get('journal-rows');
   const columns = elements.get('journal-columns');
   const detail = elements.get('journal-detail');
-  view.render({ section: 1, page: 2, rows: [sword], selected: 0, focus: 0 }, -1);
+  view.render({ section: 1, page: 2, rows: [sword], selected: 0, inspected: -1, focus: 0 }, -1);
   assert.equal(columns.children.length, 4);
   assert.equal(rows.children.length, 1);
   assert.equal(rows.children[0].attributes['aria-current'], 'true');
   assert.match(JSON.stringify(rows.children), /Charge 3 \/ 5/);
   assert.match(JSON.stringify(rows.children), /icon\.dds/);
-  view.render({ section: 2, page: 1, rows: [{ name: 'Spell', power: '4', magicka: '8' }], selected: 0, detail: 'Details' }, 0);
+  assert.match(JSON.stringify(rows.children), /Stolen/);
+  assert.equal(detail.hidden, true);
+  const line = rows.children[0];
+  line.event('pointerdown'); line.event('pointerup'); line.event('click');
+  assert.deepEqual(commands.pop(), [3,0]);
+  line.event('pointerdown'); hold(); line.event('pointerup'); line.event('click');
+  assert.deepEqual(commands.pop(), [4,0]);
+  assert.equal(commands.length, 0);
+  line.event('pointerdown'); line.event('pointermove', {clientY: 30}); line.event('pointerup'); line.event('click');
+  assert.equal(commands.length, 0);
+  view.render({ section: 1, page: 2, rows: [sword, {name: 'Other', action: true}], selected: 1, inspected: 1 }, 0);
+  assert.equal(rows.children[1].attributes['aria-current'], undefined);
+  assert.equal(detail.hidden, false);
+  assert.match(JSON.stringify(detail.children), /Drop item/);
+  detail.children[0].children[0].event('click');
+  assert.deepEqual(commands.pop(), [8,1]);
+  view.render({ section: 2, page: 1, rows: [{ name: 'Spell', power: '4', magicka: '8' }], selected: 0, inspected: 0, detail: 'Details' }, 0);
   assert.match(JSON.stringify(detail.children), /Details/);
   view.render({ section: 3, page: 3, rows: [], selected: -1 }, 0);
   assert.equal(rows.children[0].textContent, 'No entries');

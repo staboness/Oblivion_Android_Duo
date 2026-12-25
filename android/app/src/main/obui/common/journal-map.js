@@ -1,5 +1,17 @@
 'use strict';
 
+// The engine's world-map X and Y coordinates use the same physical
+// tile units. The DDS is drawn using its own aspect ratio, which can differ
+// from the engine's logical map rectangle and include unused black rows.
+// Cropping artwork must never change the projection of native coordinates.
+window.duoMapGeometry = (viewWidth, viewHeight, nativeAspect, textureAspect, paintedHeight, world) => {
+  const imageAspect = world ? textureAspect : nativeAspect;
+  const crop = world ? paintedHeight : 1;
+  const width = Math.max(viewWidth, viewHeight * imageAspect / crop);
+  const textureHeight = width / imageAspect;
+  return { width, height: textureHeight * crop, textureHeight, markerHeight: width / nativeAspect };
+};
+
 // Map artwork, pin rendering, viewport and gestures are independent of journal navigation.
 window.createDuoJournalMap = ({ texture, cleanText, send }) => {
   const map = document.getElementById('journal-map');
@@ -32,7 +44,7 @@ window.createDuoJournalMap = ({ texture, cleanText, send }) => {
     const marker = state.rows[index];
     scale = Math.min(5, scale * 1.8);
     offsetX = (0.5 - marker.x) * mapLayer.offsetWidth * scale;
-    offsetY = (0.5 - marker.y / mapContentHeight) * mapLayer.offsetHeight * scale;
+    offsetY = (mapLayer.offsetHeight * .5 - marker.y * mapMarkers.offsetHeight) * scale;
     transformMap();
   }
 
@@ -116,20 +128,22 @@ window.createDuoJournalMap = ({ texture, cleanText, send }) => {
   }
 
   function transformMap() {
-    const aspect = state.mapAspect || 1;
-    const width = Math.max(map.clientWidth, map.clientHeight * aspect / mapContentHeight);
-    const height = width * mapContentHeight / aspect;
+    const nativeAspect = state.mapAspect || 1;
+    const textureAspect = mapImage.naturalWidth && mapImage.naturalHeight
+      ? mapImage.naturalWidth / mapImage.naturalHeight : nativeAspect;
+    const { width, height, textureHeight, markerHeight } = window.duoMapGeometry(
+      map.clientWidth, map.clientHeight, nativeAspect, textureAspect, mapContentHeight, state.page === 2);
     mapLayer.style.width = width + 'px';
     mapLayer.style.height = height + 'px';
-    // Keep the engine's marker coordinates aligned with the full map texture.
-    mapImage.style.height = mapMarkers.style.height = (100 / mapContentHeight) + '%';
+    mapImage.style.height = textureHeight + 'px';
+    mapMarkers.style.height = markerHeight + 'px';
     const extraX = Math.max(0, width * scale - map.clientWidth) / 2;
     const extraY = Math.max(0, height * scale - map.clientHeight) / 2;
     offsetX = Math.max(-extraX, Math.min(extraX, offsetX));
     offsetY = Math.max(-extraY, Math.min(extraY, offsetY));
     mapLayer.style.transform = 'translate(-50%, -50%) translate(' + offsetX + 'px, ' + offsetY + 'px) scale(' + scale + ')';
     mapLayer.style.setProperty('--pin-scale', 1 / scale);
-    markers.layout(width, height / mapContentHeight, scale);
+    markers.layout(width, markerHeight, scale);
   }
   new ResizeObserver(transformMap).observe(map);
 

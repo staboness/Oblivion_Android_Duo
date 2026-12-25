@@ -25,13 +25,13 @@ struct MenuState {
 struct Row {
     uint32_t tile = 0;
     int action = 0;
-    std::string name, detail, icon, count, condition;
+    std::string name, detail, icon, count, condition, kind, status_icon;
     WeaponCharge charge;
     std::array<std::string, 4> columns;
     float x = 0, y = 0, angle = 0;
     std::array<int, 3> color{255, 255, 255};
     int crop_left = 0, crop_top = 0;
-    bool marker = false, atlas = false, equipped = false, player = false;
+    bool marker = false, atlas = false, equipped = false, player = false, stolen = false;
 };
 
 struct MapImage {
@@ -45,9 +45,11 @@ int tile_id(uint32_t tile);
 void call_tile(CPU *cpu, uint32_t menu, uint32_t tile, unsigned slot, int explicit_id = -1);
 std::string flatten_text(uint32_t tile);
 std::string effect_card();
+std::string inventory_description(CPU *cpu, uint32_t tile);
+bool drop_inventory_row(CPU *cpu, const MenuState &state, uint32_t tile);
 void stats_rows(uint32_t tile, std::vector<Row> &rows, int depth = 9);
 void character_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows);
-bool list_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows);
+bool list_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows, uint32_t inspect_tile = 0);
 MapImage map_rows(const MenuState &state, std::vector<Row> &rows);
 bool custom_dialog(uint32_t id);
 std::vector<uint32_t> dialog_buttons(const MenuState &state);

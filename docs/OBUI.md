@@ -14,7 +14,7 @@ After the launcher has storage access, it creates **Oblivion UI** in internal st
 
 ```sh
 PACKS=$(mktemp -d)
-VERSION=0.1.37 # replace with your installed app version
+VERSION=0.1.40 # replace with your installed app version
 adb pull "/sdcard/Oblivion UI/Starter kits/$VERSION/default.obui" "$PACKS/"
 THEME="$PACKS/ember"
 python3 -m zipfile -e "$PACKS/default.obui" "$THEME"
@@ -175,10 +175,10 @@ Android sends a full snapshot on change. Outside a loaded game the payload is `{
 | `layout` | Last input family. `0` keyboard/mouse, `1` Xbox, `2` Switch, `3` PlayStation, `4` touch. |
 | `generation` | Opaque integer identifying the current row targets. It changes when the page, modal or row identities change. |
 | `rows` | Ordered array for the current page. It can be empty. Each element's original index identifies the row for commands. |
-| `selected`, `focus` | Zero-based indices of the selected and navigation-focused rows. Each can be `-1`. Moving focus alone does not activate a row. |
+| `selected`, `focus`, `inspected` | Zero-based activated, navigation-focused and inspected row indices. Each can be `-1`. Focus and inspection do not activate a row. |
 | `truncated` | Optional true flag when the native list safety limit is reached (4,096 rows). Suggest a narrower category. |
 | `detail` | Selected item or spell tooltip text when supplied, otherwise an empty string. Separate from each row's summary. |
-| `map`, `mapRevision`, `mapAspect`, `location` | World texture path, local image revision, optional width/height ratio and location label. Empty paths and revision `0` mean no image of that kind. |
+| `map`, `mapRevision`, `mapAspect`, `location` | World texture path, local image revision, **native coordinate rectangle** width/height ratio and location label. World DDS artwork may have a different aspect ratio or padding; render the marker plane at displayed width / native aspect, independent of cropped image height. Empty paths and revision `0` mean no image of that kind. |
 | `localMapPreload`, `mapCell` | Optional cached local image revision for background preloading and current local map cell form ID. Only display `mapRevision` when the local map is selected; keep an older decoded image only while the cell matches. |
 | `modal` | `0` permits journal actions. Any other value means the game has a modal open. A value of `1` indicates that a native menu or the console owns gameplay input. |
 | `prompt`, `answers`, `amount` | Prompt string, array of answer labels and optional numeric quantity. Prompts can be empty. The main display retains native confirmations. |
@@ -197,7 +197,8 @@ All rows have `name`, `detail` and `icon` strings. They can be empty. Game text 
 | Optional fields | Meaning |
 | --- | --- |
 | `charge` | Optional weapon charge, same shape as the HUD. |
-| `action`, `equipped` | Flags included when true. An actionable row can trigger gameplay immediately. |
+| `action`, `equipped`, `stolen` | Flags included when true. An actionable row can trigger gameplay immediately. Equipped and stolen describe native inventory state, not focus. |
+| `kind`, `statusIcon` | Optional native item category and inventory status texture path. |
 | `count`, `condition`, `armor`, `damage`, `weight`, `value` | Inventory strings. A field can be absent when it does not apply to the item. |
 | `power`, `duration`, `magicka` | Magic magnitude, duration and cost as display strings. They can include units, percentages or `Varies`. |
 | `x`, `y`, `player` | Normalised marker position from the map's top left, in the range 0–1, and an optional true flag for the player. |
@@ -243,17 +244,19 @@ window.renderDuoJournal = state => {
 };
 ```
 
-Send a JSON **string** of at most 96 characters containing exactly `[operation, argument, generation, touch]`. The first three fields are integers. The last is a boolean indicating actual touchscreen input. The WebView accepts these five operations.
+Send a JSON **string** of at most 96 characters containing exactly `[operation, argument, generation, touch]`. The first three fields are integers. The last is a boolean indicating actual touchscreen input. The WebView accepts these operations.
 
 | Operation | Argument | Effect |
 | --- | --- | --- |
 | `1` | Section ID 0–3 | Open a section. |
 | `2` | Page 1–5 | Switch within the current section. |
 | `3` | Original zero-based row index | Select the row or map marker. If `action` is true this can equip, use, select or request travel. Send only on deliberate activation. |
+| `4` | Original row index or -1 | Inspect without activating; -1 closes the detail panel. `inspected` is separate from `selected`. |
 | `5` | `0` | Close the paused journal; ignored in live journal mode. |
-| `10` | `0` | Open the native Cheat Menu on the lower display. Only the player can trigger individual actions. |
+| `8` | Currently inspected inventory row index | Request native drop; the game handles restrictions and quantity prompts. |
+| `10` | `0` | Open the native Arcane Tools menu on the lower display. Only the player can trigger individual actions. |
 
-Commands are ignored outside the journal or during a modal. Stale generations are rejected for row actions. If you sort or filter, retain the original indices. Wait for the next snapshot after changing section or page before sending another command. There is no separate acknowledgement, hover-only command or exposed interface for answering prompts, adjusting quantities, rotating the character or running console commands. Keyboard, controller and upper-screen gestures are handled by the app.
+Commands are ignored outside the journal or during a modal. Stale generations are rejected for row actions. If you sort or filter, retain the original indices. Wait for the next snapshot after changing section or page before sending another command. There is no separate acknowledgement or exposed interface for answering prompts, adjusting quantities, rotating the character or running console commands. Keyboard, controller and upper-screen gestures are handled by the app.
 
 ## Images and maps
 

@@ -118,6 +118,102 @@ std::string effect_card() {
     return description;
 }
 
+// Inventory rows point to the exact native entry, including per-stack extra data.
+static uint32_t inventory_entry(CPU *cpu, uint32_t tile) {
+    float index = number(tile, user + 11, -1);
+    uint32_t player = M32(0xB333C4);
+    if (index < 0 || index >= 65536 || !guest_range(player, 0x628) || M32(player) != 0xA73A0C) return 0;
+    uint32_t args[] = {static_cast<uint32_t>(index), 0};
+    return call(cpu, 0x4D88F0, player, 2, args);
+}
+
+static uint32_t entry_form(uint32_t entry) {
+    return guest_range(entry, 12) ? M32(entry + 8) : 0;
+}
+
+static std::string item_kind(uint32_t form) {
+    if (!guest_range(form, 0x24)) return {};
+    switch (M8(form + 4)) {
+    case 0x21: {
+        constexpr const char *kinds[] = {"Blade - One Hand", "Blade - Two Hand", "Blunt - One Hand",
+            "Blunt - Two Hand", "Staff", "Bow"};
+        if (guest_range(form, 0xA0) && M32(form + 0x90) < 6) return kinds[M32(form + 0x90)];
+        return "Weapon";
+    }
+    case 0x14: return guest_range(form, 0xE8) && (M16(form + 0x6A) & 0x80) ? "Heavy armor" : "Light armor";
+    case 0x15: return guest_range(form, 0x8C) && (M8(form + 0x88) & 1) ? "Scroll" : "Book";
+    case 0x16: return "Clothing";
+    case 0x13: return "Alchemy apparatus";
+    case 0x19: return "Ingredient";
+    case 0x1A: return "Light";
+    case 0x1B: return "Miscellaneous";
+    case 0x22: return "Ammunition";
+    case 0x26: return "Soul gem";
+    case 0x27: return "Key";
+    case 0x28: return "Potion";
+    case 0x2A: return "Sigil stone";
+    default: return {};
+    }
+}
+
+std::string inventory_description(CPU *cpu, uint32_t tile) {
+    std::string result;
+    uint32_t form = entry_form(inventory_entry(cpu, tile));
+    if (!guest_range(form, 0x24)) return result;
+    // Classic weapons and armor have no free-form flavor-text field.
+    // Present meaningful properties from the real form, not invented lore.
+    const uint8_t type = M8(form + 4);
+    if (type == 0x21 && guest_range(form, 0xA0)) {
+        char stats[100];
+        float speed = MF32(form + 0x94), reach = MF32(form + 0x98);
+        if (std::isfinite(speed) && std::isfinite(reach)) {
+            std::snprintf(stats, sizeof(stats), "Attack speed: %.3g; Reach: %.3g", speed, reach);
+            append_text(result, stats);
+        }
+        if (M32(form + 0x9C)) append_text(result, "Ignores normal weapon resistance");
+    } else if ((type == 0x14 || type == 0x16) && guest_range(form, 0x70)) {
+        uint16_t mask = M16(form + (type == 0x14 ? 0x68 : 0x60));
+        constexpr const char *slots[] = {"Head", nullptr, "Upper body", "Lower body", "Hands",
+            "Feet", "Ring", "Ring", "Amulet", nullptr, nullptr, nullptr, nullptr, "Shield"};
+        std::string parts;
+        for (unsigned i = 0; i < std::size(slots); ++i) {
+            if (!(mask & (1u << i)) || !slots[i] || (i == 7 && (mask & (1u << 6)))) continue;
+            if (!parts.empty()) parts += ", ";
+            parts += slots[i];
+        }
+        if (!parts.empty()) append_text(result, "Equipment slot: " + parts);
+    } else if (type == 0x26 && guest_range(form, 0x74)) {
+        constexpr const char *souls[] = {"Empty", "Petty", "Lesser", "Common", "Greater", "Grand"};
+        unsigned capacity = M8(form + 0x71);
+        if (capacity < std::size(souls)) append_text(result, std::string("Soul capacity: ") + souls[capacity]);
+    }
+    if (M8(form + 4) == 0x15 && guest_range(form, 0x8C) && !(M8(form + 0x88) & 1)
+            && M32(form + 0x80) == 0xA3B938) {
+        const uint32_t args[] = {0, 0x43534544}; // TESDescription::GetText(nullptr, DESC)
+        uint32_t description = call(cpu, 0x46A710, form + 0x80, 2, args);
+        if (guest_range(description, 1)) {
+            size_t length = strnlen(GSTR(description), 768);
+            if (length) append_text(result, std::string(GSTR(description), length) + (length == 768 ? "..." : ""));
+        }
+    }
+    return result;
+}
+
+bool drop_inventory_row(CPU *cpu, const MenuState &state, uint32_t tile) {
+    if (state.section != Inventory || state.modal || !guest_range(state.manager, 0x11C)
+            || !inventory_entry(cpu, tile)) return false;
+    // InventoryMenu::HandleClick checks the interface manager's Shift bit.
+    // Calling that path preserves native quest-item checks, quantities and
+    // per-instance ownership instead of using a form-ID console command.
+    const uint32_t flags = M32(state.manager + 0x118);
+    M32(state.manager + 0x118) = flags | 4u;
+    call_tile(cpu, state.menu, tile, 3);
+    if (M32(interface_manager) == state.manager) {
+        M32(state.manager + 0x118) = (M32(state.manager + 0x118) & ~4u) | (flags & 4u);
+    }
+    return true;
+}
+
 void stats_rows(uint32_t tile, std::vector<Row> &rows, int depth) {
     if (!depth || rows.size() >= 192 || number(tile, visible, 2) == 1) return;
     std::string group = read_bs_string(tile + 8, 120);
@@ -220,7 +316,7 @@ static void spell_columns(Row &row, uint32_t form) {
     }
 }
 
-bool list_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows) {
+bool list_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows, uint32_t inspect_tile) {
     bool quests = state.section == Map;
     std::vector<uint32_t> spells;
     std::unordered_map<unsigned, uint32_t> scrolls;
@@ -261,15 +357,14 @@ bool list_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows) {
             }
             if (state.section == Inventory) {
                 float type = number(entry, user + 9);
-                // user11 is the inventory index, independent of the UI's sort order.
-                float index = number(entry, user + 11, -1);
-                uint32_t player = M32(0xB333C4);
-                if (type == 1 && index >= 0 && index < 65536 && guest_range(player, 0x628)
-                        && M32(player) == 0xA73A0C) {
-                    uint32_t args[] = {static_cast<uint32_t>(index), 0};
-                    uint32_t item = call(cpu, 0x4D88F0, player, 2, args);
-                    row.charge = oblivion_weapon_charge(item, row.equipped);
+                if (type == 1 || entry == inspect_tile) {
+                    uint32_t item = inventory_entry(cpu, entry);
+                    row.kind = item_kind(entry_form(item));
+                    if (type == 1) row.charge = oblivion_weapon_charge(item, row.equipped);
                 }
+                // Bit 0 is the stolen hand in the stock InventoryMenu status mask.
+                row.stolen = (static_cast<unsigned>(std::clamp(number(entry, user + 12), 0.f, 255.f)) & 1u) != 0;
+                if (row.stolen) row.status_icon = string(entry, user + 13, 320);
                 if (type == 1) row.columns[1] = display_value(entry, user + 4);
                 if (type == 2) row.columns[0] = display_value(entry, user + 4);
                 row.columns[2] = display_value(entry, user + 3);
