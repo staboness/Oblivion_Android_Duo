@@ -40,6 +40,10 @@ SHIM(CoUninitialize) { RET(0, 0); }
 SHIM(CoCreateInstance) {
     extern int xaudio2_create(uint32_t clsid, uint32_t *out);
     uint32_t obj;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    extern int oblivion_media_create(uint32_t clsid, uint32_t iid, uint32_t *out);
+    if (ARG(4) && oblivion_media_create(ARG(0), ARG(3), &obj)) { M32(ARG(4)) = obj; RET(0, 5); }
+#endif
     if (ARG(4) && xaudio2_create(ARG(0), &obj)) { M32(ARG(4)) = obj; RET(0, 5); }
     LOG("CoCreateInstance -> E_NOINTERFACE");
     if (ARG(4)) M32(ARG(4)) = 0;

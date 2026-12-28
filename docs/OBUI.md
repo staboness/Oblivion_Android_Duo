@@ -14,7 +14,7 @@ After the launcher has storage access, it creates **Oblivion UI** in internal st
 
 ```sh
 PACKS=$(mktemp -d)
-VERSION=0.1.40 # replace with your installed app version
+VERSION=0.1.46 # replace with your installed app version
 adb pull "/sdcard/Oblivion UI/Starter kits/$VERSION/default.obui" "$PACKS/"
 THEME="$PACKS/ember"
 python3 -m zipfile -e "$PACKS/default.obui" "$THEME"

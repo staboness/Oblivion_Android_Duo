@@ -1,6 +1,7 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_journal_policy.h"
 #include "oblivion_ui.h"
+#include "oblivion_pad.h"
 #include <atomic>
 
 namespace journal_policy {
@@ -30,7 +31,9 @@ static bool block_journal_shortcut() {
 
 extern "C" void __wrap_f_403520(CPU *cpu) {
     uint32_t caller = M32(cpu->r[4]);
+    unsigned action = M32(cpu->r[4]+4), query = M32(cpu->r[4]+8);
     __real_f_403520(cpu);
+    if (oblivion_pad_action(action, query)) cpu->r[0] = 1;
     if (caller == 0x583AA0) {
         if (block_journal_shortcut()) cpu->r[0] = 0;
         oblivion_journal_warm_map(cpu);

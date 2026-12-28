@@ -598,6 +598,10 @@ public class LauncherActivity extends Activity {
         check(controls, OblivionActivity.EXTRA_EMULATOR_INPUT, getString(R.string.launcher_emulator_input), false);
         check(controls, "touch", "Touch controls (disabled in this build: use a controller)", false);
         check(controls, "nintendo", "Nintendo button layout (A/B, X/Y swapped)", false);
+        check(controls, "native_pad", "Native gamepad actions (experimental)", true);
+
+        LinearLayout audio = group(root, R.string.launcher_audio_settings, false);
+        check(audio, "sound", "Enable game audio (experimental)", true);
 
         playButton = panel.findViewById(R.id.launcher_play);
         playButton.setOnClickListener(v -> play());

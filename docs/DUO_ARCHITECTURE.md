@@ -14,6 +14,9 @@ The port runs the recompiled x86 game on the native guest thread. Duo is an opti
 | `runtime/oblivion_journal_render.cpp` | Paused journal character preview and background render. |
 | `runtime/oblivion_journal_render_device.h` | Shared D3D device lookup and RAII surface ownership. |
 | `runtime/oblivion_cheats.*` | Game-thread cheat commands and weapon charge. |
+| `runtime/oblivion_pad.*` | Experimental gamepad action and look snapshots at engine input polls; native PC menus retain a separate cursor/navigation compatibility path. |
+| `runtime/dsound.c`, `runtime/oblivion_audio_com.*` | DirectSound mixer, isolated audio COM reference ownership and PCM allocations. |
+| `runtime/oblivion_shims.c`, `runtime/oblivion_media.c` | WAV reading through the game archive I/O procedure and Android DirectShow audio-only playback of installed local media. |
 | Android `DuoJournal`, `OblivionHud` | Presentation lifecycle and native-to-WebView snapshots. |
 | Android `GameFiles` | Exact executable build allowlist and game-folder validation. |
 | Android `LauncherSettings`, `GameLaunch`, `LauncherDisplay` | Settings and INI persistence, launch preparation, secondary settings window. |

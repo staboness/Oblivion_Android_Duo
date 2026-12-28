@@ -4,6 +4,9 @@
 #include <SDL2/SDL.h>
 #include <math.h>
 #include <strings.h>
+#ifdef GAME_OBLIVION
+#include "oblivion_pad.h"
+#endif
 
 static SDL_GameController *g_pads[4];
 static struct {
@@ -60,7 +63,12 @@ void input_handle_event(const SDL_Event *e) {
     switch (e->type) {
     case SDL_CONTROLLERDEVICEADDED:
         for (int i = 0; i < 4; i++)
-            if (!g_pads[i]) { g_pads[i] = SDL_GameControllerOpen(e->cdevice.which); break; }
+            if (!g_pads[i]) {
+                g_pads[i] = SDL_GameControllerOpen(e->cdevice.which);
+                if (g_pads[i]) LOG("controller: opened %s in slot %d", SDL_GameControllerName(g_pads[i]), i);
+                else LOG("controller: open failed: %s", SDL_GetError());
+                break;
+            }
         break;
     case SDL_CONTROLLERDEVICEREMOVED:
         for (int i = 0; i < 4; i++)
@@ -229,7 +237,36 @@ static KbmMap g_kbm[] = {
     {"UP", 0x0001, 0x02}, {"DOWN", 0x0002, 0x03}, {"LEFT", 0x0004, 0x04}, {"RIGHT", 0x0008, 0x05},
     {"START", 0x0010, 0x01}, {"BACK", 0x0020, 0x14},
 };
-static uint8_t g_dik_lt = 0, g_dik_rt = 0;  /* triggers are mouse buttons unless remapped */
+static uint8_t g_dik_lt = 0, g_dik_rt = 0, g_dik_run = 0x2A;  /* triggers are mouse buttons unless remapped */
+
+int input_read_oblivion_pad(OblivionPad *out) {
+    memset(out, 0, sizeof *out);
+    SDL_GameController *p = g_pads[0];
+    if (!p || !SDL_GameControllerGetAttached(p)) return 0;
+    static const struct { SDL_GameControllerButton button; uint16_t bit; } map[] = {
+        {SDL_CONTROLLER_BUTTON_DPAD_UP, 0x1}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0x2},
+        {SDL_CONTROLLER_BUTTON_DPAD_LEFT, 0x4}, {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0x8},
+        {SDL_CONTROLLER_BUTTON_START, 0x10}, {SDL_CONTROLLER_BUTTON_BACK, 0x20},
+        {SDL_CONTROLLER_BUTTON_LEFTSTICK, 0x40}, {SDL_CONTROLLER_BUTTON_RIGHTSTICK, 0x80},
+        {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 0x100}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, 0x200},
+        {SDL_CONTROLLER_BUTTON_A, 0x1000}, {SDL_CONTROLLER_BUTTON_B, 0x2000},
+        {SDL_CONTROLLER_BUTTON_X, 0x4000}, {SDL_CONTROLLER_BUTTON_Y, 0x8000},
+    };
+    for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (SDL_GameControllerGetButton(p, map[i].button)) out->buttons |= map[i].bit;
+    if (g_nintendo) {
+        uint16_t b = out->buttons;
+        out->buttons = (uint16_t)((b & 0x0FFF) | ((b & 0x1000) << 1) | ((b & 0x2000) >> 1) |
+                                  ((b & 0x4000) << 1) | ((b & 0x8000) >> 1));
+    }
+    out->lt = (uint8_t)(SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_TRIGGERLEFT) >> 7);
+    out->rt = (uint8_t)(SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) >> 7);
+    out->lx = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_LEFTX);
+    out->ly = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_LEFTY);
+    out->rx = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_RIGHTX);
+    out->ry = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_RIGHTY);
+    return 1;
+}
 
 static void kbm_load_cfg(void) {
     static int done;
@@ -245,6 +282,7 @@ static void kbm_load_cfg(void) {
             if (!strcasecmp(name, g_kbm[i].name)) g_kbm[i].dik = (uint8_t)code;
         if (!strcasecmp(name, "LT")) g_dik_lt = (uint8_t)code;
         if (!strcasecmp(name, "RT")) g_dik_rt = (uint8_t)code;
+        if (!strcasecmp(name, "RUN")) g_dik_run = (uint8_t)code;
     }
     fclose(f);
 }
@@ -256,32 +294,64 @@ void input_kbm_poll(uint8_t keys[256], int *mdx, int *mdy, int *wheel, uint8_t m
     uint16_t b = g_virt.buttons;
     int lt = g_virt.lt, rt = g_virt.rt;
     int16_t lx = g_virt.lx, ly = g_virt.ly, rx = g_virt.rx, ry = g_virt.ry;
-    SDL_GameController *p = g_pads[0];
+    OblivionPad pad;
+    int have_pad = input_read_oblivion_pad(&pad);
+    int menu = 0, direct = 0, keyboard_focus = 0;
 #ifdef __ANDROID__
     extern int oblivion_journal_owns_pad(void);
-    if (oblivion_journal_owns_pad()) p = NULL;
+    if (oblivion_journal_owns_pad()) have_pad = 0;
+    menu = oblivion_pad_native_menu();
+    direct = oblivion_pad_native_enabled();
+    if (menu) keyboard_focus = oblivion_pad_menu_keyboard_focus();
 #endif
-    if (p) {
-        static const struct { SDL_GameControllerButton b; uint16_t bit; } map[] = {
-            {SDL_CONTROLLER_BUTTON_DPAD_UP, 0x1}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0x2},
-            {SDL_CONTROLLER_BUTTON_DPAD_LEFT, 0x4}, {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0x8},
-            {SDL_CONTROLLER_BUTTON_START, 0x10}, {SDL_CONTROLLER_BUTTON_BACK, 0x20},
-            {SDL_CONTROLLER_BUTTON_LEFTSTICK, 0x40}, {SDL_CONTROLLER_BUTTON_RIGHTSTICK, 0x80},
-            {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 0x100}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, 0x200},
-            {SDL_CONTROLLER_BUTTON_A, 0x1000}, {SDL_CONTROLLER_BUTTON_B, 0x2000},
-            {SDL_CONTROLLER_BUTTON_X, 0x4000}, {SDL_CONTROLLER_BUTTON_Y, 0x8000},
-        };
-        for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
-            if (SDL_GameControllerGetButton(p, map[i].b)) b |= map[i].bit;
-        if (g_nintendo) b = (uint16_t)((b & 0x0FFF) | ((b & 0x1000) << 1) | ((b & 0x2000) >> 1) | ((b & 0x4000) << 1) | ((b & 0x8000) >> 1));
-        int t = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_TRIGGERLEFT) >> 7; if (t > lt) lt = t;
-        t = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) >> 7; if (t > rt) rt = t;
-        int v;
-        if (abs(v = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_LEFTX)) > abs(lx)) lx = (int16_t)v;
-        if (abs(v = ~SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_LEFTY)) > abs(ly)) ly = (int16_t)v;
-        if (abs(v = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_RIGHTX)) > abs(rx)) rx = (int16_t)v;
-        if (abs(v = ~SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_RIGHTY)) > abs(ry)) ry = (int16_t)v;
+    int menu_click = 0, menu_rt = 0, menu_lt = 0;
+    static int was_menu;
+    static uint16_t blocked_buttons, previous_dpad;
+    static Uint32 dpad_since;
+    if (have_pad) {
+        uint16_t pressed = pad.buttons;
+        if (menu) {
+            // Old PC menu cursor compatibility, separate from gameplay actions.
+            // In particular A must not send Space (activate), and D-pad must
+            // never select combat hotkeys while a native dialog is open.
+            if (!was_menu) blocked_buttons = pressed;
+            blocked_buttons &= pressed;
+            pressed &= (uint16_t)~blocked_buttons;
+            if (pressed & 0x1) keys[0xC8] = 0x80;
+            if (pressed & 0x2) keys[0xD0] = 0x80;
+            if (pressed & 0x4) keys[0xCB] = 0x80;
+            if (pressed & 0x8) keys[0xCD] = 0x80;
+            if (pressed & (0x2000 | 0x10)) keys[0x01] = 0x80;
+            if (pressed & 0x1000) {
+                if (keyboard_focus) keys[0x1C] = 0x80;
+                else menu_click = 1;
+            }
+            menu_rt = pad.rt > 100; menu_lt = pad.lt > 100;
+            rx = pad.rx; ry = (int16_t)~pad.ry;
+            uint16_t dpad = pressed & 0x0F;
+            Uint32 now = SDL_GetTicks();
+            if (dpad != previous_dpad) { dpad_since = now; previous_dpad = dpad; }
+            // If the original menu has no keyboard focus navigation, holding
+            // the D-pad moves its cursor. Right stick remains fully available.
+            if (dpad && !keyboard_focus && now - dpad_since >= 180) {
+                if (abs(rx) < 12000) rx = (int16_t)(((dpad & 8) ? 25000 : 0) - ((dpad & 4) ? 25000 : 0));
+                if (abs(ry) < 12000) ry = (int16_t)(((dpad & 1) ? 25000 : 0) - ((dpad & 2) ? 25000 : 0));
+            }
+        } else if (!direct) {
+            b |= pressed;
+            if (pad.lt > lt) lt = pad.lt;
+            if (pad.rt > rt) rt = pad.rt;
+            if (abs(pad.lx) > abs(lx)) lx = pad.lx;
+            if (abs(pad.ly) > abs(ly)) ly = (int16_t)~pad.ly;
+            if (abs(pad.rx) > abs(rx)) rx = pad.rx;
+            if (abs(pad.ry) > abs(ry)) ry = (int16_t)~pad.ry;
+            // Legacy fallback also supports running at full stick travel.
+            float magnitude = hypotf((float)pad.lx, (float)pad.ly) / 32767.f;
+            if (magnitude >= .65f && g_dik_run) keys[g_dik_run] = 0x80;
+        }
     }
+    was_menu = menu;
+    if (!menu) { blocked_buttons = previous_dpad = 0; }
     for (unsigned i = 0; i < sizeof g_kbm / sizeof g_kbm[0]; i++)
         if ((b & g_kbm[i].bit) && g_kbm[i].dik) keys[g_kbm[i].dik] = 0x80;
     const int T = 12000;  /* stick threshold for digital movement */
@@ -294,6 +364,8 @@ void input_kbm_poll(uint8_t keys[256], int *mdx, int *mdy, int *wheel, uint8_t m
     if (!mouse) return;  /* keyboard call: nothing consumed */
     mb[0] = (rt > 100 && !g_dik_rt) ? 0x80 : 0;
     mb[1] = (lt > 100 && !g_dik_lt) ? 0x80 : 0;
+    if (menu_click || menu_rt) mb[0] = 0x80;
+    if (menu_lt) mb[1] = 0x80;
     if (g_tap_frames > 0) { mb[0] = 0x80; g_tap_frames--; }
     /* right stick: pixels per second, with a dead zone, scaled by the time since the last poll */
     static Uint32 last;

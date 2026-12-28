@@ -32,6 +32,7 @@
     <string name="launcher_themes_unavailable">Theme archive unavailable</string>
     <string name="launcher_graphics_settings">Graphics</string>
     <string name="launcher_control_settings">Controls</string>
+    <string name="launcher_audio_settings">Audio</string>
     <string name="launcher_emulator_input">Keyboard &amp; mouse (emulator)</string>
     <string name="launcher_play">Play</string>
     <string name="launcher_settings">Settings</string>

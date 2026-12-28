@@ -2,6 +2,18 @@
  * hand out direct pointers) and are mixed in software on SDL's audio
  * thread. The primary buffer only exists to satisfy the API. */
 #include "hcom.h"
+#ifdef GAME_OBLIVION
+#include "oblivion_audio_com.h"
+#define hcom_new audio_com_new
+#define hcom_host audio_com_host
+#define hcom_addref audio_com_addref
+#define hcom_release audio_com_release
+#define sound_alloc(n) gvalloc(0, (n))
+#define sound_free(p) gvfree(p)
+#else
+#define sound_alloc(n) gmalloc(n)
+#define sound_free(p) gfree(p)
+#endif
 #include <SDL2/SDL.h>
 
 #define MIX_RATE 44100
@@ -38,6 +50,14 @@ static SDL_mutex *g_mix_lock;
 static DSBuf *g_bufs[MAX_BUFFERS];
 static SDL_AudioDeviceID g_dev;
 static float g_master = 1.0f;
+
+#ifdef GAME_OBLIVION
+/* Bounded diagnostics for device testing. No PCM or asset contents are logged. */
+static unsigned g_created, g_locks, g_plays, g_volume_changes;
+static unsigned g_mix_callbacks, g_mix_windows, g_mix_active;
+static float g_mix_peak;
+static int g_mix_signal_reported;
+#endif
 
 static float db_to_amp(int32_t v) {
     if (v <= -10000) return 0.0f;
@@ -83,10 +103,18 @@ static void mix_cb(void *ud, Uint8 *stream, int len) {
     int frames = len / (int)(2 * sizeof(float));
     memset(stream, 0, (size_t)len);
     SDL_LockMutex(g_mix_lock);
+#ifdef GAME_OBLIVION
+    unsigned active = 0;
+#endif
     for (int k = 0; k < MAX_BUFFERS; k++) {
         DSBuf *b = g_bufs[k];
         if (!b || b->primary || !b->playing || !b->d->size) continue;
+        if (b->channels < 1 || b->channels > 2 || (b->bits != 8 && b->bits != 16) || b->rate <= 0) continue;
         uint32_t bpf = (uint32_t)(b->channels * b->bits / 8);
+        if (b->d->size < bpf) continue;
+#ifdef GAME_OBLIVION
+        active++;
+#endif
         double nframes = (double)(b->d->size / bpf);
         double step = (double)(b->freq ? b->freq : (uint32_t)b->rate) / MIX_RATE;
         float g3, p3;
@@ -113,14 +141,32 @@ static void mix_cb(void *ud, Uint8 *stream, int len) {
     }
     SDL_UnlockMutex(g_mix_lock);
     for (int i = 0; i < 2 * frames; i++) {
+#ifdef GAME_OBLIVION
+        float amplitude = fabsf(out[i]);
+        if (amplitude > g_mix_peak) g_mix_peak = amplitude;
+#endif
         if (out[i] > 1.0f) out[i] = 1.0f;
         else if (out[i] < -1.0f) out[i] = -1.0f;
     }
+#ifdef GAME_OBLIVION
+    if (active > g_mix_active) g_mix_active = active;
+    if (!g_mix_signal_reported && g_mix_peak > 0.0001f) {
+        g_mix_signal_reported = 1;
+        LOG("audio: first nonzero DirectSound samples (peak %.5f)", g_mix_peak);
+    }
+    if (++g_mix_callbacks >= 172) {
+        if (g_mix_windows++ < 15)
+            LOG("audio: mixer active=%u peak=%.5f", g_mix_active, g_mix_peak);
+        g_mix_callbacks = g_mix_active = 0;
+        g_mix_peak = 0.0f;
+    }
+#endif
 }
 
-static void audio_open(void) {
-    if (g_dev) return;
+static int audio_open(void) {
+    if (g_dev) return 1;
     g_mix_lock = SDL_CreateMutex();
+    if (!g_mix_lock) return 0;
     SDL_AudioSpec want = {0}, have;
     want.freq = MIX_RATE;
     want.format = AUDIO_F32SYS;
@@ -130,26 +176,42 @@ static void audio_open(void) {
     rt_host_affinity_begin();  /* SDL's audio thread runs no guest code */
     g_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
     rt_host_affinity_end();
-    if (!g_dev) LOG("audio: SDL_OpenAudioDevice failed: %s (continuing silently)", SDL_GetError());
-    else SDL_PauseAudioDevice(g_dev, 0);
+    if (!g_dev) {
+        LOG("audio: SDL_OpenAudioDevice failed: %s", SDL_GetError());
+        SDL_DestroyMutex(g_mix_lock);
+        g_mix_lock = NULL;
+        return 0;
+    }
+    LOG("audio: DirectSound mixer opened (%d Hz, %d channels, driver %s)", have.freq, have.channels, SDL_GetCurrentAudioDriver());
+    SDL_PauseAudioDevice(g_dev, 0);
+    return 1;
 }
 
 static uint32_t buf_register(DSBuf *b) {
-    SDL_LockMutex(g_mix_lock);
-    for (int k = 0; k < MAX_BUFFERS; k++)
-        if (!g_bufs[k]) { g_bufs[k] = b; break; }
-    SDL_UnlockMutex(g_mix_lock);
     b->guest = hcom_new(&k_dsb, b);
+    if (!b->guest) return 0;
+    SDL_LockMutex(g_mix_lock);
+    int registered = 0;
+    for (int k = 0; k < MAX_BUFFERS; k++)
+        if (!g_bufs[k]) { g_bufs[k] = b; registered = 1; break; }
+    SDL_UnlockMutex(g_mix_lock);
+    if (!registered) {
+        uint32_t left;
+        hcom_release(b->guest, &left);
+        b->guest = 0;
+    }
     return b->guest;
 }
 
 static void buf_destroy(DSBuf *b) {
+    if (!b) return;
     SDL_LockMutex(g_mix_lock);
     for (int k = 0; k < MAX_BUFFERS; k++)
         if (g_bufs[k] == b) g_bufs[k] = NULL;
+    int last = --b->d->refs == 0;
     SDL_UnlockMutex(g_mix_lock);
-    if (--b->d->refs == 0) {
-        if (b->d->data) gfree(b->d->data);
+    if (last) {
+        if (b->d->data) sound_free(b->d->data);
         free(b->d);
     }
     free(b);
@@ -170,11 +232,13 @@ SHIM(dsb_QueryInterface) {
     if (d1 == 0x279AFA86u && (B->flags & DSBCAPS_CTRL3D) && !B->primary) {  /* IDirectSound3DBuffer */
         hcom_addref(B->guest);  /* the view keeps its buffer alive */
         M32(ARG(2)) = hcom_new(&k_ds3db, B);
+        if (!M32(ARG(2))) { uint32_t left; hcom_release(B->guest, &left); RET(0x8007000eu, 3); }
         RET(0, 3);
     }
     if (d1 == 0x279AFA84u && B->primary) {  /* IDirectSound3DListener */
         hcom_addref(B->guest);
         M32(ARG(2)) = hcom_new(&k_ds3dl, B);
+        if (!M32(ARG(2))) { uint32_t left; hcom_release(B->guest, &left); RET(0x8007000eu, 3); }
         RET(0, 3);
     }
     LOG("dsound: QueryInterface for unsupported %08x", d1);
@@ -190,6 +254,7 @@ SHIM(dsb_Release) {
 }
 SHIM(dsb_GetCaps) {
     uint32_t p = ARG(1);
+    if (!p || M32(p) != 20) RET(0x80070057u, 2);
     M32(p + 4) = B->flags;
     M32(p + 8) = B->d->size;
     M32(p + 12) = 0;
@@ -211,6 +276,7 @@ SHIM(dsb_GetFormat) {
     DSBuf *b = B;
     uint32_t p = ARG(1);
     if (p) {
+        if (ARG(2) < 16) RET(0x80070057u, 4);
         M16(p) = 1;
         M16(p + 2) = (uint16_t)b->channels;
         M32(p + 4) = (uint32_t)b->rate;
@@ -236,6 +302,10 @@ SHIM(dsb_Lock) {
     DSBuf *b = B;
     uint32_t size = b->d->size;
     uint32_t off = ARG(1), n = ARG(2), fl = ARG(7);
+#ifdef GAME_OBLIVION
+    if (__atomic_fetch_add(&g_locks, 1, __ATOMIC_RELAXED) < 20)
+        LOG("audio: lock size=%u off=%u bytes=%u flags=%x", size, off, n, fl);
+#endif
     if (!size) { RET(0x88780032u, 8); }
     if (fl & 1) { /* DSBLOCK_FROMWRITECURSOR */
         uint32_t bpf = (uint32_t)(b->channels * b->bits / 8);
@@ -256,6 +326,10 @@ SHIM(dsb_Play) {
     SDL_LockMutex(g_mix_lock);
     b->playing = 1;
     b->looping = (ARG(3) & 1) != 0;
+#ifdef GAME_OBLIVION
+    if (__atomic_fetch_add(&g_plays, 1, __ATOMIC_RELAXED) < 20)
+        LOG("audio: play size=%u loop=%d volume=%d primary=%d", b->d->size, b->looping, b->volume, b->primary);
+#endif
     SDL_UnlockMutex(g_mix_lock);
     RET(0, 4);
 }
@@ -273,9 +347,18 @@ SHIM(dsb_SetFormat) {
     if (w) { b->channels = M16(w + 2); b->rate = (int)M32(w + 4); b->bits = M16(w + 14); }
     RET(0, 2);
 }
-SHIM(dsb_SetVolume) { B->volume = (int32_t)ARG(1); RET(0, 2); }
-SHIM(dsb_SetPan) { B->pan = (int32_t)ARG(1); RET(0, 2); }
-SHIM(dsb_SetFrequency) { B->freq = ARG(1); RET(0, 2); }
+SHIM(dsb_SetVolume) {
+    SDL_LockMutex(g_mix_lock);
+    B->volume = (int32_t)ARG(1);
+#ifdef GAME_OBLIVION
+    if (__atomic_fetch_add(&g_volume_changes, 1, __ATOMIC_RELAXED) < 20)
+        LOG("audio: volume=%d primary=%d", B->volume, B->primary);
+#endif
+    SDL_UnlockMutex(g_mix_lock);
+    RET(0, 2);
+}
+SHIM(dsb_SetPan) { SDL_LockMutex(g_mix_lock); B->pan = (int32_t)ARG(1); SDL_UnlockMutex(g_mix_lock); RET(0, 2); }
+SHIM(dsb_SetFrequency) { SDL_LockMutex(g_mix_lock); B->freq = ARG(1); SDL_UnlockMutex(g_mix_lock); RET(0, 2); }
 SHIM(dsb_Stop) {
     SDL_LockMutex(g_mix_lock);
     B->playing = 0;
@@ -317,6 +400,7 @@ SHIM(d3b_Release) {
 SHIM(d3b_GetAllParameters) {
     DSBuf *b = hcom_host(ARG(0));
     uint32_t p = ARG(1);
+    if (!p || M32(p) != 64) RET(0x80070057u, 2);
     memset(MEM + p + 4, 0, 60);
     M32(p) = 64;
     put3(p + 4, b->p3);
@@ -374,6 +458,7 @@ SHIM(d3l_Release) {
 }
 SHIM(d3l_GetAllParameters) {
     uint32_t p = ARG(1);
+    if (!p || M32(p) != 64) RET(0x80070057u, 2);
     memset(MEM + p + 4, 0, 60);
     M32(p) = 64;
     put3(p + 4, g_lis.pos); put3(p + 16, g_lis.vel); put3(p + 28, g_lis.front); put3(p + 40, g_lis.top);
@@ -423,8 +508,12 @@ SHIM(ds_AddRef) { RET(hcom_addref(ARG(0)), 1); }
 SHIM(ds_Release) { uint32_t left; hcom_release(ARG(0), &left); RET(left, 1); }
 SHIM(ds_CreateSoundBuffer) {
     uint32_t desc = ARG(1);
+    if (!desc || !ARG(2) || (M32(desc) != 20 && M32(desc) != 36)) RET(0x80070057u, 4);
+    M32(ARG(2)) = 0;
     DSBuf *b = calloc(1, sizeof *b);
+    if (!b) RET(0x8007000eu, 4);
     b->d = calloc(1, sizeof *b->d);
+    if (!b->d) { free(b); RET(0x8007000eu, 4); }
     b->d->refs = 1;
     b->flags = M32(desc + 4);
     b->primary = (b->flags & 1) != 0;
@@ -434,17 +523,39 @@ SHIM(ds_CreateSoundBuffer) {
     if (wfx) { b->channels = M16(wfx + 2); b->rate = (int)M32(wfx + 4); b->bits = M16(wfx + 14); }
     if (!b->primary) {
         b->d->size = M32(desc + 8);
-        b->d->data = gmalloc(b->d->size ? b->d->size : 16);
+        if (!b->d->size || b->d->size > 64u * 1024 * 1024 ||
+            !(b->d->data = sound_alloc(b->d->size))) {
+            buf_destroy(b);
+            RET(0x8007000eu, 4);
+        }
         memset(MEM + b->d->data, b->bits == 8 ? 0x80 : 0, b->d->size);
     }
+#ifdef GAME_OBLIVION
+    if (__atomic_fetch_add(&g_created, 1, __ATOMIC_RELAXED) < 24)
+        LOG("audio: buffer %u bytes %dch %dHz %dbit flags=%x primary=%d", b->d->size, b->channels, b->rate, b->bits, b->flags, b->primary);
+#else
     TRACE("dsound: buffer %u bytes %dch %dHz %dbit flags %x", b->d->size, b->channels, b->rate, b->bits, b->flags);
+#endif
     M32(ARG(2)) = buf_register(b);
+    if (!M32(ARG(2))) { buf_destroy(b); RET(0x8007000eu, 4); }
     RET(0, 4);
 }
 SHIM(ds_GetCaps) {
     uint32_t p = ARG(1);
+    // DSCAPS is 24 DWORDs. Never clear a caller-controlled byte count:
+    // the PC game also probes this method with an uninitialized local.
+    if (!p) RET(0x80070057u, 2);
     uint32_t sz = M32(p);
-    memset(MEM + p + 4, 0, sz - 4);
+#ifdef GAME_OBLIVION
+    /* 1.2.0.416 audio initialization has a second, uninitialized DSCAPS
+     * stack local. Recognize only that exact call site and stack layout. */
+    if (sz != 96 && M32(c->r[4]) == 0x6ABE61u && p == c->r[4] + 0x24u) {
+        M32(p) = sz = 96;
+        LOG("audio: initialized known DSCAPS stack local");
+    }
+#endif
+    if (sz != 96) { LOG("dsound: rejected invalid DSCAPS size %u", sz); RET(0x80070057u, 2); }
+    memset(MEM + p + 4, 0, 96 - 4);
     M32(p + 4) = 0x00000F5F; /* continuous rate, 8/16 bit, mono/stereo, secondary */
     M32(p + 8) = 100;
     M32(p + 12) = 200000;
@@ -452,12 +563,17 @@ SHIM(ds_GetCaps) {
 }
 SHIM(ds_DuplicateSoundBuffer) {
     DSBuf *src = hcom_host(ARG(1));
+    if (!src || !ARG(2)) RET(0x80070057u, 3);
     DSBuf *b = calloc(1, sizeof *b);
+    if (!b) RET(0x8007000eu, 3);
+    SDL_LockMutex(g_mix_lock);
     *b = *src;
     b->d->refs++;
+    SDL_UnlockMutex(g_mix_lock);
     b->playing = 0;
     b->pos = 0;
     M32(ARG(2)) = buf_register(b);
+    if (!M32(ARG(2))) { buf_destroy(b); RET(0x8007000eu, 3); }
     RET(0, 3);
 }
 SHIM(ds_SetCooperativeLevel) { RET(0, 3); }
@@ -473,30 +589,47 @@ static const ShimFn k_ds_fns[] = {
     shim_ds_SetSpeakerConfig, shim_ds_Initialize, shim_ds_VerifyCertification,
 };
 
+#ifdef GAME_OBLIVION
+int oblivion_audio_enabled(void) {
+    static int sound = -1;
+    if (sound < 0) {
+        sound = 1;
+        char path[1100];
+        snprintf(path, sizeof path, "%s/audio.cfg", g_save_dir);
+        FILE *f = fopen(path, "r");
+        if (f) { int enabled; if (fscanf(f, "%d", &enabled) == 1) sound = enabled != 0; fclose(f); }
+    }
+    return sound;
+}
+#endif
+
 SHIM(DirectSoundCreate8) {
     static int init;
 #ifdef GAME_OBLIVION
-    /* Sound is switched off for now (the game then runs without audio).
-     * Remove this block to re-enable DirectSound. */
-    if (ARG(1)) M32(ARG(1)) = 0;
-    LOG("DirectSoundCreate: sound disabled (DSERR_NODRIVER)");
-    RET(0x88780078u, 3);
+    if (!oblivion_audio_enabled()) {
+        if (ARG(1)) M32(ARG(1)) = 0;
+        LOG("DirectSoundCreate: disabled in launcher settings");
+        RET(0x88780078u, 3);
+    }
 #endif
+    if (!ARG(1)) RET(0x80070057u, 3);
     if (!init) {
+        if (!audio_open()) { M32(ARG(1)) = 0; RET(0x88780078u, 3); }
         hcom_class_init(&k_ds8, "IDirectSound8", k_ds_fns, sizeof k_ds_fns / sizeof k_ds_fns[0]);
         hcom_class_init(&k_dsb, "IDirectSoundBuffer8", k_dsb_fns, sizeof k_dsb_fns / sizeof k_dsb_fns[0]);
         hcom_class_init(&k_ds3db, "IDirectSound3DBuffer", k_d3b_fns, sizeof k_d3b_fns / sizeof k_d3b_fns[0]);
         hcom_class_init(&k_ds3dl, "IDirectSound3DListener", k_d3l_fns, sizeof k_d3l_fns / sizeof k_d3l_fns[0]);
-        audio_open();
         init = 1;
     }
-    M32(ARG(1)) = hcom_new(&k_ds8, NULL);
+    static int sound_object;
+    M32(ARG(1)) = hcom_new(&k_ds8, &sound_object);
+    if (!M32(ARG(1))) RET(0x8007000eu, 3);
     LOG("DirectSoundCreate8");
     RET(0, 3);
 }
 
 /* IDirectSound (not 8) has the same vtable prefix; Bink and older code create it this way. */
-SHIM(DirectSoundCreate) { M32(ARG(1)) = 0; shim_DirectSoundCreate8(c); }
+SHIM(DirectSoundCreate) { if (ARG(1)) M32(ARG(1)) = 0; shim_DirectSoundCreate8(c); }
 /* (callback, context): one device, the default one */
 SHIM(DirectSoundEnumerateA) {
     uint32_t args[4] = {0, gstrdup("Primary Sound Driver"), gstrdup(""), ARG(1)};

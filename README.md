@@ -30,6 +30,8 @@ Use an **arm64 Android device with Android 9 or later and Vulkan 1.1**. The seco
 
 **Executable compatibility:** the current APK is validated against the Steam 1.2.0.416 build. GOG and retail executables have not yet been verified; the launcher rejects unknown hashes rather than risking a crash. See [Duo architecture and binary comparison](docs/DUO_ARCHITECTURE.md).
 
+The physical Retroid Pocket Duo preview has working native gameplay controls, walking/running, music and sound effects. Native dialogue navigation and combat HUD feedback in paused-journal mode remain in development. See the [hardware testing roadmap](docs/DEVICE_TEST_PLAN.md).
+
 ## Controls
 
 Default Xbox-style labels are shown below. The journal also has button hints for Switch and PlayStation layouts.

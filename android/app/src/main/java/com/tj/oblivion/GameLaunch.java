@@ -37,6 +37,13 @@ final class GameLaunch {
                     + (prefs.getBoolean("nintendo", false) ? "1" : "0") + "\n");
         }
 
+        try (Writer out = new OutputStreamWriter(new FileOutputStream(new File(save, "controller.cfg")))) {
+            out.write((prefs.getBoolean("native_pad", true) ? "1" : "0") + "\n");
+        }
+        try (Writer out = new OutputStreamWriter(new FileOutputStream(new File(save, "audio.cfg")))) {
+            out.write((prefs.getBoolean("sound", true) ? "1" : "0") + "\n");
+        }
+
         Intent intent = new Intent(context, OblivionActivity.class);
         intent.putExtra("game", folder);
         intent.putExtra(OblivionActivity.EXTRA_EMULATOR_INPUT, prefs.getBoolean(OblivionActivity.EXTRA_EMULATOR_INPUT, false));

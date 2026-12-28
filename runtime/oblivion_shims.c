@@ -40,13 +40,80 @@ static Mmio *mm_get(uint32_t h) {
 
 static uint32_t rd32g(uint32_t a) { return M32(a); }
 
+/* MMIOM_OPEN/READ/SEEK/CLOSE use the game's MMIOPROC, which already
+ * resolves loose files and loaded archives in the correct priority order.
+ * Materialize a bounded read-only buffer for the existing mmio implementation.
+ * The private MMIOINFO stays valid throughout the callbacks. */
+static uint32_t mm_proc(CPU *c, uint32_t proc, uint32_t info, uint32_t msg, uint32_t a, uint32_t b) {
+    uint32_t args[4] = {info, msg, a, b};
+    return rt_invoke(c, proc, 4, args);
+}
+static int mm_load_proc(CPU *c, Mmio *m, uint32_t name, uint32_t info, uint32_t flags) {
+    uint32_t proc = M32(info + 8);
+    uint32_t io = gvalloc(0, 96);
+    if (!io) return MMIOERR_CANNOTOPEN;
+    memcpy(MEM + io, MEM + info, 72);
+    M32(io) = flags;
+    M32(io + 44) = 0;
+    int err = (int)mm_proc(c, proc, io, 3 /* OPEN */, name, 0);
+    if (!err) {
+        /* Read the RIFF header sequentially. Some archive streams do not
+         * support seeking past the content; the RIFF length is authoritative. */
+        uint32_t head = io + 80;
+        uint32_t got = head ? mm_proc(c, proc, io, 0 /* READ */, head, 12) : 0;
+        uint32_t n = 0;
+        if (got == 12 && M32(head) == FOURCC_RIFF && M32(head + 8) == 0x45564157u) {
+            uint32_t payload = M32(head + 4);
+            if (payload >= 4 && payload <= 64u * 1024 * 1024 - 8) n = payload + 8;
+        }
+        if (!n) {
+            static unsigned bad_header;
+            if (__atomic_fetch_add(&bad_header, 1, __ATOMIC_RELAXED) < 12)
+                LOG("audio: custom WAV header read failed (%u bytes)", got);
+            err = MMIOERR_CANNOTOPEN;
+        } else {
+            m->buf = gvalloc(0, n);
+            if (!m->buf) err = MMIOERR_CANNOTOPEN;
+            else {
+                m->owned = 1;
+                memcpy(MEM + m->buf, MEM + head, 12);
+                uint32_t total = 12;
+                while (total < n) {
+                    uint32_t remaining = n - total;
+                    uint32_t request = remaining > 65536u ? 65536u : remaining;
+                    uint32_t count = mm_proc(c, proc, io, 0 /* READ */, m->buf + total, request);
+                    if (!count || count > request) break;
+                    total += count;
+                }
+                m->size = total;
+                if (total != n) {
+                    LOG("audio: short custom WAV read %u/%u", total, n);
+                    err = MMIOERR_CANNOTOPEN;
+                }
+            }
+        }
+        mm_proc(c, proc, io, 4 /* CLOSE */, 0, 0);
+    }
+    gvfree(io);
+    if (err && m->owned) {
+        gvfree(m->buf);
+        m->owned = 0;
+        m->size = m->buf = 0;
+    }
+    return err;
+}
+
 /* (const char *name, MMIOINFO *info, DWORD flags) -> HMMIO */
 SHIM(mmioOpenA) {
     uint32_t name = ARG(0), info = ARG(1), flags = ARG(2);
+    static unsigned opens;
+    unsigned open_index = __atomic_fetch_add(&opens, 1, __ATOMIC_RELAXED);
     int err = 0;
     Mmio *m = calloc(1, sizeof *m);
     if (flags & (0x1 | 0x2 | 0x1000 | 0x200)) {          /* WRITE, READWRITE, CREATE, DELETE: not supported */
         err = MMIOERR_CANNOTOPEN;
+    } else if (info && M32(info + 8)) {                    /* custom I/O procedure (e.g. game BSA) */
+        err = mm_load_proc(c, m, name, info, flags);
     } else if (!name) {                                    /* memory file */
         if (!info || M32(info + 4) != FOURCC_MEM) err = MMIOERR_CANNOTOPEN;
         else { m->buf = M32(info + 24); m->size = M32(info + 20); }
@@ -59,13 +126,16 @@ SHIM(mmioOpenA) {
             fseek(f, 0, SEEK_END);
             long n = ftell(f);
             fseek(f, 0, SEEK_SET);
-            m->buf = gmalloc((uint32_t)(n > 0 ? n : 1));
-            m->size = fread(MEM + m->buf, 1, (size_t)(n > 0 ? n : 0), f);
-            m->owned = 1;
+            if (n <= 0 || n > 64 * 1024 * 1024 || !(m->buf = gvalloc(0, (uint32_t)n))) err = MMIOERR_CANNOTOPEN;
+            else {
+                m->size = fread(MEM + m->buf, 1, (size_t)n, f);
+                m->owned = 1;
+            }
             fclose(f);
         }
     }
     if (err) {
+        if (open_index < 20) LOG("audio: mmioOpen failed error=%d flags=%x custom=%d", err, flags, info && M32(info + 8) != 0);
         if (info) M16(info + 12) = (uint16_t)err;
         free(m);
         RET(0, 3);
@@ -75,8 +145,8 @@ SHIM(mmioOpenA) {
     for (int i = 0; i < MMIO_SLOTS && !h; i++)
         if (!g_mmio[i]) { g_mmio[i] = m; h = MMIO_BASE + 4u * (uint32_t)i; }
     pthread_mutex_unlock(&g_mmio_lock);
-    if (!h) { if (m->owned) gfree(m->buf); free(m); if (info) M16(info + 12) = MMIOERR_CANNOTOPEN; RET(0, 3); }
-    TRACE("mmioOpenA(%s) = %08x (%u bytes)", name ? GSTR(name) : "<mem>", h, m->size);
+    if (!h) { if (m->owned) gvfree(m->buf); free(m); if (info) M16(info + 12) = MMIOERR_CANNOTOPEN; RET(0, 3); }
+    if (open_index < 20) LOG("audio: mmioOpen %s size=%u", info && M32(info + 8) ? "custom" : name ? "file" : "memory", m->size);
     RET(h, 3);
 }
 
@@ -87,7 +157,7 @@ SHIM(mmioClose) {
     pthread_mutex_lock(&g_mmio_lock);
     g_mmio[(ARG(0) - MMIO_BASE) / 4] = NULL;
     pthread_mutex_unlock(&g_mmio_lock);
-    if (m->owned) gfree(m->buf);
+    if (m->owned) gvfree(m->buf);
     free(m);
     RET(0, 2);
 }
