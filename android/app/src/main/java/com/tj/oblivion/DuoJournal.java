@@ -7,8 +7,6 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowManager;
 import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
 import android.webkit.WebResourceResponse;
@@ -36,7 +34,6 @@ final class DuoJournal {
     private static final String[] BACK = {"", "B", "A", "○", ""};
 
     private final OblivionActivity owner;
-    private final Window display;
     private final WebView web;
     private final ObuiAppearance appearance;
     private final CheatMenu cheats;
@@ -54,19 +51,19 @@ final class DuoJournal {
     private boolean running;
     private boolean active;
     private boolean blocked;
+    private boolean loot;
     private String currentConfirmation = "";
 
-    DuoJournal(OblivionActivity owner, Window display, WebView web, ObuiAppearance appearance, File gameFolder,
+    DuoJournal(OblivionActivity owner, WebView web, ObuiAppearance appearance, File gameFolder,
                Consumer<String> prefetch, Consumer<Integer> prefetchLocalMap) {
         this.owner = owner;
         mode = DuoJournalMode.fromId(owner.getIntent().getIntExtra(OblivionActivity.EXTRA_JOURNAL_MODE,
                 DuoJournalMode.LIVE.id));
         disableNative = mode.allowsDisableNative() && owner.getIntent().getBooleanExtra(
                 OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL, false);
-        this.display = display;
         this.web = web;
         this.appearance = appearance;
-        cheats = new CheatMenu(display, web, appearance, gameFolder);
+        cheats = new CheatMenu(web, appearance, gameFolder);
         this.prefetch = prefetch;
         this.prefetchLocalMap = prefetchLocalMap;
     }
@@ -84,6 +81,7 @@ final class DuoJournal {
                     if (command.length() != 4) return;
                     int operation = command.getInt(0);
                     if (cheats.visible() || confirmation != null) return;
+                    if (loot && operation != 2 && operation != INSPECT_ROW) return;
                     if (operation == 10) { cheats.open(); return; }
                     if ((operation >= 1 && operation <= INSPECT_ROW) || operation == CLOSE || operation == DROP_ROW) {
                         request(operation, command.getInt(1), command.getInt(2), command.getBoolean(3));
@@ -107,7 +105,7 @@ final class DuoJournal {
             port = null;
         }
         removeConfirmation();
-        setActive(false);
+        active = false;
     }
 
     void poll() {
@@ -117,9 +115,10 @@ final class DuoJournal {
         if (bytes == null) return;
         try {
             JSONObject state = new JSONObject(new String(bytes, GUEST_TEXT));
-            setActive(state.has("section"));
+            active = state.has("section");
+            loot = state.optBoolean("loot");
             blocked = state.optInt("modal") != 0;
-            if (!active || blocked) cheats.close();
+            if (!active || blocked || loot) cheats.close();
             prefetchIcons(state);
             web.evaluateJavascript("window.renderDuoJournal(" + state + ")", null);
             renderConfirmation(state);
@@ -153,12 +152,8 @@ final class DuoJournal {
         }
     }
 
-    private void setActive(boolean value) {
-        if (active == value) return;
-        active = value;
-        if (active) display.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
-        else display.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
-    }
+    boolean isActive() { return active; }
+    boolean isEditing() { return cheats.visible(); }
 
     private void renderConfirmation(JSONObject state) {
         int modal = state.optInt("modal");

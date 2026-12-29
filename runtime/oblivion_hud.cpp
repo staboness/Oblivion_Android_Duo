@@ -1,5 +1,8 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_ui.h"
+#include "oblivion_hud_effects.h"
+#include "oblivion_hud_target.h"
+#include "oblivion_menu_input.h"
 #include "oblivion_cheats.h"
 #include <SDL2/SDL.h>
 #include <jni.h>
@@ -14,6 +17,7 @@
 
 bool decode_dds_icon(const uint8_t *data, size_t size, std::vector<int32_t> &result);
 extern "C" void __real_f_70E0A0(CPU *c);
+int oblivion_activate_layout();
 bool oblivion_journal_open();
 bool oblivion_journal_paused();
 bool oblivion_journal_hides_ui();
@@ -40,24 +44,23 @@ constexpr uint32_t kCompassTile = 0x40;
 constexpr uint32_t kTitleMenuId = 0x414;
 constexpr uint32_t kInterfaceReticle = 0x80;
 constexpr uint32_t kConsoleOpen = 0x00B33415;
-constexpr std::array<uint32_t, 5> kHudMenuIds = {
+constexpr std::array<uint32_t, 3> kHudMenuIds = {
     0x3EC, // HUDMainMenu
-    0x3ED, // HUDInfoMenu
-    0x3EE, // HUDReticle
     0x3F2, // HUDSubtitleMenu
     0x415, // BreathMenu
 };
 
 struct Snapshot {
-    // Current and maximum health, magicka, fatigue, followed by compass degrees.
-    std::array<float, 9> values{};
-    // Weapon name and icon path, then magic name and icon path.
-    std::array<std::string, 4> equipment;
+    // Three current/max vitals, bearing, charge pair, interaction button layout.
+    std::array<float, 10> values{};
+    // Weapon and spell name/icon pairs, timed effects JSON, interaction verb.
+    std::array<std::string, 6> fields;
 };
 
 std::atomic<bool> observing{false};
 std::mutex snapshot_lock;
 Snapshot snapshot;
+oblivion_menu::Hints menu_hints{};
 jlong revision;
 bool ready;
 
@@ -86,19 +89,19 @@ void read_equipment(CPU *c, uint32_t menu, uint32_t player, uint32_t process, Sn
         WeaponCharge charge = oblivion_weapon_charge(entry);
         next.values[7] = charge.current;
         next.values[8] = charge.maximum;
-        next.equipment[0] = read_bs_string(weapon + 0x28, 240);
-        next.equipment[1] = read_bs_string(weapon + 0x4C, 320);
-        if (next.equipment[1].empty()) next.equipment[1] = tile_icon(M32(menu + 0x38));
+        next.fields[0] = read_bs_string(weapon + 0x28, 240);
+        next.fields[1] = read_bs_string(weapon + 0x4C, 320);
+        if (next.fields[1].empty()) next.fields[1] = tile_icon(M32(menu + 0x38));
     }
 
     uint32_t magic = call(c, kGetActiveMagic, player);
     if (guest_range(magic, 0x1C)) {
-        next.equipment[2] = read_bs_string(magic + 4, 240);
-        next.equipment[3] = tile_icon(M32(menu + 0x3C));
-        if (next.equipment[3].empty()) {
+        next.fields[2] = read_bs_string(magic + 4, 240);
+        next.fields[3] = tile_icon(M32(menu + 0x3C));
+        if (next.fields[3].empty()) {
             uint32_t effect = M32(magic + 0x10);
             uint32_t setting = guest_range(effect, 0x20) ? M32(effect + 0x1C) : 0;
-            if (guest_range(setting, 0x50)) next.equipment[3] = read_bs_string(setting + 0x48, 320);
+            if (guest_range(setting, 0x50)) next.fields[3] = read_bs_string(setting + 0x48, 320);
         }
     }
 }
@@ -124,6 +127,11 @@ bool read_snapshot(CPU *c, uint32_t menu, Snapshot &next) {
     float bearing = number(M32(menu + kCompassTile), user, MF32(player + 0x28) * 57.29578f);
     next.values[6] = std::isfinite(bearing) ? std::fmod(std::fmod(bearing, 360.0f) + 360.0f, 360.0f) : -1;
     read_equipment(c, menu, player, process, next);
+    if (oblivion_journal_paused()) {
+        next.fields[4] = oblivion_hud::positive_effects(player);
+        next.fields[5] = oblivion_hud::action_text();
+        if (!next.fields[5].empty()) next.values[9] = float(oblivion_activate_layout());
+    }
     return true;
 }
 
@@ -147,7 +155,7 @@ void update_hud(CPU *c) {
         LOG("duo HUD: live values HP %.1f/%.1f, magicka %.1f/%.1f, fatigue %.1f/%.1f",
             next.values[0], next.values[1], next.values[2], next.values[3], next.values[4], next.values[5]);
     }
-    if (!ready || next.values != snapshot.values || next.equipment != snapshot.equipment) {
+    if (!ready || next.values != snapshot.values || next.fields != snapshot.fields) {
         snapshot = std::move(next);
         ++revision;
     }
@@ -160,12 +168,19 @@ void update_hud(CPU *c) {
 extern "C" void __wrap_f_70E0A0(CPU *c) {
     uint32_t scene = M32(interface_scene);
     uint32_t active_scene = M32(c->r[4] + 8);
-    if (!oblivion_journal_paused() || !observing.load(std::memory_order_relaxed) || !scene || active_scene != scene) {
+    if (!oblivion_journal_paused() || !observing.load(std::memory_order_relaxed) || !scene) {
+        __real_f_70E0A0(c);
+        return;
+    }
+    uint32_t manager = M32(interface_manager);
+    bool cursor = oblivion_menu::hide_cursor() && guest_range(manager, 0x84);
+    if (active_scene != scene && !(cursor && active_scene == M32(manager + 0x58))) {
         __real_f_70E0A0(c);
         return;
     }
 
-    std::array<uint32_t, 24> hidden_nodes;
+    constexpr size_t menu_count = 0x41B - first_menu + 1;
+    std::array<uint32_t, kHudMenuIds.size() + menu_count + 4> hidden_nodes;
     size_t hidden_count = 0;
     auto hide_tile = [&](uint32_t tile) {
         if (!guest_range(tile, scene_node + 4)) return;
@@ -177,15 +192,19 @@ extern "C" void __wrap_f_70E0A0(CPU *c) {
         hidden_nodes[hidden_count++] = node;
     };
 
-    for (uint32_t menu_id : kHudMenuIds) hide_tile(menu_tile(menu_id));
-    bool journal = oblivion_journal_hides_ui();
+    if (active_scene == scene) for (uint32_t menu_id : kHudMenuIds) hide_tile(menu_tile(menu_id));
+    bool journal = active_scene == scene && oblivion_journal_hides_ui();
     if (journal) for (uint32_t menu = first_menu; menu <= 0x41B; ++menu) {
         if (oblivion_journal_hide(menu)) hide_tile(menu_tile(menu));
     }
-    // The crosshair can also be attached directly to InterfaceManager.
-    uint32_t manager = M32(interface_manager);
-    if (guest_range(manager, kInterfaceReticle + 4)) hide_tile(M32(manager + kInterfaceReticle));
-    if (journal && guest_range(manager, 0x134) && M32(manager + 0xE4) == 0) {
+    // HUDReticle owns the crosshair, sneak eye and target health. In the
+    // world let the game's own visibility rules control both attachment paths.
+    if (journal) {
+        hide_tile(menu_tile(oblivion_hud::hud_reticle));
+        hide_tile(menu_tile(oblivion_hud::hud_info));
+        if (guest_range(manager, kInterfaceReticle + 4)) hide_tile(M32(manager + kInterfaceReticle));
+    }
+    if (cursor || (journal && guest_range(manager, 0x134) && M32(manager + 0xE4) == 0)) {
         hide_tile(M32(manager + 0x1C));
     }
 
@@ -211,24 +230,44 @@ extern "C" void oblivion_hud_setup_guest(void) {
 }
 
 void oblivion_hud_frame(CPU *c) {
+    auto hints = oblivion_menu::frame(c);
     oblivion_journal_frame(c);
     oblivion_cheats_frame(c);
-    if (!observing.load(std::memory_order_relaxed) || !in_main_menu()) return;
+    if (!observing.load(std::memory_order_relaxed)) return;
+    bool main = in_main_menu();
+    bool modal = oblivion_journal_paused() && !oblivion_hud::world_input();
     std::lock_guard<std::mutex> lock(snapshot_lock);
-    ready = false;
+    if (main) {
+        ready = false;
+        menu_hints = {};
+        return;
+    }
+    // HUDMainMenu can stop ticking during a native menu. Publish its
+    // controls separately so they also disappear on the first world frame.
+    bool show_buttons = hints != oblivion_menu::Hints{};
+    int layout = show_buttons ? oblivion_activate_layout() : 0;
+    if (menu_hints != hints || (modal && !snapshot.fields[5].empty())
+            || (show_buttons && snapshot.values[9] != layout)) {
+        menu_hints = hints;
+        if (modal) snapshot.fields[5].clear();
+        if (show_buttons) snapshot.values[9] = float(layout);
+        ++revision;
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_tj_oblivion_OblivionHud_observe(JNIEnv *, jclass, jboolean active) {
     std::lock_guard<std::mutex> lock(snapshot_lock);
     ready = false;
+    menu_hints = {};
     observing.store(active, std::memory_order_relaxed);
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray values, jobjectArray equipment,
+Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray values, jobjectArray fields,
                                            jlong previous) {
     Snapshot copy;
+    oblivion_menu::Hints hints;
     jlong version;
     {
         std::lock_guard<std::mutex> lock(snapshot_lock);
@@ -236,14 +275,16 @@ Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray v
         version = revision;
         if (version == previous) return version;
         copy = snapshot;
+        hints = menu_hints;
     }
     env->SetFloatArrayRegion(values, 0, copy.values.size(), copy.values.data());
-    for (size_t i = 0; i < copy.equipment.size(); ++i) {
-        const std::string &text = copy.equipment[i];
+    env->SetFloatArrayRegion(values, copy.values.size(), hints.size(), hints.data());
+    for (size_t i = 0; i < copy.fields.size(); ++i) {
+        const std::string &text = copy.fields[i];
         jbyteArray bytes = env->NewByteArray(text.size());
         if (!bytes) return 0;
         env->SetByteArrayRegion(bytes, 0, text.size(), reinterpret_cast<const jbyte *>(text.data()));
-        env->SetObjectArrayElement(equipment, i, bytes);
+        env->SetObjectArrayElement(fields, i, bytes);
         env->DeleteLocalRef(bytes);
     }
     return version;

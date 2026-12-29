@@ -6,6 +6,11 @@ The port runs the recompiled x86 game on the native guest thread. Duo is an opti
 
 | Module | Responsibility |
 | --- | --- |
+| `runtime/oblivion_hud.cpp`, `oblivion_hud_effects.*` | Read player vitals, equipment and timed benefits. In paused Duo gameplay the native reticle owns aim, detection and target health. |
+| `runtime/oblivion_loot.*` | Inspect the player’s inventory during native looting without changing the container or input owner. |
+| `runtime/oblivion_hud_target.h` | Match the current reticle icon to target state and the installed game's action strings. |
+| `runtime/oblivion_menu_input.*` | Resolve visible controls on the top menu, consume pad edges and recheck each pending click on the guest thread. Compute glyph positions from the same UI tiles. |
+| `HudActionPrompt` | Draw the interaction verb and native menu glyphs on the primary display without intercepting touches. |
 | `runtime/oblivion_journal_policy.*` | Select live or paused journal, disable native journal only when applicable. |
 | `runtime/oblivion_journal.cpp` | Journal lifecycle, game-thread command dispatch, input, snapshots and JNI publication. |
 | `runtime/oblivion_journal_data.*` | Native menu/row/detail reads, item and magic fields, dialog captions. |
@@ -24,7 +29,7 @@ The port runs the recompiled x86 game on the native guest thread. Duo is an opti
 | OBUI `journal.js` | Message port, resource strip, section navigation. |
 | OBUI `journal-rows.js` | Table columns, item lists, selection and details. |
 | OBUI `journal-map.js`, `journal-map-markers.js` | Artwork, viewport and gestures; independently managed map pins, shared sprite cache and zoom-dependent clusters. |
-| OBUI `hud.js`, theme CSS | HUD presentation and theme tokens. |
+| OBUI `hud.js`, `hud-effects.js`, theme CSS | HUD presentation and theme tokens. |
 
 Guest addresses, tile handles and engine calls must remain on the guest thread. JNI readers obtain immutable published data or revisioned bitmap snapshots. Commands carry a snapshot generation; WebView code never directly dereferences an engine address. Live and paused mode use the same snapshot interface. When dual screen is disabled, the native game UI is unchanged.
 

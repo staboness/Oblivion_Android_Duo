@@ -3,6 +3,7 @@
 #include "oblivion_journal_policy.h"
 #include "oblivion_cheats.h"
 #include "oblivion_journal_data.h"
+#include "oblivion_loot.h"
 #include "oblivion_journal_map.h"
 #include <SDL2/SDL.h>
 #include <jni.h>
@@ -43,26 +44,17 @@ int target_generation = 0;
 int selected = -1, inspected = -1;
 std::string selected_tooltip;
 int last_section = -1, last_page = -1;
+uint32_t loot_root = 0;
 uint32_t last_modal = 0;
 uint32_t sampled_at = 0;
-int layout = Keyboard, focus_row = -1;
+int layout = Keyboard, last_pad_layout = Xbox, focus_row = -1;
 float preview_angle = 0;
 bool was_open = false;
 
-void quote(std::string &json, std::string_view value) {
-    json += '"';
-    for (unsigned char c : value) {
-        if (c == '"' || c == '\\') { json += '\\'; json += c; }
-        else if (c == '\n') json += "\\n";
-        else if (c == '\r') json += "\\n";
-        else if (c == '\t') json += ' ';
-        else if (c >= 32) json += c;
-    }
-    json += '"';
-}
-
 void prepare_selection(const MenuState &state) {
-    if (state.section != last_section || state.page != last_page) {
+    const uint32_t next_loot = state.loot ? state.root : 0;
+    if (state.section != last_section || state.page != last_page || next_loot != loot_root) {
+        loot_root = next_loot;
         targets.clear();
         selected = inspected = focus_row = -1;
         selected_tooltip.clear();
@@ -86,7 +78,9 @@ void publish(CPU *cpu, const MenuState &state) {
     std::vector<Row> rows;
     MapImage map;
     bool truncated = false;
-    if (state.section == Stats) {
+    if (state.loot) {
+        truncated = loot_rows(cpu, state.page, rows);
+    } else if (state.section == Stats) {
         character_rows(cpu, state, rows);
     } else if (state.section == Map && state.page <= 2) {
         map = map_rows(state, rows);
@@ -141,6 +135,10 @@ void publish(CPU *cpu, const MenuState &state) {
         json += '}';
     }
     json += "]";
+    if (state.loot) {
+        json += ",\"loot\":true,\"weight\":";
+        quote(json, loot_weight(state.root));
+    }
     if (truncated) json += ",\"truncated\":true";
     json += ",\"map\":"; quote(json, map.path);
     json += ",\"mapRevision\":" + std::to_string(map.revision);
@@ -346,6 +344,11 @@ int navigation_key(int scancode) {
 }
 } // namespace
 
+int oblivion_activate_layout() {
+    if (last_pad_layout == PlayStation) return PlayStation;
+    return input_nintendo_layout() ? Switch : Xbox;
+}
+
 bool oblivion_journal_open() { return journal_policy::active() && open.load(); }
 bool oblivion_journal_paused() { return journal_policy::paused(); }
 bool oblivion_journal_rendering() { return oblivion_journal_paused() && static_cast<bool>(current_menu()); }
@@ -361,10 +364,10 @@ extern "C" int oblivion_journal_input(const SDL_Event *event) {
     if (!journal_policy::active()) return 0;
     bool journal = owns_controls.load();
     if (event->type == SDL_CONTROLLERBUTTONDOWN) {
-        layout = controller_layout(event->cbutton.which);
+        layout = last_pad_layout = controller_layout(event->cbutton.which);
         if (journal) queue_pad(event->cbutton.button);
     } else if (event->type == SDL_CONTROLLERAXISMOTION && std::abs(event->caxis.value) > 16000) {
-        layout = controller_layout(event->caxis.which);
+        layout = last_pad_layout = controller_layout(event->caxis.which);
         if (journal && event->caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX) {
             enqueue({Rotate, event->caxis.value / 140, 0});
         }
@@ -516,7 +519,53 @@ void oblivion_journal_warm_map(CPU *cpu) {
     }
 }
 
+// Inventory while looting is an independent, read-only view. The upper
+// container retains the pad, quantity dialogs and all transfer actions.
+static void loot_frame(CPU *cpu, MenuState state) {
+    owns_controls.store(false);
+    open.store(true);
+    bool entering = !was_open || loot_root != state.root;
+    if (entering) {
+        if (was_open) oblivion_journal_release_render_target();
+        last_section = -1;
+        preview_angle = 0;
+    } else {
+        state.page = last_page;
+    }
+    was_open = true;
+    std::deque<Command> pending;
+    {
+        std::lock_guard<std::mutex> lock(shared);
+        commands.swap(pending);
+    }
+    const uint32_t now = SDL_GetTicks();
+    if (!entering && pending.empty() && now - sampled_at < 350) return;
+    if (!entering) for (const Command &cmd : pending) {
+        if (cmd.generation != target_generation) continue;
+        if (cmd.op == PageAction && cmd.arg >= 1 && cmd.arg <= 5) {
+            state.page = cmd.arg;
+            break;
+        }
+        if ((cmd.op == InspectRow || cmd.op == SelectRow) && cmd.arg >= -1
+                && cmd.arg < static_cast<int>(targets.size())) inspected = cmd.arg;
+    }
+    sampled_at = now;
+    publish(cpu, state);
+}
+
 static void paused_journal_frame(CPU *cpu) {
+    if (MenuState loot = loot_menu()) {
+        loot_frame(cpu, loot);
+        return;
+    }
+    if (loot_root) {
+        // Never replay a tap against a different, actionable inventory.
+        loot_root = 0;
+        last_section = -1;
+        sampled_at = 0;
+        std::lock_guard<std::mutex> lock(shared);
+        commands.clear();
+    }
     MenuState state = journal_policy::active() ? current_menu() : MenuState{};
     open.store(static_cast<bool>(state));
     owns_controls.store(state && (!state.modal || custom_dialog(state.modal)) && !M8(0xB33415)); // Console open.
@@ -561,6 +610,7 @@ void oblivion_journal_frame(CPU *cpu) {
     const Mode mode = journal_policy::mode();
     if (mode != previous_mode) {
         previous_mode = mode;
+        loot_root = 0;
         was_open = false;
         last_section = -1;
         preview_angle = 0;

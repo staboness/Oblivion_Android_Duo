@@ -30,7 +30,7 @@ Use an **arm64 Android device with Android 9 or later and Vulkan 1.1**. The seco
 
 **Executable compatibility:** the current APK is validated against the Steam 1.2.0.416 build. GOG and retail executables have not yet been verified; the launcher rejects unknown hashes rather than risking a crash. See [Duo architecture and binary comparison](docs/DUO_ARCHITECTURE.md).
 
-The physical Retroid Pocket Duo preview has working native gameplay controls, walking/running, music and sound effects. Native dialogue navigation and combat HUD feedback in paused-journal mode remain in development. See the [hardware testing roadmap](docs/DEVICE_TEST_PLAN.md).
+The physical Retroid Pocket Duo preview has working native gameplay controls, walking/running, music and sound effects. The paused journal keeps the native aiming reticle, sneak indicator and target health in the world. The lower HUD shows timed benefits while they last. See the [hardware testing roadmap](docs/DEVICE_TEST_PLAN.md).
 
 ## Controls
 
@@ -47,6 +47,8 @@ Default Xbox-style labels are shown below. The journal also has button hints for
 | D-pad | Hotkeys 1–4 |
 | Back / Start | Wait / pause |
 
+In **With pause** mode, use **A** to interact or continue a quest notification. During looting, **X** takes everything when available and **B** exits. Scroll and tap the lower inventory to inspect your belongings. The upper screen handles transfers. Move the right stick to use the pointer again.
+
 Choose **Duo Settings → Journal mode**:
 - **Without pause** (default): the lower journal stays open during gameplay, with the original HUD on the primary display. Native dialogs and pause menus temporarily prevent journal actions. Enable **Disable native journal** to suppress the game's journal hotkey (including its controller binding and F1–F4 shortcuts).
 - **With pause**: Tab opens the lower journal and displays the character preview on the primary display. The native journal shortcut is required and its disable option is unavailable.
@@ -54,6 +56,17 @@ Choose **Duo Settings → Journal mode**:
 Both options are unavailable when the second screen is disabled; the original single-screen game remains unchanged. The settings take effect on the next game launch.
 
 For emulator testing, enable **Controls → Keyboard & mouse (emulator)** before pressing Play. Otherwise key presses can also drive the virtual controller, causing Tab to jump and E to cast. With this setting on, Tab opens the journal unless the native shortcut is disabled, E jumps, C casts and F8 toggles mouse capture so you can reach the lower display.
+
+## Local checks
+
+Run the HUD and journal regression tests from the repository root with Node.js and a C++17 compiler. The native test uses simulated game data and does not need game files.
+
+```sh
+node --test tools/test_*.js
+c++ -std=c++17 -D__ANDROID__ -DGAME_OBLIVION -Iruntime tools/test_duo_hud.cpp \
+  runtime/oblivion_hud_effects.cpp runtime/oblivion_menu_input.cpp runtime/oblivion_loot.cpp \
+  -o /tmp/test-duo-hud && /tmp/test-duo-hud
+```
 
 ## Build from source
 

@@ -14,7 +14,7 @@ After the launcher has storage access, it creates **Oblivion UI** in internal st
 
 ```sh
 PACKS=$(mktemp -d)
-VERSION=0.1.46 # replace with your installed app version
+VERSION=0.1.49 # replace with your installed app version
 adb pull "/sdcard/Oblivion UI/Starter kits/$VERSION/default.obui" "$PACKS/"
 THEME="$PACKS/ember"
 python3 -m zipfile -e "$PACKS/default.obui" "$THEME"
@@ -94,7 +94,9 @@ Android polls roughly every 100 ms and sends changed snapshots. Do not assume on
 ### `window.updateHud(state)`
 
 - `{ ready: false }` means live player data is unavailable. Show a placeholder and hide old stats.
-- `{ ready: true, values, weapon, spell, charge? }` contains the full HUD snapshot. `weapon` and `spell` are display strings and can be empty. Use fallback text for unequipped slots.
+- `{ ready: true, values, weapon, spell, charge?, effects? }` contains the full HUD snapshot. `weapon` and `spell` are display strings and can be empty. Use fallback text for unequipped slots.
+
+In **With pause** mode, `effects` lists the player's active timed benefits. Permanent bonuses and instant effects are excluded. Each entry has a display `name`, an `icon` path (possibly empty, see [Images and maps](#images-and-maps)) and `remaining` seconds rounded up. Use the supplied game time so countdowns freeze during a pause. Optional `magnitude` gives the adjusted strength of an effect with a numeric bonus. Clear the strip when the list is empty, the field is missing or the player becomes unavailable. The bundled themes show the soonest expiry first.
 
 The optional `charge` object holds numeric `current` and `max` points for the equipped enchanted weapon. Hide the meter if absent. A current value of zero means an empty meter. The seven values below are unchanged.
 
@@ -164,6 +166,8 @@ window.updateIcon = (slot, source) => {
 Add `body { background: var(--paper); color: var(--ink); }` to `theme.css` to use the palette in this minimal page.
 
 ## Journal
+
+In **With pause** mode, opening a container or looting a body publishes an Inventory snapshot with `loot: true`. Its rows are the player's belongings. The optional `weight` string displays carried weight and capacity. Show only inventory categories, scrolling and inspection. Use command 2 for a category and 4 for details. Native controls on the primary display handle transfers and quantity prompts. The game ignores equip, drop, section changes and Arcane Tools requests in this view.
 
 ### `window.renderDuoJournal(state)`
 

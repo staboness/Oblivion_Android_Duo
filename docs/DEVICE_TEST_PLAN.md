@@ -5,10 +5,16 @@ Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox con
 ## P0 — Native controller input
 
 - [x] Added an independent native gameplay action backend, validated on physical Duo. Physical keyboard/mouse remains independent for desktop and emulator testing; retain the compatibility fallback pending full validation.
-- [ ] Investigate integration of NorthernUI (prefer the vanilla-style NorthernUIAway if permitted and supported). The upstream release notes announce native NorthernUI controller support beginning with 0.2.2, but the public repository through 0.2.9 (`eea3060`) does not publish that integration. The current Duo runtime cannot load ordinary Windows x86 OBSE DLLs. Obtain the author's published implementation/permission, or build an independently designed compatible backend. Do not extract proprietary release binaries.
+- [x] Reviewed [NorthernUI](https://github.com/DavidJCobb/NorthernUI) as a reference for menu navigation, controller prompts and pointer visibility. Duo uses its own SDL and native menu integration. No mod DLL or artwork is included.
 - [x] Running and controller buttons confirmed on physical Duo in 0.1.42; retain the independent native gameplay action path. Verify all remaining layouts and dialogue navigation.
 - [ ] Native main menu, pause menu, inventory when single-screen, message boxes and dialogue: D-pad navigation, A confirm, B back, no virtual mouse required. RT currently confirms by mouse click on native menus; Duo journal navigation already works.
 - [ ] Prevent double input or leaked actions when the paused Duo journal owns the controller. Check Xbox and Retro controller styles, live and paused Duo journal, and single-screen mode. Keep button hints matched to the actual input layout.
+
+### 0.1.50 hardware preview
+
+- [x] Verified on Retroid Pocket Duo in With pause mode using Xbox style. A confirms a quest update. A Loot appears on a fallen creature. The native container shows X beside Take All and B beside Exit, with no pointer in pad mode. The lower display shows the player's inventory and carry weight.
+- [ ] Verify actual transfers with X, holding B across dismissal, entering a second container and using the right stick after a lower-screen tap. Verify a two-button quest update and a disabled Goodbye button.
+- [ ] Repeat on a PlayStation controller and the swapped Nintendo layout. Verify no prompts leak into single-screen or Without pause.
 
 ### 0.1.41–0.1.46 hardware preview
 
@@ -21,9 +27,12 @@ Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox con
 
 - [x] Restore music and sound effects on physical Duo (0.1.46).
 - [ ] Validate restored audio in sustained play and every journal mode. 0.1.44: owner confirmed music on the physical Duo. 0.1.45: custom MMIO procedure reads WAVs through the game archive loader; owner confirmed UI sounds, but drawing a weapon crashed during a DirectSound 3D view release. 0.1.46: isolated audio COM objects and PCM allocations from guest heap free lists; guarded sizes and buffer lifetime, and kept successful music/WAV paths. Owner confirmed the new build works on hardware, with nonzero DirectSound mixer output during combat. Dialogue, track transitions, background/resume, and longer sessions still need confirmation. Do not copy game assets into the APK.
-- [ ] Restore the native crosshair and enemy/target health indicator on the primary display during gameplay in **With pause** Duo mode. Keep them hidden while the paused journal character preview is open; leave Without pause and single-screen modes unchanged. Verify crosshair visibility, ranged/melee targeting, target changes, combat and death.
-- [ ] Restore/show the actual sneak and detection indicator (hidden/detected) in paused-Duo mode.
-- [ ] Restore native interaction feedback: target name/action prompts when approaching doors, objects and NPCs. Validate against real game state and ensure ordinary single-screen UI is unchanged.
+- [ ] Verify the native crosshair and enemy/target health indicator on the primary display during gameplay in **With pause** Duo mode. Keep them hidden while the paused journal character preview is open; leave Without pause and single-screen modes unchanged. Verify crosshair visibility, ranged/melee targeting, target changes, combat and death.
+- [ ] Test the native sneak eye in both hidden and detected states in paused Duo mode.
+- [ ] Check the benefits strip below the compass in both themes. Test one timed buff through pause/resume and expiry, a passive enchantment, a harmful effect and an empty list. Confirm a fresh save clears any stale effects.
+- [ ] Verify native interaction feedback and the activation button below the reticle. Check target name/action prompts when approaching doors, objects and NPCs. Validate against real game state and ensure ordinary single-screen UI is unchanged.
+- [ ] Loot a chest and a corpse in With pause mode. Verify the player inventory on the lower display, current carry weight, filters and details. Transfer a stack on the upper display and check both inventories. Check that barter remains native.
+- [ ] Touch the lower HUD, scroll the journal, close it, then use both sticks, triggers, D-pad and face buttons. Verify both displays route game input to SDL, including after Arcane Tools text editing and suspend/resume.
 - [ ] Check NPC population in a fresh save and at different in-game times. One NPC did appear during the first test; a persistent spawn bug has not been established.
 
 ## P2 — Dialogue presentation

@@ -8,6 +8,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Display;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -35,9 +38,11 @@ final class OblivionHud extends Presentation {
     private final ExecutorService iconsWorker = Executors.newSingleThreadExecutor();
     private final ExecutorService mapsWorker = Executors.newSingleThreadExecutor();
     private final HudIconLoader icons;
-    private final float[] values = new float[9];
+    private final HudActionPrompt prompt;
+    // Vitals, heading, charge, layout, then three native menu badge centres.
+    private final float[] values = new float[16];
     private final File gameFolder;
-    private final byte[][] equipment = new byte[4][];
+    private final byte[][] fields = new byte[6][];
     private final String[] iconPaths = {"", ""};
     private final Runnable update = this::update;
 
@@ -52,6 +57,7 @@ final class OblivionHud extends Presentation {
     OblivionHud(OblivionActivity owner, Display display, File gameFolder, ObuiPack pack) {
         super(owner, display, R.style.OblivionLauncherTheme);
         this.owner = owner;
+        prompt = new HudActionPrompt(owner);
         icons = new HudIconLoader(gameFolder);
         this.gameFolder = gameFolder;
         this.pack = pack;
@@ -60,6 +66,7 @@ final class OblivionHud extends Presentation {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        setCancelable(false);
         configureDisplay(getWindow());
         iconsWorker.execute(icons::prepare);
         mapsWorker.execute(() -> icons.loadPng("Menus\\Map\\World\\cyrodiil_resized.dds"));
@@ -85,21 +92,23 @@ final class OblivionHud extends Presentation {
 
             @Override public void onPageFinished(WebView view, String url) {
                 if (!ObuiPack.PAGE.equals(url) || view != web || pageReady) return;
-                view.evaluateJavascript("typeof window.updateHud === 'function' && typeof window.updateIcon === 'function'",
-                        ready -> {
-                            if (view != web) return;
-                            pageReady = "true".equals(ready);
+                // Resolve both capabilities together. The journal must exist
+                // before startWatching configures input for this Presentation.
+                view.evaluateJavascript(
+                        "typeof window.updateHud === 'function' && typeof window.updateIcon === 'function'"
+                                + " ? (typeof window.renderDuoJournal === 'function' ? 2 : 1) : 0",
+                        capabilities -> {
+                            if (view != web || pageReady) return;
+                            pageReady = "1".equals(capabilities) || "2".equals(capabilities);
                             if (!pageReady) {
                                 Log.w("OblivionHud", "OBUI page could not start: " + pack.id);
                                 return;
                             }
-                            view.evaluateJavascript("typeof window.renderDuoJournal === 'function'", journalReady -> {
-                                if (view != web || !"true".equals(journalReady)) return;
-                                journal = new DuoJournal(owner, getWindow(), view, pack.appearance, gameFolder,
+                            if ("2".equals(capabilities)) {
+                                journal = new DuoJournal(owner, view, pack.appearance, gameFolder,
                                         path -> iconsWorker.execute(() -> icons.loadPng(path)),
                                         revision -> mapsWorker.execute(() -> DuoJournal.localMap(icons, revision)));
-                                if (watching) journal.start();
-                            });
+                            }
                             startWatching();
                         });
             }
@@ -147,11 +156,47 @@ final class OblivionHud extends Presentation {
         startWatching();
     }
 
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (watching && journal != null && !journal.isEditing()) {
+            int code = event.getKeyCode();
+            boolean pad = KeyEvent.isGamepadButton(code) || event.isFromSource(InputDevice.SOURCE_DPAD)
+                    || event.isFromSource(InputDevice.SOURCE_GAMEPAD)
+                    || event.isFromSource(InputDevice.SOURCE_JOYSTICK);
+            // Do not let WebView synthesize focus navigation/clicks for the pad.
+            if (pad || (!event.isSystem() && event.isFromSource(InputDevice.SOURCE_KEYBOARD))) {
+                owner.forwardHudKey(event);
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (watching && journal != null && !journal.isEditing()
+                && event.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
+            owner.forwardHudMotion(event);
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        // Even the passive HUD must catch taps instead of touching the launcher.
+        if (journal != null && !journal.isActive()) return true;
+        return super.dispatchTouchEvent(event);
+    }
+
     private void startWatching() {
         if (!started || !pageReady || watching) return;
         watching = true;
         observe(true);
-        if (journal != null) journal.start();
+        if (journal != null) {
+            journal.start();
+            // The launcher underneath a non-focusable Presentation otherwise
+            // becomes the destination for controller input after a touch.
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+        }
         ui.post(update);
         Log.i("OblivionHud", "Loaded OBUI theme " + pack.id);
     }
@@ -164,6 +209,7 @@ final class OblivionHud extends Presentation {
 
     void closeHud() {
         started = false;
+        prompt.close();
         if (journal != null) {
             journal.stop();
             journal = null;
@@ -183,7 +229,7 @@ final class OblivionHud extends Presentation {
     private void update() {
         if (!watching || !pageReady) return;
         if (journal != null) journal.poll();
-        long version = readSnapshot(values, equipment, revision);
+        long version = readSnapshot(values, fields, revision);
         if (version != revision) {
             revision = version;
             render(version > 0);
@@ -204,17 +250,19 @@ final class OblivionHud extends Presentation {
                 state.put("values", metrics);
                 state.put("weapon", text(0));
                 state.put("spell", text(2));
+                if (fields[4].length != 0) state.put("effects", new JSONArray(text(4)));
             }
         } catch (JSONException e) {
             throw new IllegalStateException("Invalid HUD snapshot", e);
         }
+        prompt.render(ready, ready ? text(5) : "", values);
         web.evaluateJavascript("window.updateHud(" + state + ")", null);
         requestIcon(0, ready ? text(1) : "");
         requestIcon(1, ready ? text(3) : "");
     }
 
     private String text(int index) {
-        return new String(equipment[index], GUEST_TEXT);
+        return new String(fields[index], GUEST_TEXT);
     }
 
     private void requestIcon(int slot, String path) {
@@ -237,5 +285,5 @@ final class OblivionHud extends Presentation {
     }
 
     private static native void observe(boolean active);
-    private static native long readSnapshot(float[] values, byte[][] equipment, long revision);
+    private static native long readSnapshot(float[] values, byte[][] fields, long revision);
 }

@@ -62,14 +62,14 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
     line.addEventListener('click', event => {
       cancel();
       if (suppressClick) { suppressClick = false; return; }
-      send(3, index, event);
+      send(state.loot ? 4 : 3, index, event);
     });
     return line;
   }
 
   function renderRows() {
     const data = state.rows || [];
-    const key = JSON.stringify([state.section, state.page, data, !!state.modal, !!state.truncated]);
+    const key = JSON.stringify([state.section, state.page, data, !!state.loot, !!state.modal, !!state.truncated]);
     if (key !== rowFingerprint) {
       rowFingerprint = key;
       const columns = columnsForPage();

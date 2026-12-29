@@ -7,6 +7,7 @@ extern "C" {
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 namespace oblivion_ui {
 constexpr uint32_t interface_manager = 0x00B3A6E0;
@@ -30,6 +31,18 @@ constexpr uint16_t app_culled = 1;
 
 inline bool guest_range(uint32_t address, uint32_t bytes) {
     return address >= 0x10000 && address <= UINT32_MAX - bytes;
+}
+
+inline void quote(std::string &json, std::string_view value) {
+    json += '"';
+    for (unsigned char c : value) {
+        if (c == '"' || c == '\\') { json += '\\'; json += c; }
+        else if (c == '\n') json += "\\n";
+        else if (c == '\r') json += "\\n";
+        else if (c == '\t') json += ' ';
+        else if (c >= 32) json += c;
+    }
+    json += '"';
 }
 
 inline std::string read_bs_string(uint32_t address, size_t limit) {

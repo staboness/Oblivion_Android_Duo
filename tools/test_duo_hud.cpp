@@ -1,0 +1,248 @@
+// Standalone guest-memory fixtures. No APK, device, save or game assets required.
+// clang++ -std=c++17 -D__ANDROID__ -DGAME_OBLIVION -Iruntime tools/test_duo_hud.cpp runtime/oblivion_{hud_effects,menu_input,loot}.cpp -o /tmp/test-duo-hud && /tmp/test-duo-hud
+#include "oblivion_hud_effects.h"
+#include "oblivion_hud_target.h"
+#include "oblivion_journal_policy.h"
+#include "oblivion_loot.h"
+#include "oblivion_menu_input.h"
+#include "oblivion_pad.h"
+#include <cassert>
+#include <cstdio>
+
+using namespace oblivion_ui;
+static uint8_t memory[0xC00000];
+uint8_t *MEM = memory;
+static constexpr uint32_t manager = 0x20000, menus = 0x21000;
+static uint32_t cursor = 0x30000, clicked, clicks, navigation;
+static bool connected = true;
+static CPU cpu{};
+static journal_policy::Mode mode_now = journal_policy::Mode::Paused;
+
+namespace journal_policy {
+Mode mode() { return mode_now; }
+}
+extern "C" int input_oblivion_pad_connected() { return connected; }
+extern "C" int oblivion_journal_owns_pad() { return 0; }
+extern "C" uint32_t rt_invoke(CPU *c, uint32_t function, int count, const uint32_t *args) {
+    assert(c->r[1] == manager && function == 0x580BA0 && count == 1);
+    navigation = args[0];
+    return 0;
+}
+WeaponCharge oblivion_weapon_charge(uint32_t, bool) { return {}; }
+namespace oblivion_journal {
+std::string item_kind(uint32_t) { return {}; }
+int tile_id(uint32_t t) { return int(number(t, id, -1)); }
+std::vector<uint32_t> dialog_buttons(const MenuState &) { return {}; }
+void call_tile(CPU *, uint32_t, uint32_t tile, unsigned slot, int) {
+    assert(slot == 3);
+    clicked = tile;
+    ++clicks;
+}
+}
+
+static uint32_t alloc() { cursor += 0x200; return cursor; }
+static void str(uint32_t address, const char *s) {
+    uint32_t data = M32(address) = alloc();
+    M16(address+4) = std::strlen(s);
+    std::strcpy(GSTR(data), s);
+}
+static void trait(uint32_t tile, uint16_t key, float n) {
+    uint32_t v = value(tile, key);
+    if (!v) {
+        uint32_t node = alloc();
+        M32(node) = M32(tile+0x18);
+        M32(tile+0x18) = node;
+        v = M32(node+8) = alloc();
+        M16(v+0x18) = key;
+        M8(v+0x1A) = 1;
+    }
+    MF32(v+4) = n;
+}
+static uint32_t root(uint32_t menu_id) {
+    auto tile = M32(menus + 4*(menu_id-first_menu)) = alloc();
+    M32(tile+0x44) = alloc();
+    trait(tile, visible, 2);
+    return tile;
+}
+static uint32_t child(uint32_t parent, const char *name, int index, float left, float top) {
+    auto tile = alloc(), link = alloc();
+    M32(tile+0x10) = parent;
+    M32(link) = M32(parent+0x34);
+    M32(parent+0x34) = link;
+    M32(link+8) = tile;
+    str(tile+8, name);
+    trait(tile, id, index);
+    trait(tile, x, left);
+    trait(tile, y, top);
+    trait(tile, width, 124);
+    trait(tile, height, 44);
+    return tile;
+}
+static uint16_t input(uint16_t buttons, uint32_t now = 100, int ly = 0) {
+    OblivionPad pad{};
+    pad.buttons = buttons;
+    pad.ly = ly;
+    oblivion_filter_menu_input(&pad, now);
+    return pad.buttons;
+}
+
+static void test_target() {
+    using namespace oblivion_hud;
+    auto info = menu_object(root(hud_info));
+    auto ref = M32(info+0x54) = alloc();
+    auto base = M32(ref+0x1C) = alloc();
+    auto reticle = M32(0xB3B350) = alloc();
+    M32(info) = 0xA6BDF4;
+    M8(ref+4) = 0x33;
+    M8(base+4) = 0x24;
+    trait(reticle, user+5, 4);
+    assert(action_text().empty());
+    M32(ref+0xB0) = 2;
+    assert(action_text() == "Loot");
+    trait(reticle, user+5, 2);
+    assert(action_text() == "Loot");
+    M8(ref+4) = 0x32;
+    M8(base+4) = 0x23;
+    M32(ref+0xB0) = 1;
+    assert(action_text() == "Loot");
+    trait(reticle, user+5, 0);
+    assert(action_text().empty());
+    M8(ref+4) = 0x31;
+    M8(base+4) = 0x17;
+    trait(reticle, user+5, 2);
+    assert(action_text() == "Search");
+    M8(base+4) = 0x18;
+    trait(reticle, user+5, 8);
+    assert(action_text() == "Open");
+    auto setting = M32(0xB39A64 + 7*4) = alloc();
+    str(setting, "Ouvrir");
+    assert(action_text() == "Ouvrir");
+    M8(0xB33415) = 1;
+    assert(action_text().empty());
+    M8(0xB33415) = 0;
+}
+
+static void test_buffs() {
+    using oblivion_hud::positive_effects;
+    auto player = alloc(), target = player+0x68;
+    M32(target) = 0xA73988;
+    M32(0xA73988+8) = 0x66B0B0;
+    auto node = M32(target+0x17C) = alloc();
+    auto active = M32(node) = alloc();
+    auto effect = M32(active+0x0C) = alloc();
+    auto setting = M32(effect+0x1C) = alloc();
+    M32(active+0x20) = target;
+    M8(active+0x10) = 1;
+    MF32(active+0x18) = 5;
+    M32(setting+0x58) = 1<<20;
+    str(setting+0x3C, "Fortify Attribute");
+    auto slot = M32(0xB12758) = alloc();
+    str(slot, "Strength");
+    assert(positive_effects(player) == "[]"); // passive
+    MF32(active+0x1C) = 60;
+    MF32(active+4) = 3.5f;
+    auto json = positive_effects(player);
+    assert(json.find("Strength") != std::string::npos);
+    assert(json.find("\"remaining\":57") != std::string::npos);
+    assert(json.find("\"magnitude\":5") != std::string::npos);
+    for (auto flag : {1u, 4u}) {
+        M32(setting+0x58) = flag;
+        assert(positive_effects(player) == "[]");
+    }
+    M32(setting+0x58) = 0;
+    MF32(active+4) = 60;
+    assert(positive_effects(player) == "[]");
+    MF32(active+4) = 0;
+    M8(active+0x11) = 1;
+    assert(positive_effects(player) == "[]");
+}
+
+static void test_menu() {
+    using namespace oblivion_menu;
+    auto &top = M32(manager+0xE0);
+    top = 0x3F0;
+    auto loot = root(top), menu = menu_object(loot);
+    M32(menu) = 0xA6B574;
+    M32(menu+0x44) = alloc();
+    trait(loot, user+7, 2);
+    trait(loot, user+8, 2);
+    auto panel = child(loot, "panel", 0, 40, 50);
+    trait(panel, 0xFA6, 2);
+    auto exit = child(panel, "cont_button_exit", 33, 590, 810);
+    auto take = child(panel, "cont_button_take_all", 32, 54, 810);
+    input(0);
+    auto h = frame(&cpu);
+    assert(hide_cursor() && h[0] == 0 && h[2] > h[4] && h[4] > 0);
+    assert(std::abs(h[5]*960.f-882.f) < .01f);
+    M32(0xB06C4C) = 1440;
+    assert(frame(&cpu)[2] > h[2]); // same UI offset, narrower screen
+    oblivion_menu_pointer_event();
+    frame(&cpu);
+    assert(!hide_cursor());
+    input(0, 120, 26000);
+    frame(&cpu);
+    assert(hide_cursor() && navigation == 2);
+    input(0);
+    assert(input(0x4000) == 0);
+    frame(&cpu);
+    assert(clicked == take && clicks == 1);
+    input(0);
+    trait(loot, user+7, 1);
+    assert(input(0x4000) == 0 && frame(&cpu)[4] == 0 && clicks == 1);
+    input(0);
+    assert(input(0x2000) == 0);
+    frame(&cpu);
+    assert(clicked == exit && clicks == 2);
+    top = 0;
+    assert(input(0x2000) == 0); // B held after closing must not open Tab
+    assert(frame(&cpu) == Hints{} && !hide_cursor());
+    input(0);
+    assert(input(0x2000) == 0x2000);
+    input(0);
+    top = 0x3F0;
+    M8(menu+0x61) = 1;
+    assert(frame(&cpu) == Hints{} && input(0x2000) == 0x2000); // trade
+    input(0);
+    top = 0x3F3;
+    auto quest = root(top);
+    auto next = child(quest, "qadd_button", 1, 500, 300);
+    auto optional = child(quest, "qadd_button_2", 2, 500, 360);
+    trait(optional, visible, 1);
+    h = frame(&cpu);
+    assert(h[0] && !h[4]);
+    assert(input(0x1000) == 0);
+    frame(&cpu);
+    assert(clicked == next && clicks == 3);
+    input(0);
+    trait(optional, visible, 2);
+    assert(input(0x4000) == 0);
+    top = 0x3F1;
+    auto dialogue = root(top);
+    auto bye = child(dialogue, "dialog_goodbye", 3, 500, 300);
+    frame(&cpu);
+    assert(clicks == 3); // a stale queued click cannot reach a new menu
+    input(0);
+    assert(input(0x2000) == 0);
+    frame(&cpu);
+    assert(clicked == bye && clicks == 4);
+    connected = false;
+    assert(frame(&cpu) == Hints{} && !hide_cursor());
+    connected = true;
+    for (auto mode : {journal_policy::Mode::Off, journal_policy::Mode::Live, journal_policy::Mode::LiveNoNative}) {
+        mode_now = mode;
+        assert(frame(&cpu) == Hints{} && input(0x2000) == 0x2000);
+    }
+}
+
+int main() {
+    M32(interface_manager) = manager;
+    M32(tile_menu_array+4) = menus;
+    M16(tile_menu_array+8) = 60;
+    M32(0xB06C4C) = 1920;
+    M32(0xB06C50) = 1080;
+    MF32(0xA68D78) = 960;
+    test_target();
+    test_buffs();
+    test_menu();
+    puts("Duo HUD, timed benefits and native menu controls passed");
+}

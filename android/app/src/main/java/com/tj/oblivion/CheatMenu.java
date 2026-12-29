@@ -11,8 +11,6 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.WebView;
 import android.widget.BaseAdapter;
@@ -40,7 +38,6 @@ final class CheatMenu {
             RECHARGE = 5, REPAIR = 6;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private final Context context;
-    private final Window display;
     private final WebView web;
     private final ObuiAppearance theme;
     private final File folder;
@@ -54,8 +51,7 @@ final class CheatMenu {
     private boolean loading, browsing, items;
     private volatile int revision;
 
-    CheatMenu(Window display, WebView web, ObuiAppearance theme, File folder) {
-        this.display = display;
+    CheatMenu(WebView web, ObuiAppearance theme, File folder) {
         this.web = web;
         this.theme = theme;
         this.folder = folder;
@@ -87,7 +83,6 @@ final class CheatMenu {
         sheet.setFocusableInTouchMode(true);
         sheet.setPadding(dp(13), dp(6), dp(13), dp(8));
         ((FrameLayout) web.getParent()).addView(sheet, new FrameLayout.LayoutParams(MATCH, MATCH));
-        display.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         sheet.requestFocus();
         home();
         prepare();
@@ -98,7 +93,6 @@ final class CheatMenu {
         ++revision;
         hideKeyboard();
         if (sheet.getParent() instanceof ViewGroup) ((ViewGroup) sheet.getParent()).removeView(sheet);
-        display.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         sheet = null;
         god = null;
         message = null;

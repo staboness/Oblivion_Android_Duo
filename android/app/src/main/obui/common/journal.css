@@ -348,3 +348,17 @@
 }
 #duo-journal .map-marker[aria-current="true"], #duo-journal .map-marker.focused { z-index: 3; }
 .journal-rows > .journal-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+
+/* The upper screen remains the game's container, including Take All and quantity. */
+#duo-journal.looting #journal-cheats { display: none; }
+.looting .journal-resources { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.looting .journal-sections {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  height: auto;
+  padding: .3em 4vw .5em;
+  color: var(--heading);
+}
+.looting .journal-sections strong { font-size: 1.25em; }
+.looting .journal-sections output { font-style: italic; }

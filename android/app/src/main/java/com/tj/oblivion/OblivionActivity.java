@@ -9,6 +9,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Display;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
 import android.view.WindowManager;
 import java.io.File;
 import java.io.FileWriter;
@@ -73,6 +76,18 @@ public class OblivionActivity extends SDLActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && hudScreen == null) updateHudDisplay();
+    }
+
+    // Dispatch to the same SDL surface as a physical event on the main
+    // display. Preserve the device ID, source, axes, repeats and key-up.
+    void forwardHudKey(KeyEvent event) {
+        View surface = mSurface;
+        if (hudScreen != null && surface != null) surface.dispatchKeyEvent(event);
+    }
+
+    void forwardHudMotion(MotionEvent event) {
+        View surface = mSurface;
+        if (hudScreen != null && surface != null) surface.dispatchGenericMotionEvent(event);
     }
 
     private OblivionHud hudScreen;

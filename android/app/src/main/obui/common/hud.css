@@ -292,3 +292,53 @@ output { font-variant-numeric: tabular-nums; color: var(--value); }
   .vital-label { margin-bottom: 2px; font-size: 14px; }
   .equipment { padding-block: 6px 9px; }
 }
+
+/* Only the paused-mode gameplay HUD has a strip of active benefits. */
+#game-hud:has(#hud-effects:not([hidden])) {
+  grid-template-rows: auto auto 1fr auto;
+}
+#game-hud:has(#hud-effects:not([hidden])) .compass { height: clamp(32px, 12dvh, 68px); }
+#hud-effects:not([hidden]) ~ .equipment { padding-block: 2.5dvh 3.5dvh; }
+#hud-effects:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  list-style: none;
+  padding: 1.15dvh 0;
+  margin: 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: clamp(12px, min(3.3vw, 3.7dvh), 20px);
+}
+#hud-effects li:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: .35em;
+  padding-inline: 1.3vw;
+}
+#hud-effects li + li { border-inline-start: 1px solid var(--rule); }
+#hud-effects img { width: clamp(18px, 7.5dvh, 42px); aspect-ratio: 1; object-fit: contain; }
+#hud-effects span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: italic;
+  color: var(--heading);
+}
+#hud-effects output { font-weight: 600; white-space: nowrap; }
+#hud-effects.compact li:not([hidden]) {
+  flex: 1;
+  flex-direction: column;
+  padding-inline: 1px;
+  gap: 1px;
+  font-size: clamp(10px, min(2.6vw, 3.1dvh), 17px);
+}
+#hud-effects.compact img { width: min(8vw, 6dvh); }
+#hud-effects.compact span { max-width: 100%; }
+#hud-effects.compact img:not([hidden]) + span { display: none; }
+@media (max-height: 340px) {
+  #hud-effects:not([hidden]) { padding-block: 1px; }
+  #hud-effects:not([hidden]) ~ .vitals .vital { padding-block: 1px; }
+}

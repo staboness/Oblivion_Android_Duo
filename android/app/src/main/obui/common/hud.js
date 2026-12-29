@@ -1,5 +1,10 @@
 'use strict';
 
+window.duoTextureUrl = path => {
+  return '/journal-texture/' + encodeURIComponent(path.replace(/\\/g, '/').toLowerCase().replace(/^textures\//, ''));
+};
+const renderEffects = window.createDuoHudEffects(document.getElementById('hud-effects'), window.duoTextureUrl);
+
 const compass = document.getElementById('compass');
 const compassTrack = document.getElementById('compass-ticks');
 const gameHud = document.getElementById('game-hud');
@@ -39,6 +44,7 @@ function renderCompass(bearing) {
 window.updateHud = state => {
   gameHud.hidden = !state.ready;
   placeholder.hidden = state.ready;
+  renderEffects(state.ready ? state.effects : null);
   if (!state.ready) return;
 
   const { values } = state;

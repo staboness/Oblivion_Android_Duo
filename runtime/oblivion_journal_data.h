@@ -19,6 +19,7 @@ constexpr uint32_t menu_vtables[] = {0xA6D9DC, 0xA6C18C, 0xA6C974, 0xA6CC9C};
 struct MenuState {
     uint32_t manager = 0, modal = 0, root = 0, menu = 0;
     int section = -1, page = 1;
+    bool loot = false;
     explicit operator bool() const { return section >= 0; }
 };
 
@@ -45,6 +46,7 @@ int tile_id(uint32_t tile);
 void call_tile(CPU *cpu, uint32_t menu, uint32_t tile, unsigned slot, int explicit_id = -1);
 std::string flatten_text(uint32_t tile);
 std::string effect_card();
+std::string item_kind(uint32_t form);
 std::string inventory_description(CPU *cpu, uint32_t tile);
 bool drop_inventory_row(CPU *cpu, const MenuState &state, uint32_t tile);
 void stats_rows(uint32_t tile, std::vector<Row> &rows, int depth = 9);

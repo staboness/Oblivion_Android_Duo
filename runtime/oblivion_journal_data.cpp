@@ -131,7 +131,7 @@ static uint32_t entry_form(uint32_t entry) {
     return guest_range(entry, 12) ? M32(entry + 8) : 0;
 }
 
-static std::string item_kind(uint32_t form) {
+std::string item_kind(uint32_t form) {
     if (!guest_range(form, 0x24)) return {};
     switch (M8(form + 4)) {
     case 0x21: {

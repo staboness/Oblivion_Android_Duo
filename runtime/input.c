@@ -23,6 +23,9 @@ static int g_nintendo;  /* swap A/B and X/Y on physical controllers */
 void input_set_nintendo(int on) { g_nintendo = on; g_packet++; }
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 int input_nintendo_layout(void) { return g_nintendo; }
+int input_oblivion_pad_connected(void) {
+    return g_pads[0] && SDL_GameControllerGetAttached(g_pads[0]);
+}
 #endif
 
 /* Skip Cutscenes: story cutscenes are levels of their own. While one is
@@ -60,6 +63,11 @@ void input_set_virtual(uint16_t buttons, int16_t lx, int16_t ly, int16_t rx, int
 }
 
 void input_handle_event(const SDL_Event *e) {
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEWHEEL || e->type == SDL_FINGERDOWN ||
+        (e->type == SDL_MOUSEMOTION && (e->motion.xrel || e->motion.yrel)))
+        oblivion_menu_pointer_event();
+#endif
     switch (e->type) {
     case SDL_CONTROLLERDEVICEADDED:
         for (int i = 0; i < 4; i++)
@@ -265,6 +273,9 @@ int input_read_oblivion_pad(OblivionPad *out) {
     out->ly = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_LEFTY);
     out->rx = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_RIGHTX);
     out->ry = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_RIGHTY);
+#ifdef __ANDROID__
+    oblivion_filter_menu_input(out, SDL_GetTicks());
+#endif
     return 1;
 }
 

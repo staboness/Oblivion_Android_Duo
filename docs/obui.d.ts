@@ -18,11 +18,20 @@ declare namespace Obui {
 
   interface Charge { current: number; max: number; }
 
+  interface HudEffect {
+    name: string;
+    icon: string;
+    /** Whole game seconds left for a timed benefit. */
+    remaining: number;
+    magnitude?: number;
+  }
+
   type Hud = { ready: false } | {
     ready: true;
     values: Vitals;
     weapon: string;
     charge?: Charge;
+    effects?: HudEffect[];
     spell: string;
   };
 
@@ -67,6 +76,9 @@ declare namespace Obui {
 
   interface OpenJournal {
     section: Section;
+    /** Read-only player inventory alongside a native loot window. */
+    loot?: boolean;
+    weight?: string;
     page: Page;
     layout: Layout;
     generation: number;

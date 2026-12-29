@@ -12,6 +12,10 @@
   const live = document.getElementById('live-layout');
   const sections = document.getElementById('journal-sections');
   const pages = document.getElementById('journal-pages');
+  const inventoryTitle = document.createElement('strong');
+  inventoryTitle.textContent = 'Inventory';
+  const carried = document.createElement('output');
+  carried.setAttribute('aria-label', 'Carried weight');
   const list = document.getElementById('journal-list');
   const map = document.getElementById('journal-map');
   const resources = journal.querySelectorAll('header output');
@@ -20,6 +24,7 @@
   const cheats = document.getElementById('journal-cheats');
   cheats.addEventListener('click', event => send(10, 0, event));
   // Keep the shared tab atlas ready even when the journal starts hidden.
+  const texture = window.duoTextureUrl;
   const tabAtlas = new Image();
   tabAtlas.src = texture('Menus\\Shared\\all_tabs_icons.dds');
   sections.style.setProperty('--tab-atlas', 'url("' + tabAtlas.src + '")');
@@ -59,17 +64,15 @@
     return (value || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/?[A-Za-z][^>]*>/g, '').trim();
   }
 
-  function texture(path) {
-    return '/journal-texture/' + encodeURIComponent(path.replace(/\\/g, '/').toLowerCase().replace(/^textures\//, ''));
-  }
-
   const mapView = window.createDuoJournalMap({ button, texture, cleanText, send });
   const rowView = window.createDuoJournalRows({ button, texture, cleanText, send });
 
   window.renderDuoJournal = next => {
     const previous = state;
     state = next;
-    cheats.disabled = !!state.modal;
+    cheats.disabled = !!state.modal || !!state.loot;
+    journal.classList.toggle('looting', !!state.loot);
+    if (state.loot) carried.textContent = state.weight ? 'Weight  ' + state.weight : '';
     const active = Number.isInteger(state.section);
     journal.hidden = !active;
     live.hidden = active;
@@ -77,8 +80,9 @@
       rowView.reset();
       return;
     }
-    if (previous.section !== state.section || previous.page !== state.page || previous.modal !== state.modal) {
-      sections.replaceChildren(...sectionNames.map(sectionTab));
+    if (previous.section !== state.section || previous.page !== state.page || previous.modal !== state.modal || previous.loot !== state.loot) {
+      if (state.loot) sections.replaceChildren(inventoryTitle, carried);
+      else sections.replaceChildren(...sectionNames.map(sectionTab));
       pages.replaceChildren(...pageNames[state.section].map((name, index) => button(name, 2, index + 1, state.page === index + 1)));
       rowView.resetScroll();
       if (previous.section !== state.section || previous.page !== state.page) {

@@ -68,6 +68,10 @@ test('stock journal rows render columns, icons, charge, inspection and empty pag
   assert.match(JSON.stringify(detail.children), /Drop item/);
   detail.children[0].children[0].event('click');
   assert.deepEqual(commands.pop(), [8,1]);
+  view.render({ section: 1, page: 1, loot: true, rows: [{ ...sword, action: false }], inspected: 0 }, -1);
+  rows.children[0].event('click');
+  assert.deepEqual(commands.pop(), [4,0]);
+  assert.doesNotMatch(JSON.stringify(detail.children), /Drop item/);
   view.render({ section: 2, page: 1, rows: [{ name: 'Spell', power: '4', magicka: '8' }], selected: 0, inspected: 0, detail: 'Details' }, 0);
   assert.match(JSON.stringify(detail.children), /Details/);
   view.render({ section: 3, page: 3, rows: [], selected: -1 }, 0);
