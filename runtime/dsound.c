@@ -589,29 +589,8 @@ static const ShimFn k_ds_fns[] = {
     shim_ds_SetSpeakerConfig, shim_ds_Initialize, shim_ds_VerifyCertification,
 };
 
-#ifdef GAME_OBLIVION
-int oblivion_audio_enabled(void) {
-    static int sound = -1;
-    if (sound < 0) {
-        sound = 1;
-        char path[1100];
-        snprintf(path, sizeof path, "%s/audio.cfg", g_save_dir);
-        FILE *f = fopen(path, "r");
-        if (f) { int enabled; if (fscanf(f, "%d", &enabled) == 1) sound = enabled != 0; fclose(f); }
-    }
-    return sound;
-}
-#endif
-
 SHIM(DirectSoundCreate8) {
     static int init;
-#ifdef GAME_OBLIVION
-    if (!oblivion_audio_enabled()) {
-        if (ARG(1)) M32(ARG(1)) = 0;
-        LOG("DirectSoundCreate: disabled in launcher settings");
-        RET(0x88780078u, 3);
-    }
-#endif
     if (!ARG(1)) RET(0x80070057u, 3);
     if (!init) {
         if (!audio_open()) { M32(ARG(1)) = 0; RET(0x88780078u, 3); }

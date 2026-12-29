@@ -44,9 +44,10 @@ constexpr uint32_t kCompassTile = 0x40;
 constexpr uint32_t kTitleMenuId = 0x414;
 constexpr uint32_t kInterfaceReticle = 0x80;
 constexpr uint32_t kConsoleOpen = 0x00B33415;
-constexpr std::array<uint32_t, 3> kHudMenuIds = {
+// HUDSubtitleMenu (0x3F2) also owns hudsubtitle_notice. Keep it on the
+// primary display for the engine's save, load, quest and item notifications.
+constexpr std::array<uint32_t, 2> kHudMenuIds = {
     0x3EC, // HUDMainMenu
-    0x3F2, // HUDSubtitleMenu
     0x415, // BreathMenu
 };
 
@@ -237,10 +238,9 @@ void oblivion_hud_frame(CPU *c) {
     bool main = in_main_menu();
     bool modal = oblivion_journal_paused() && !oblivion_hud::world_input();
     std::lock_guard<std::mutex> lock(snapshot_lock);
-    if (main) {
+    if (main && ready) {
         ready = false;
-        menu_hints = {};
-        return;
+        ++revision;
     }
     // HUDMainMenu can stop ticking during a native menu. Publish its
     // controls separately so they also disappear on the first world frame.
@@ -268,10 +268,12 @@ Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray v
                                            jlong previous) {
     Snapshot copy;
     oblivion_menu::Hints hints;
+    float player_ready;
     jlong version;
     {
         std::lock_guard<std::mutex> lock(snapshot_lock);
-        if (!ready) return 0;
+        if (!ready && menu_hints == oblivion_menu::Hints{}) return 0;
+        player_ready = ready ? 1.f : 0.f;
         version = revision;
         if (version == previous) return version;
         copy = snapshot;
@@ -279,6 +281,8 @@ Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray v
     }
     env->SetFloatArrayRegion(values, 0, copy.values.size(), copy.values.data());
     env->SetFloatArrayRegion(values, copy.values.size(), hints.size(), hints.data());
+    env->SetFloatArrayRegion(values, copy.values.size() + hints.size(), 1, &player_ready);
+    if (!player_ready) return version;
     for (size_t i = 0; i < copy.fields.size(); ++i) {
         const std::string &text = copy.fields[i];
         jbyteArray bytes = env->NewByteArray(text.size());

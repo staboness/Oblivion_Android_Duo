@@ -546,6 +546,7 @@ public class LauncherActivity extends Activity {
         });
         check(display, "vsync", "Vertical sync", true);
         check(display, "skipvid", "Skip startup videos", true);
+        check(display, "menu_movie", "Animated main menu", true);
 
         LinearLayout duo = group(root, R.string.launcher_duo_settings, false);
         duoSettingsGroup = (View) duo.getParent();
@@ -599,9 +600,6 @@ public class LauncherActivity extends Activity {
         check(controls, "touch", "Touch controls (disabled in this build: use a controller)", false);
         check(controls, "nintendo", "Nintendo button layout (A/B, X/Y swapped)", false);
         check(controls, "native_pad", "Native gamepad actions (experimental)", true);
-
-        LinearLayout audio = group(root, R.string.launcher_audio_settings, false);
-        check(audio, "sound", "Enable game audio (experimental)", true);
 
         playButton = panel.findViewById(R.id.launcher_play);
         playButton.setOnClickListener(v -> play());

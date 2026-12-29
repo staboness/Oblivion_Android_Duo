@@ -58,7 +58,7 @@ final class LauncherSettings {
 
     /* Oblivion.ini: keep what is there, then apply the options. Key names are the
      * ones the exe registers (see runtime/skyrim_shims.c, oblivion_seed_prefs). */
-    static void writePrefs(File out, int[] mode, SharedPreferences prefs) throws IOException {
+    static void writePrefs(File out, int[] mode, SharedPreferences prefs, File game) throws IOException {
         LinkedHashMap<String, LinkedHashMap<String, String>> ini = new LinkedHashMap<>();
         readIni(out, ini);
         put(ini, "Display", "iSize W", Integer.toString(mode[0]));
@@ -90,12 +90,19 @@ final class LauncherSettings {
         put(ini, "General", "bUseMyGamesDirectory", "1");
         put(ini, "Controls", "bBackground Keyboard", "0");
         put(ini, "Controls", "bBackground Mouse", "0");
-        if (prefs.getBoolean("skipvid", true)) {
-            put(ini, "General", "sIntroSequence", "");
-            put(ini, "General", "sMainMenuMovieIntro", "");
-            put(ini, "General", "sMainMenuMovie", "");
-            put(ini, "General", "sOblivionIntro", "");
-        }
+        // Older versions blanked all four keys. Restore the installation's
+        // values when enabled, including on an existing save directory.
+        File defaults = GameFiles.findCi(game, "Oblivion_default.ini");
+        LinkedHashMap<String, LinkedHashMap<String, String>> original = new LinkedHashMap<>();
+        if (defaults != null) readIni(defaults, original);
+        File data = GameFiles.findCi(game, "Data");
+        File video = data == null ? null : GameFiles.findCi(data, "Video");
+        boolean animate = prefs.getBoolean("menu_movie", true);
+        boolean skip = prefs.getBoolean("skipvid", true);
+        movie(ini, original, "sMainMenuMovie", "Map loop.bik", animate, video);
+        movie(ini, original, "sMainMenuMovieIntro", "Oblivion iv logo.bik", animate && !skip, video);
+        movie(ini, original, "sIntroSequence", "", !skip, video);
+        movie(ini, original, "sOblivionIntro", "OblivionIntro.bik", !skip, video);
         try (Writer wr2 = new OutputStreamWriter(new FileOutputStream(out))) {
             for (Map.Entry<String, LinkedHashMap<String, String>> s2 : ini.entrySet()) {
                 wr2.write("[" + s2.getKey() + "]\r\n");
@@ -103,6 +110,33 @@ final class LauncherSettings {
                 wr2.write("\r\n");
             }
         }
+    }
+
+    private static String generalValue(Map<String, LinkedHashMap<String, String>> ini, String name) {
+        for (Map.Entry<String, LinkedHashMap<String, String>> section : ini.entrySet()) {
+            if (!section.getKey().equalsIgnoreCase("General")) continue;
+            for (Map.Entry<String, String> entry : section.getValue().entrySet()) {
+                if (entry.getKey().equalsIgnoreCase(name)) return entry.getValue().trim();
+            }
+        }
+        return "";
+    }
+
+    private static void movie(LinkedHashMap<String, LinkedHashMap<String, String>> ini,
+                              LinkedHashMap<String, LinkedHashMap<String, String>> defaults,
+                              String key, String fallback, boolean enable, File video) {
+        String value = generalValue(ini, key);
+        if (value.isEmpty()) value = generalValue(defaults, key);
+        if (value.isEmpty()) value = fallback;
+        StringBuilder available = new StringBuilder();
+        if (enable && video != null) for (String file : value.split(",")) {
+            if (file.trim().isEmpty()) continue;
+            File source = GameFiles.findCi(video, file.trim());
+            if (source == null || !source.isFile() || !source.canRead() || source.length() == 0) continue;
+            if (available.length() != 0) available.append(',');
+            available.append(source.getName());
+        }
+        put(ini, "General", key, available.toString());
     }
 
     private static void put(LinkedHashMap<String, LinkedHashMap<String, String>> ini, String sec, String k, String v) {

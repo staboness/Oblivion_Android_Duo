@@ -39,8 +39,8 @@ final class OblivionHud extends Presentation {
     private final ExecutorService mapsWorker = Executors.newSingleThreadExecutor();
     private final HudIconLoader icons;
     private final HudActionPrompt prompt;
-    // Vitals, heading, charge, layout, then three native menu badge centres.
-    private final float[] values = new float[16];
+    // Vitals, heading, charge, layout, native menu hints, player ready.
+    private final float[] values = new float[10 + HudActionPrompt.HINTS + 1];
     private final File gameFolder;
     private final byte[][] fields = new byte[6][];
     private final String[] iconPaths = {"", ""};
@@ -57,7 +57,7 @@ final class OblivionHud extends Presentation {
     OblivionHud(OblivionActivity owner, Display display, File gameFolder, ObuiPack pack) {
         super(owner, display, R.style.OblivionLauncherTheme);
         this.owner = owner;
-        prompt = new HudActionPrompt(owner);
+        prompt = new HudActionPrompt(owner, pack.appearance);
         icons = new HudIconLoader(gameFolder);
         this.gameFolder = gameFolder;
         this.pack = pack;
@@ -232,7 +232,9 @@ final class OblivionHud extends Presentation {
         long version = readSnapshot(values, fields, revision);
         if (version != revision) {
             revision = version;
-            render(version > 0);
+            boolean playerReady = version > 0 && values[values.length - 1] != 0;
+            prompt.render(version > 0, playerReady ? text(5) : "", values);
+            render(playerReady);
         }
         ui.postDelayed(update, 100);
     }
@@ -255,7 +257,6 @@ final class OblivionHud extends Presentation {
         } catch (JSONException e) {
             throw new IllegalStateException("Invalid HUD snapshot", e);
         }
-        prompt.render(ready, ready ? text(5) : "", values);
         web.evaluateJavascript("window.updateHud(" + state + ")", null);
         requestIcon(0, ready ? text(1) : "");
         requestIcon(1, ready ? text(3) : "");

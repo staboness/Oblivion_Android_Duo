@@ -6,12 +6,15 @@
 #include "oblivion_loot.h"
 #include "oblivion_menu_input.h"
 #include "oblivion_pad.h"
+#include "oblivion_pad_profile.h"
 #include <cassert>
 #include <cstdio>
+#include <unistd.h>
 
 using namespace oblivion_ui;
 static uint8_t memory[0xC00000];
 uint8_t *MEM = memory;
+char g_save_dir[1024] = "/tmp/oblivion-duo-menu-XXXXXX";
 static constexpr uint32_t manager = 0x20000, menus = 0x21000;
 static uint32_t cursor = 0x30000, clicked, clicks, navigation;
 static bool connected = true;
@@ -22,9 +25,16 @@ namespace journal_policy {
 Mode mode() { return mode_now; }
 }
 extern "C" int input_oblivion_pad_connected() { return connected; }
+extern "C" int oblivion_pad_native_enabled() { return 1; }
 extern "C" int oblivion_journal_owns_pad() { return 0; }
 extern "C" uint32_t rt_invoke(CPU *c, uint32_t function, int count, const uint32_t *args) {
-    assert(c->r[1] == manager && function == 0x580BA0 && count == 1);
+    assert(c->r[1] == manager);
+    if (function == 0x57F9F0) {
+        assert(count == 3 && args[1] == 0xFDD);
+        M32(manager + 0x88) = args[0];
+        return 0;
+    }
+    assert(function == 0x580BA0 && count == 1);
     navigation = args[0];
     return 0;
 }
@@ -111,6 +121,14 @@ static void test_target() {
     M8(base+4) = 0x17;
     trait(reticle, user+5, 2);
     assert(action_text() == "Search");
+    M8(base+4) = 0x21;
+    trait(reticle, user+5, 1);
+    assert(action_text() == "Take");
+    trait(reticle, user+1, 2);
+    assert(action_text() == "Steal");
+    trait(reticle, user+1, 1);
+    assert(action_text() == "Take");
+    trait(reticle, user+1, 2);
     M8(base+4) = 0x18;
     trait(reticle, user+5, 8);
     assert(action_text() == "Open");
@@ -120,6 +138,29 @@ static void test_target() {
     M8(0xB33415) = 1;
     assert(action_text().empty());
     M8(0xB33415) = 0;
+}
+
+static void test_look() {
+    using namespace oblivion_pad;
+    Profile cfg;
+    Look look;
+    look.update(cfg, .1f, 0, .05f, .002f, false);
+    assert(look.delta[0] == 0);
+    for (float gain : {.0005f, .002f, .006f}) {
+        look = {};
+        int motion = 0;
+        for (int i = 0; i < 60; ++i) {
+            look.update(cfg, 1, 0, 1.f / 60, gain, false);
+            motion += look.delta[0];
+        }
+        assert(std::abs(motion * gain - 1.8f) < .007f);
+    }
+    cfg.values[Vertical] = 50;
+    look.update(cfg, 0, 1, .1f, .002f, true);
+    assert(look.delta[1] < -43 && look.delta[1] > -47);
+    cfg.values[Invert] = 1;
+    look.update(cfg, 0, 1, .1f, .002f, true);
+    assert(look.delta[1] > 43);
 }
 
 static void test_buffs() {
@@ -225,6 +266,94 @@ static void test_menu() {
     assert(input(0x2000) == 0);
     frame(&cpu);
     assert(clicked == bye && clicks == 4);
+    input(0);
+    top = 0x414;
+    auto mainMenu = root(top);
+    auto cont = child(mainMenu, "main_continue", 2, 200, 725);
+    auto start = child(mainMenu, "main_new", 3, 380, 725);
+    auto load = child(mainMenu, "main_load", 4, 540, 725);
+    trait(start, visible, 1);
+    input(0);
+    auto first = frame(&cpu);
+    assert(first[0] > 0 && first[1]*960 < 725 && hide_cursor());
+    assert(input(8) == 0);
+    assert(frame(&cpu)[0] > first[0]);
+    input(0);
+    assert(input(0x1000) == 0);
+    frame(&cpu);
+    assert(clicked == load);
+    input(0);
+    input(2);
+    frame(&cpu);
+    input(0);
+    input(0x1000);
+    frame(&cpu);
+    assert(clicked == cont);
+    input(0);
+    top = 0x3F5;
+    auto paused = root(top);
+    auto resume = child(paused, "pause_return_button", 3, 620, 280);
+    child(paused, "pause_load_button", 5, 620, 400);
+    input(0);
+    auto pauseHints = frame(&cpu);
+    assert(pauseHints[0] && pauseHints[2] && hide_cursor());
+    assert(input(0x2000) == 0);
+    frame(&cpu);
+    assert(clicked == resume);
+    input(0);
+    top = 0x3F7;
+    auto settings = root(top);
+    auto ret = child(settings, "options_return_button", 2, 650, 200);
+    auto controls = child(settings, "options_controls_button", 8, 650, 500);
+    input(0);
+    assert(frame(&cpu)[6] == -1);
+    auto press = [](uint16_t button) {
+        assert(input(button) == 0);
+        auto result = frame(&cpu);
+        input(0);
+        return result;
+    };
+    press(2);
+    assert(press(0x1000)[6] == 1);
+    assert(press(8)[7] == 105);
+    assert(press(0x2000)[6] == -1);
+    assert(oblivion_pad::profile().values[0] == 100);
+    assert(press(0x4000)[6] == 1);
+    press(8);
+    assert(press(0x1000)[6] == -1);
+    assert(oblivion_pad::Profile::load(oblivion_pad::profile_path()).values[0] == 105);
+    assert(press(0x4000)[7] == 105);
+    press(0x4000);
+    assert(clicked == controls);
+    press(0x2000);
+    assert(clicked == ret);
+    top = 0x3F4;
+    auto wait = root(top);
+    auto waitNow = child(wait, "sleep_button_sleep_wait", 5, 400, 440);
+    auto cancel = child(wait, "sleep_button_cancel", 6, 640, 440);
+    auto marker = child(wait, "sleep_scroll_marker", 11, 560, 390);
+    auto shield = child(wait, "sleep_scroll_disable", 10, 560, 390);
+    input(0);
+    h = frame(&cpu);
+    assert(hide_cursor() && h[0] && h[2] && M32(manager+0x88) == marker);
+    press(8);
+    assert(navigation == 3);
+    press(0x1000);
+    assert(clicked == waitNow);
+    trait(shield, 0xFC9, 2);
+    assert(!frame(&cpu)[0]);
+    press(0x2000);
+    assert(clicked == cancel);
+    top = 0x40E;
+    auto loadMenu = root(top);
+    child(loadMenu, "load_return_button", 1, 510, 750);
+    auto pane = child(loadMenu, "load_list_pane", 9, 530, 330);
+    auto slot = child(pane, "LOADS", 12, 150, 100);
+    trait(slot, list_index, 0);
+    input(0);
+    assert(frame(&cpu)[0] && M32(manager+0x88) == slot);
+    press(0x1000);
+    assert(navigation == 9);
     connected = false;
     assert(frame(&cpu) == Hints{} && !hide_cursor());
     connected = true;
@@ -235,6 +364,7 @@ static void test_menu() {
 }
 
 int main() {
+    assert(mkdtemp(g_save_dir));
     M32(interface_manager) = manager;
     M32(tile_menu_array+4) = menus;
     M16(tile_menu_array+8) = 60;
@@ -242,7 +372,10 @@ int main() {
     M32(0xB06C50) = 1080;
     MF32(0xA68D78) = 960;
     test_target();
+    test_look();
     test_buffs();
     test_menu();
+    std::remove(oblivion_pad::profile_path().c_str());
+    rmdir(g_save_dir);
     puts("Duo HUD, timed benefits and native menu controls passed");
 }

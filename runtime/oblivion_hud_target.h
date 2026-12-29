@@ -21,6 +21,15 @@ inline std::string reticle_verb(unsigned icon) {
     return guest_range(label, 96) ? std::string(GSTR(label), strnlen(GSTR(label), 96)) : std::string{};
 }
 
+inline bool pickup(uint8_t type) {
+    switch (type) {
+    case 0x13: case 0x14: case 0x16: case 0x19: case 0x1A: case 0x1B:
+    case 0x21: case 0x22: case 0x26: case 0x27: case 0x28: case 0x2A:
+        return true;
+    default: return false;
+    }
+}
+
 inline std::string action_text() {
     using namespace oblivion_ui;
     if (!world_input()) return {};
@@ -33,7 +42,8 @@ inline std::string action_text() {
     if (!guest_range(form, 0x18)) return {};
     // The info menu also names enemies during combat. HUDReticle user5
     // switches from the plain crosshair (0) to an interaction icon (>0).
-    float index = number(M32(0xB3B350), user + 5);
+    uint32_t reticle = M32(0xB3B350);
+    float index = number(reticle, user + 5);
     if (index < 1 || index > 255) return {};
     unsigned icon = static_cast<unsigned>(index);
     const uint8_t type = M8(form + 4);
@@ -48,6 +58,9 @@ inline std::string action_text() {
         // targeted for combat. Never offer a generic Activate on an enemy.
         if (icon == 4 || (reference == 0x33 && icon != 7 && icon != 9 && icon != 10 && icon != 11)) return {};
     }
+    // HUDReticle.user1 is the engine's live crime flag, including permission
+    // changes. A red lock or a hostile actor is not an item to steal.
+    if (pickup(type) && number(reticle, user + 1) == 2) return "Steal";
     auto action = string(root, user, 96);
     if (action.find_first_not_of(" \r\n\t") != std::string::npos) return action;
     if (type == 0x17) return "Search";
@@ -60,10 +73,7 @@ inline std::string action_text() {
     case 0x18: return "Open";
     case 0x20: return "Use";
     case 0x23: return "Talk";
-    case 0x13: case 0x14: case 0x16: case 0x19: case 0x1A: case 0x1B:
-    case 0x21: case 0x22: case 0x26: case 0x27: case 0x28: case 0x2A:
-        return "Take";
-    default: return {};
+    default: return pickup(type) ? "Take" : "";
     }
 }
 }

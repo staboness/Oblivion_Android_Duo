@@ -24,10 +24,12 @@ final class GameLaunch {
     static GameLaunch prepare(Context context, SharedPreferences prefs, int[] resolution, File destination) throws IOException {
         String folder = prefs.getString("folder", null);
         if (folder == null) throw new IOException("No game folder selected");
-        File save = new File(folder, "port/save");
+        File game = new File(folder);
+        File save = new File(game, "port/save");
         File iniDir = new File(save, "Documents/My Games/Oblivion");
         if (!iniDir.isDirectory() && !iniDir.mkdirs()) throw new IOException("Cannot create " + iniDir);
-        LauncherSettings.writePrefs(new File(iniDir, "Oblivion.ini"), resolution, prefs);
+        OblivionPlugins.prepare(game, save);
+        LauncherSettings.writePrefs(new File(iniDir, "Oblivion.ini"), resolution, prefs, game);
         int[] aspect = LauncherSettings.ASPECT_V[prefs.getInt("aspect", 0)];
         try (Writer out = new OutputStreamWriter(new FileOutputStream(new File(save, "display.cfg")))) {
             out.write(aspect[0] + " " + aspect[1] + "\n");
@@ -39,9 +41,6 @@ final class GameLaunch {
 
         try (Writer out = new OutputStreamWriter(new FileOutputStream(new File(save, "controller.cfg")))) {
             out.write((prefs.getBoolean("native_pad", true) ? "1" : "0") + "\n");
-        }
-        try (Writer out = new OutputStreamWriter(new FileOutputStream(new File(save, "audio.cfg")))) {
-            out.write((prefs.getBoolean("sound", true) ? "1" : "0") + "\n");
         }
 
         Intent intent = new Intent(context, OblivionActivity.class);

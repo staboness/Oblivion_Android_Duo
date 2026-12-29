@@ -315,8 +315,6 @@ static void init_classes(void) {
 int oblivion_media_create(uint32_t clsid, uint32_t iid, uint32_t *out) {
     if (!clsid || !iid || !out || !guid_eq(clsid, filter_graph_clsid) ||
         M32(iid) != 0x56a868a9 || memcmp(MEM + iid + 4, ds_iid_tail, sizeof ds_iid_tail)) return 0;
-    extern int oblivion_audio_enabled(void);
-    if (!oblivion_audio_enabled()) return 0;
     pthread_once(&class_once, init_classes);
     MediaGraph *g = calloc(1, sizeof *g);
     if (!g) return 0;

@@ -22,13 +22,16 @@ final class HudActionPrompt extends View {
     private final boolean emulator;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path symbol = new Path();
-    private final float[] centres = new float[6];
+    static final int HINTS = 13;
+    private final float[] centres = new float[HINTS];
+    private final GamepadPanel gamepad;
     private String verb = "";
     private int layout;
 
-    HudActionPrompt(OblivionActivity owner) {
+    HudActionPrompt(OblivionActivity owner, ObuiAppearance appearance) {
         super(owner);
         this.owner = owner;
+        gamepad = new GamepadPanel(owner, appearance);
         emulator = owner.getIntent().getBooleanExtra(OblivionActivity.EXTRA_EMULATOR_INPUT, false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setFocusable(false);
@@ -45,7 +48,7 @@ final class HudActionPrompt extends View {
             float v = ready ? values[10 + i] : 0;
             changed |= centres[i] != v;
             centres[i] = v;
-            visible |= v > 0;
+            visible |= v != 0;
         }
         if (!visible) {
             setVisibility(GONE);
@@ -61,6 +64,10 @@ final class HudActionPrompt extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         float w = getWidth(), h = getHeight();
+        if (centres[6] != 0) {
+            gamepad.draw(canvas, w, h, centres, this::badge);
+            if (centres[6] > 0) return;
+        }
         for (int i = 0; i < 3; i++) {
             float x = centres[2*i], y = centres[2*i+1];
             if (x > 0 && y > 0) badge(canvas, i, w*x, h*y, h*.022f);
@@ -77,8 +84,17 @@ final class HudActionPrompt extends View {
         }
         float mid = w*.5f + (emulator ? 0 : radius*1.25f);
         paint.setStyle(Paint.Style.FILL);
+        boolean crime = "Steal".equalsIgnoreCase(verb);
         paint.setColor(IVORY);
         paint.setShadowLayer(size*.13f, 0, size*.055f, Color.BLACK);
+        if (crime) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(size*.075f);
+            paint.setColor(0xFF3D0C08);
+            canvas.drawText(label, mid, cy - (paint.ascent()+paint.descent())*.5f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFFFF5042);
+        }
         canvas.drawText(label, mid, cy - (paint.ascent()+paint.descent())*.5f, paint);
         paint.clearShadowLayer();
         if (!emulator) badge(canvas, 0, mid - width*.5f - radius*1.5f, cy, radius);

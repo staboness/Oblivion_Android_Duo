@@ -1,6 +1,7 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_pad.h"
 #include "oblivion_ui.h"
+#include "oblivion_pad_profile.h"
 #include <SDL2/SDL.h>
 #include <cmath>
 #include <cstdio>
@@ -10,8 +11,7 @@ using namespace oblivion_ui;
 constexpr uint16_t up=0x1, down=0x2, left=0x4, right=0x8, start=0x10, back=0x20;
 constexpr uint16_t l3=0x40, r3=0x80, lb=0x100, rb=0x200, a=0x1000, b=0x2000, xbutton=0x4000, ybutton=0x8000;
 uint32_t held, previous;
-float look_x, look_y;
-int delta_x, delta_y;
+oblivion_pad::Look look;
 Uint32 last_poll;
 bool running;
 int enabled = -1;
@@ -25,7 +25,8 @@ uint32_t action_mask(const OblivionPad &p) {
     set(7, p.buttons & rb); set(8, p.buttons & xbutton); set(9, p.buttons & l3);
     float magnitude = std::hypot(float(p.lx), float(p.ly)) / 32767.f;
     // Hysteresis prevents run/walk flicker around the transition.
-    running = magnitude >= (running ? .60f : .65f);
+    float threshold = oblivion_pad::profile().values[oblivion_pad::Run] * .01f;
+    running = magnitude >= threshold - (running ? .05f : 0.f);
     set(10, running); set(13, p.buttons & ybutton); set(14, p.buttons & r3);
     set(15, p.buttons & b); set(16, p.buttons & back);
     set(18, p.buttons & up); set(19, p.buttons & down); set(20, p.buttons & left); set(21, p.buttons & right);
@@ -67,26 +68,20 @@ extern "C" void __wrap_f_4046A0(CPU *cpu) {
     __real_f_4046A0(cpu);
     previous = held;
     held = 0;
-    delta_x = delta_y = 0;
     Uint32 now = SDL_GetTicks();
     float dt = last_poll ? std::min(.1f, (now - last_poll) / 1000.f) : 0.f;
     last_poll = now;
     OblivionPad pad{};
     if (!oblivion_pad_native_enabled() || oblivion_pad_native_menu() || oblivion_journal_owns_pad()
             || !input_read_oblivion_pad(&pad)) {
-        previous = 0; running = false; look_x = look_y = 0;
+        previous = 0; running = false; look = {};
         return;
     }
     held = action_mask(pad);
-    float fx = pad.rx / 32767.f, fy = pad.ry / 32767.f;
-    float magnitude = std::hypot(fx, fy);
-    if (magnitude > .15f) {
-        float normalized = std::min(1.f, (magnitude - .15f) / .85f);
-        float scale = normalized * normalized * 900.f * dt / magnitude;
-        look_x += fx * scale; look_y += fy * scale;
-    }
-    delta_x = int(look_x); delta_y = int(look_y);
-    look_x -= delta_x; look_y -= delta_y;
+    // Both camera paths apply these live INI settings after reading axes.
+    constexpr uint32_t mouse_gain = 0xB14EE8, mouse_invert = 0xB14F38;
+    look.update(oblivion_pad::profile(), pad.rx / 32767.f, pad.ry / 32767.f,
+                dt, MF32(mouse_gain), M8(mouse_invert) != 0);
 }
 
 extern "C" int oblivion_pad_action(unsigned action, unsigned query) {
@@ -108,8 +103,7 @@ extern "C" void __wrap_f_403190(CPU *cpu) {
     unsigned axis = M32(cpu->r[4]+4);
     __real_f_403190(cpu);
     if (oblivion_pad_native_enabled() && !oblivion_pad_native_menu() && !oblivion_journal_owns_pad()) {
-        if (axis == 1) cpu->r[0] += uint32_t(delta_x);
-        if (axis == 2) cpu->r[0] += uint32_t(delta_y);
+        if (axis == 1 || axis == 2) cpu->r[0] += uint32_t(look.delta[axis - 1]);
     }
 }
 #endif

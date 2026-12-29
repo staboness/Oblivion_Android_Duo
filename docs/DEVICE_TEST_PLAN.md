@@ -2,6 +2,11 @@
 
 Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox controller style), 1920×1080 main display and 1280×960 secondary display. First test: 2026-12-29. The owner confirmed the lower journal and its controller navigation work. Saves can be loaded and created.
 
+## Hardware notes for 0.1.51–0.1.53
+
+- Verified the animated title, logo and controller badge on Duo. The owner confirmed the DLC models loaded. The latest autosave lists the base game and ten official plugins.
+- 0.1.53 installed over 0.1.52. Save checksums matched after the update. The new controller panel, red Steal prompt, native notifications and nested menu controls still need hardware feedback. See [TODO.txt](../TODO.txt).
+
 ## P0 — Native controller input
 
 - [x] Added an independent native gameplay action backend, validated on physical Duo. Physical keyboard/mouse remains independent for desktop and emulator testing; retain the compatibility fallback pending full validation.
@@ -21,7 +26,7 @@ Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox con
 - Direct gameplay actions at the engine's control-query hook, with right-stick look supplied at the camera input query and a 65% run threshold (60% release).
 - Original PC menu compatibility now sends A confirmation, B back, D-pad directional keys and hold-to-move cursor. Existing paused Duo journal ownership remains separate.
 - Controls → Native gamepad actions (experimental) can be disabled to use the previous compatibility backend, which now also supports running.
-- Audio → Enable game audio (experimental) enables the existing DirectSound mixer and can be disabled if a game/audio crash occurs. NorthernUI has **not** been installed or integrated.
+- Audio now starts without a launcher toggle. Use the in-game audio settings.
 
 ## P1 — Audio and missing feedback
 

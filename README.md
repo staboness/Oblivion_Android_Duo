@@ -32,6 +32,8 @@ Use an **arm64 Android device with Android 9 or later and Vulkan 1.1**. The seco
 
 The physical Retroid Pocket Duo preview has working native gameplay controls, walking/running, music and sound effects. The paused journal keeps the native aiming reticle, sneak indicator and target health in the world. The lower HUD shows timed benefits while they last. See the [hardware testing roadmap](docs/DEVICE_TEST_PLAN.md).
 
+When the active plugin list is missing, the launcher creates `port/save/Documents/Oblivion/Plugins.txt` for installed official DLC with the required archives. Existing lists are preserved. **Animated main menu** is independent of **Skip startup videos**.
+
 ## Controls
 
 Default Xbox-style labels are shown below. The journal also has button hints for Switch and PlayStation layouts.
@@ -49,6 +51,8 @@ Default Xbox-style labels are shown below. The journal also has button hints for
 
 In **With pause** mode, use **A** to interact or continue a quest notification. During looting, **X** takes everything when available and **B** exits. Scroll and tap the lower inventory to inspect your belongings. The upper screen handles transfers. Move the right stick to use the pointer again.
 
+In **With pause**, open **Options → Controls** with the native gamepad or press **X** in Options. Adjust with the D-pad or left stick. **A** saves to `port/save/gamepad.cfg`, **B** cancels, **X** opens the original PC controls. In Wait or Sleep use left/right to adjust hours, **A** to confirm and **B** to cancel.
+
 Choose **Duo Settings → Journal mode**:
 - **Without pause** (default): the lower journal stays open during gameplay, with the original HUD on the primary display. Native dialogs and pause menus temporarily prevent journal actions. Enable **Disable native journal** to suppress the game's journal hotkey (including its controller binding and F1–F4 shortcuts).
 - **With pause**: Tab opens the lower journal and displays the character preview on the primary display. The native journal shortcut is required and its disable option is unavailable.
@@ -63,6 +67,7 @@ Run the HUD and journal regression tests from the repository root with Node.js a
 
 ```sh
 node --test tools/test_*.js
+sh tools/test_launcher.sh  # JDK 17 and Android SDK Platform 34
 c++ -std=c++17 -D__ANDROID__ -DGAME_OBLIVION -Iruntime tools/test_duo_hud.cpp \
   runtime/oblivion_hud_effects.cpp runtime/oblivion_menu_input.cpp runtime/oblivion_loot.cpp \
   -o /tmp/test-duo-hud && /tmp/test-duo-hud
