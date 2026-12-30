@@ -3,6 +3,7 @@
 #include "oblivion_journal_policy.h"
 #include "oblivion_cheats.h"
 #include "oblivion_journal_data.h"
+#include "oblivion_menu_stack.h"
 #include "oblivion_loot.h"
 #include "oblivion_journal_map.h"
 #include <SDL2/SDL.h>
@@ -357,7 +358,9 @@ float oblivion_journal_preview_angle() { return preview_angle; }
 
 bool oblivion_journal_hide(uint32_t menu) {
     for (auto id : menu_ids) if (menu == id) return true;
-    return custom_dialog(menu) || menu == magic_popup || menu == 0x3F3 || menu == 0x416;
+    if (custom_dialog(menu))
+        return !oblivion_menu::Stack::read(M32(interface_manager)).parent_service;
+    return menu == magic_popup || menu == 0x3F3 || menu == 0x416;
 }
 
 extern "C" int oblivion_journal_input(const SDL_Event *event) {

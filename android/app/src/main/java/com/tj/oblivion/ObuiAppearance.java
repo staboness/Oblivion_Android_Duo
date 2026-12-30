@@ -104,6 +104,17 @@ final class ObuiAppearance {
         return box;
     }
 
+    Drawable focusRing(Context context) {
+        GradientDrawable outer = rounded(context, Color.TRANSPARENT);
+        outer.setStroke(dp(context, 3), color(context, R.color.launcher_accent));
+        GradientDrawable inner = rounded(context, Color.TRANSPARENT);
+        inner.setStroke(dp(context, 1), paper(context));
+        LayerDrawable ring = new LayerDrawable(new Drawable[]{outer, inner});
+        int inset = dp(context, 3);
+        ring.setLayerInset(1, inset, inset, inset, inset);
+        return ring;
+    }
+
     Drawable spinner(Context context) {
         Drawable arrow = context.getDrawable(R.drawable.launcher_dropdown_arrow).mutate();
         arrow.setTint(token(context, "heading", R.color.launcher_accent));

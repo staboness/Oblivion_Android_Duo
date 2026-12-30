@@ -12,9 +12,10 @@ import android.widget.FrameLayout;
 /** Draw-only primary-display layer. The game still owns all labels and hit areas. */
 final class HudActionPrompt extends View {
     private static final int SWITCH = 2, PLAYSTATION = 3;
-    private static final String[] XBOX_KEYS = {"A", "B", "X"};
-    private static final String[] SWITCH_KEYS = {"B", "A", "Y"};
-    private static final int[] ENAMEL = {0xFF265431, 0xFF8A3227, 0xFF244D76};
+    private static final String[] XBOX_KEYS = {"A", "B", "X", "LB", "RB", "Y"};
+    private static final String[] SWITCH_KEYS = {"B", "A", "Y", "L", "R", "X"};
+    private static final int INK_BUTTON = 0xFF39312B;
+    private static final int[] ENAMEL = {0xFF265431, 0xFF8A3227, 0xFF244D76, INK_BUTTON, INK_BUTTON, 0xFF91621C};
     private static final int INK = 0xFF2A170B, IVORY = 0xFFFFF1CC;
     private static final Typeface SERIF = Typeface.create(Typeface.SERIF, Typeface.BOLD);
 
@@ -22,7 +23,9 @@ final class HudActionPrompt extends View {
     private final boolean emulator;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path symbol = new Path();
-    static final int HINTS = 13;
+    // Three pairs of menu centres, seven editor values, LB/RB/Y, viewport LTRB, reticle X and bottom.
+    private static final int VIEWPORT = 19, RETICLE = VIEWPORT + 4;
+    static final int HINTS = RETICLE + 2;
     private final float[] centres = new float[HINTS];
     private final GamepadPanel gamepad;
     private String verb = "";
@@ -48,7 +51,7 @@ final class HudActionPrompt extends View {
             float v = ready ? values[10 + i] : 0;
             changed |= centres[i] != v;
             centres[i] = v;
-            visible |= v != 0;
+            visible |= i < VIEWPORT && v != 0;
         }
         if (!visible) {
             setVisibility(GONE);
@@ -63,17 +66,31 @@ final class HudActionPrompt extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        float w = getWidth(), h = getHeight();
-        if (centres[6] != 0) {
-            gamepad.draw(canvas, w, h, centres, this::badge);
-            if (centres[6] > 0) return;
+        if (centres[6] > 0) {
+            gamepad.draw(canvas, getWidth(), getHeight(), centres, this::badge);
+            return;
         }
-        for (int i = 0; i < 3; i++) {
-            float x = centres[2*i], y = centres[2*i+1];
-            if (x > 0 && y > 0) badge(canvas, i, w*x, h*y, h*.022f);
+        float left = centres[VIEWPORT] * getWidth(), top = centres[VIEWPORT+1] * getHeight();
+        float w = centres[VIEWPORT+2] * getWidth() - left;
+        float h = centres[VIEWPORT+3] * getHeight() - top;
+        if (!(w > 0 && h > 0)) return;
+        int saved = canvas.save();
+        canvas.translate(left, top);
+        canvas.clipRect(0, 0, w, h);
+        for (int i = 0; i < XBOX_KEYS.length; i++) {
+            int offset = 2*i + (i >= 3 ? 7 : 0);
+            float x = centres[offset], y = centres[offset + 1];
+            if (x == 0 || y <= 0) continue;
+            if (i == 3 || i == 4) shoulder(canvas, i, w*Math.abs(x), h*y, h*.022f, x < 0);
+            else badge(canvas, i, w*x, h*y, h*.022f);
         }
-        if (verb.isEmpty()) return;
-        float radius = h*.025f, size = h*.04f, cy = h*.608f;
+        if (!verb.isEmpty()) drawAction(canvas, w, h);
+        canvas.restoreToCount(saved);
+    }
+
+    private void drawAction(Canvas canvas, float w, float h) {
+        float radius = h*.025f, size = h*.04f;
+        float cy = h * (centres[RETICLE+1] + .011f) + radius;
         paint.setTextSize(size);
         paint.setTypeface(SERIF);
         String label = emulator ? "Space  " + verb : verb;
@@ -82,7 +99,7 @@ final class HudActionPrompt extends View {
             paint.setTextSize(size*.82f*w/width);
             width = paint.measureText(label);
         }
-        float mid = w*.5f + (emulator ? 0 : radius*1.25f);
+        float mid = w*centres[RETICLE] + (emulator ? 0 : radius*1.25f);
         paint.setStyle(Paint.Style.FILL);
         boolean crime = "Steal".equalsIgnoreCase(verb);
         paint.setColor(IVORY);
@@ -100,13 +117,30 @@ final class HudActionPrompt extends View {
         if (!emulator) badge(canvas, 0, mid - width*.5f - radius*1.5f, cy, radius);
     }
 
+    private void shoulder(Canvas canvas, int slot, float x, float y, float r, boolean current) {
+        float half = 1.65f * r;
+        String label = layout == PLAYSTATION ? (slot == 3 ? "L1" : "R1")
+                : (layout == SWITCH ? SWITCH_KEYS : XBOX_KEYS)[slot];
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(INK);
+        canvas.drawRoundRect(x-half, y-r, x+half, y+r, .55f*r, .55f*r, paint);
+        paint.setColor(current ? 0xFFAA9270 : 0xFFF2D398);
+        canvas.drawRoundRect(x-half+.09f*r, y-.91f*r, x+half-.09f*r, y+.91f*r, .48f*r, .48f*r, paint);
+        paint.setColor(INK_BUTTON);
+        canvas.drawRoundRect(x-half+.2f*r, y-.8f*r, x+half-.2f*r, y+.8f*r, .4f*r, .4f*r, paint);
+        paint.setColor(current ? 0xFFB7A58B : IVORY);
+        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTextSize(r*1.14f);
+        canvas.drawText(label, x, y - (paint.ascent()+paint.descent())*.5f, paint);
+    }
+
     private void badge(Canvas canvas, int slot, float x, float y, float r) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(INK);
         canvas.drawCircle(x, y, r, paint);
         paint.setColor(0xFFF2D398);
         canvas.drawCircle(x, y, r*.92f, paint);
-        paint.setColor(layout == SWITCH || layout == PLAYSTATION ? 0xFF39312B : ENAMEL[slot]);
+        paint.setColor(layout == SWITCH || layout == PLAYSTATION ? INK_BUTTON : ENAMEL[slot]);
         canvas.drawCircle(x, y, r*.82f, paint);
         paint.setColor(0x20FFFFFF);
         canvas.drawOval(x-r*.58f, y-r*.72f, x+r*.58f, y-r*.15f, paint);
@@ -124,7 +158,15 @@ final class HudActionPrompt extends View {
                 symbol.lineTo(x+a, y-a);
                 canvas.drawPath(symbol, paint);
             } else if (slot == 1) canvas.drawCircle(x, y, r*.51f, paint);
-            else canvas.drawRect(x-a, y-a, x+a, y+a, paint);
+            else if (slot == 2) canvas.drawRect(x-a, y-a, x+a, y+a, paint);
+            else {
+                symbol.rewind();
+                symbol.moveTo(x, y-r*.55f);
+                symbol.lineTo(x+r*.55f, y+a);
+                symbol.lineTo(x-r*.55f, y+a);
+                symbol.close();
+                canvas.drawPath(symbol, paint);
+            }
             paint.setStyle(Paint.Style.FILL);
         } else {
             paint.setTypeface(Typeface.DEFAULT_BOLD);

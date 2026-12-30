@@ -2,17 +2,57 @@
 
 Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox controller style), 1920×1080 main display and 1280×960 secondary display. First test: 2026-12-29. The owner confirmed the lower journal and its controller navigation work. Saves can be loaded and created.
 
+## Duo 0.1.59 — pending device checks
+
+The signed debug build installed over 0.1.58 on the Retroid Pocket Duo. The launcher opened. Save hashes and sampled launcher preferences matched across the update.
+
+Host fixtures cover A/B/X positions and button dispatch at 4:3 and 16:9, pin movement, one lift per upward flick, cursor restoration and hiding the pointer before the first frame. The timing of an actual lock still needs a device check.
+
+- [ ] 54 — Select a pin with the left stick or D-pad, flick up and press A to set it. Check A follows the pin. Try X for Auto Attempt and B for Exit. Holding B should leave the journal closed.
+- [ ] 55 — Open dialogue and a container. Watch the first frame for a cursor flash and verify deliberate pointer movement still works.
+- [ ] 56 — Toggle NoClip twice in Arcane Tools. Verify collision, ON/OFF and the state after reloading.
+- [ ] 57 — Move inventory focus across rows in both themes and Duo modes. Check the glass edge, text, equipped and stolen markers and touch selection.
+
+## Duo builds 0.1.54–0.1.58 (2026-12-30)
+
+- **0.1.54** — Prompt positions use the fitted game viewport and measured labels. Controls is the only entry to the gamepad panel. The owner confirmed aspect-ratio placement in the menus tested before 0.1.58.
+- **0.1.55** — Main display modes, graphics presets and controller focus in the launcher. Emulator input is detected automatically.
+- **0.1.56** — The owner confirmed the Duo version is visible in the game's main menu.
+- **0.1.57** — Crime prompts cover pickpocketing as well as owned objects. The launcher highlights the selected dropdown row. Both changes still need owner verification.
+- **0.1.58** — The signed debug build installed over 0.1.57. Save hashes and the sampled launcher settings matched across the update. The game activity opened on the Duo in With pause mode. All in-game testing is manual for this build.
+
+The host tests use synthetic tiles and record input dispatches. They cover book boundaries, barter and loot separation, hidden and stale targets, held buttons, nested dialogs, service pickers, the four persuasion directions and cursor restoration. They cannot validate the original game's animations, scrolling, transaction results or NPC reactions.
+
+### Owner checks for 0.1.58
+
+Use the original upper-screen menus. Check prompts against label positions at 4:3 and 16:9. Start with Xbox controls. Check the equivalent shoulder and face-button labels on other layouts when available.
+
+- [x] Owner confirmed red Steal, book controls, buying and selling, Haggle, switching trade inventories, repair, enchanting, nested menus and persuasion.
+- [ ] Check the distance between the reticle and the interaction prompt.
+- [ ] Advance a line, choose a topic and navigate to the service icons. Check that Goodbye is unavailable in mandatory dialogue.
+- [ ] Test quantity cancellation, holding A during a transaction, loot inventory switching, recharge, training, spell purchase and name entry separately.
+
 ## Hardware notes for 0.1.51–0.1.53
 
 - Verified the animated title, logo and controller badge on Duo. The owner confirmed the DLC models loaded. The latest autosave lists the base game and ten official plugins.
-- 0.1.53 installed over 0.1.52. Save checksums matched after the update. The new controller panel, red Steal prompt, native notifications and nested menu controls still need hardware feedback. See [TODO.txt](../TODO.txt).
+- 0.1.53 installed over 0.1.52. Save checksums matched after the update.
+### Owner feedback on 0.1.53 (2026-12-30)
+
+- [x] The pointer disappears in the main and pause menus. Controls opens the gamepad panel and keeps its settings. The character preview looks correct at 4:3.
+- [x] The experimental audio switch is gone. Music and sound effects play.
+- [x] Manual save, autosave and load notifications appear on the upper screen.
+- [x] Controller navigation and prompts work in nested Options, Load and Save menus. The buttons work in Wait and Sleep.
+- [ ] Verify a regular gameplay notification separately from saving and loading.
+- [x] The owner confirmed the revised general prompt placement. The new service menus and the theft prompt have separate checks above.
+- [ ] Reproduce the red theft hand with a Take prompt while sneaking near an NPC. Expect red Steal for the owned item.
+- [ ] Check that changing the upper display aspect ratio leaves the lower world map aligned. See [TODO.txt](../TODO.txt).
 
 ## P0 — Native controller input
 
 - [x] Added an independent native gameplay action backend, validated on physical Duo. Physical keyboard/mouse remains independent for desktop and emulator testing; retain the compatibility fallback pending full validation.
 - [x] Reviewed [NorthernUI](https://github.com/DavidJCobb/NorthernUI) as a reference for menu navigation, controller prompts and pointer visibility. Duo uses its own SDL and native menu integration. No mod DLL or artwork is included.
 - [x] Running and controller buttons confirmed on physical Duo in 0.1.42; retain the independent native gameplay action path. Verify all remaining layouts and dialogue navigation.
-- [ ] Native main menu, pause menu, inventory when single-screen, message boxes and dialogue: D-pad navigation, A confirm, B back, no virtual mouse required. RT currently confirms by mouse click on native menus; Duo journal navigation already works.
+- [ ] Verify D-pad navigation, A confirm and B back without using the pointer in single-screen inventory, multi-choice message boxes and dialogue.
 - [ ] Prevent double input or leaked actions when the paused Duo journal owns the controller. Check Xbox and Retro controller styles, live and paused Duo journal, and single-screen mode. Keep button hints matched to the actual input layout.
 
 ### 0.1.50 hardware preview
@@ -42,7 +82,7 @@ Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox con
 
 ## P2 — Dialogue presentation
 
-- [ ] Design a Duo conversation panel showing live dialogue topics and available responses, with gamepad and touch confirmation/back. Keep the world/character view on the upper screen and integrate with OBUI theme tokens.
+- [ ] Keep the original dialogue on the upper screen. Check controller focus, A on the current choice and B when the game allows Goodbye. Keep the lower screen unchanged during dialogue.
 - [ ] Verify ordinary dialogue, persuasion, barter and exit transitions; preserve original one-screen behavior and native confirmations where appropriate.
 
 ## P3 — Performance and memory

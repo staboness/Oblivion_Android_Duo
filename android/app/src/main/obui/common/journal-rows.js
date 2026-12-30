@@ -96,6 +96,7 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
       data.forEach((value, index) => {
         const line = rowButton(index);
         line.className = columns.length ? 'journal-row journal-row-columns' : 'journal-row';
+        if (state.section === 1) line.classList.add('journal-item');
         if (value.equipped) line.classList.add('equipped');
         const title = document.createElement('span');
         title.className = 'journal-row-title';

@@ -1,5 +1,6 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_journal_data.h"
+#include "oblivion_menu_stack.h"
 #include <cstdio>
 #include <unordered_map>
 
@@ -15,19 +16,12 @@ MenuState current_menu(bool include_fade) {
     MenuState state;
     state.manager = M32(interface_manager);
     if (!guest_range(state.manager, 0x134)) return state;
-    int top = 0;
-    bool journal = false;
-    for (unsigned i = 0; i < 10; ++i) {
-        uint32_t entry = M32(state.manager + 0xE0 + i * 4);
-        if (!entry) break;
-        top = static_cast<int>(entry);
-        journal |= entry == 1;
-    }
+    auto stack = oblivion_menu::Stack::read(state.manager);
     // The engine pops the journal before fading its tiles out. Only the 2D
     // cull pass follows that transition. Input and the lower HUD close now.
     constexpr uint8_t fading_to_game = 4;
-    if (!journal && !(include_fade && !top && M8(state.manager + 8) == fading_to_game)) return state;
-    if (top != 1) state.modal = top;
+    if (!stack.journal && !(include_fade && !stack.top && M8(state.manager + 8) == fading_to_game)) return state;
+    state.modal = stack.journal_modal();
 
     float tab = number(menu_tile(0x3EC), user + 4, 1);
     int preferred = static_cast<int>(std::clamp(tab, 1.f, 4.f)) - 1;

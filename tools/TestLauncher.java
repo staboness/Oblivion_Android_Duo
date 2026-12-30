@@ -77,12 +77,37 @@ public final class TestLauncher {
         assert lines.contains("sMainMenuMovie=Map loop.bik") && lines.contains("sCustom=keep");
     }
 
+    private static void graphics(Path game) throws IOException {
+        int[] panel = {1920, 1080};
+        assert LauncherSettings.aspects(panel)[LauncherSettings.SCREEN].equals("Auto (16:9)");
+        int[][] wide = LauncherSettings.modes(panel, LauncherSettings.SCREEN);
+        int[][] narrow = LauncherSettings.modes(panel, 2);
+        assert wide[0][0] == 1920 && wide[0][1] == 1080;
+        assert narrow[0][0] == 1440 && narrow[0][1] == 1080;
+        assert narrow[LauncherSettings.matchMode(narrow, 540)][0] == 720;
+        assert wide[LauncherSettings.matchMode(wide, 540)][0] == 960;
+        assert LauncherSettings.matchMode(narrow, 0) == 0;
+        assert LauncherSettings.modes(new int[]{2160, 1080}, LauncherSettings.SCREEN)[0][0] == 2160;
+        assert GraphicsPreset.recommended(8L << 30, 1280, 720) == GraphicsPreset.HIGH;
+        assert GraphicsPreset.recommended(2L << 30, 1920, 1080) == GraphicsPreset.VERY_LOW;
+        List<String> ini = settings(game, Map.of("distant", false, "aa", 2, "bloom", true));
+        assert ini.containsAll(List.of("bDisplayLODLand=0", "bDisplayLODBuildings=0", "bDisplayLODTrees=0",
+                "iMultiSample=4", "bUseBlurShader=1", "bDoHighDynamicRange=0"));
+        ini = settings(game, Map.of("land", false, "buildings", true, "trees", false, "aa", 2,
+                "effect", 2, "bloom", true));
+        assert ini.containsAll(List.of("bDisplayLODLand=0", "bDisplayLODBuildings=1", "bDisplayLODTrees=0",
+                "iMultiSample=0", "bUseBlurShader=0", "bDoHighDynamicRange=1"));
+        ini = settings(game, Map.of("hdr", true, "effect", 0, "aa", 1));
+        assert ini.containsAll(List.of("iMultiSample=2", "bUseBlurShader=0", "bDoHighDynamicRange=0"));
+    }
+
     public static void main(String[] args) throws IOException {
         if (!TestLauncher.class.desiredAssertionStatus()) throw new IllegalStateException("Use -ea");
         Path game = Files.createDirectory(Path.of(args[0], "game"));
         Path data = Files.createDirectory(game.resolve("DATA"));
         plugins(game, data);
         movies(game, data);
-        System.out.println("DLC discovery, custom plugin lists and menu movies passed");
+        graphics(game);
+        System.out.println("DLC discovery, plugin lists, movies, display modes and graphics passed");
     }
 }

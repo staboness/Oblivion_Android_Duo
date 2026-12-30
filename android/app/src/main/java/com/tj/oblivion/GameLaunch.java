@@ -3,6 +3,7 @@ package com.tj.oblivion;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -30,7 +31,7 @@ final class GameLaunch {
         if (!iniDir.isDirectory() && !iniDir.mkdirs()) throw new IOException("Cannot create " + iniDir);
         OblivionPlugins.prepare(game, save);
         LauncherSettings.writePrefs(new File(iniDir, "Oblivion.ini"), resolution, prefs, game);
-        int[] aspect = LauncherSettings.ASPECT_V[prefs.getInt("aspect", 0)];
+        int[] aspect = LauncherSettings.ASPECT_V[prefs.getInt("aspect", LauncherSettings.SCREEN)];
         try (Writer out = new OutputStreamWriter(new FileOutputStream(new File(save, "display.cfg")))) {
             out.write(aspect[0] + " " + aspect[1] + "\n");
         }
@@ -45,7 +46,9 @@ final class GameLaunch {
 
         Intent intent = new Intent(context, OblivionActivity.class);
         intent.putExtra("game", folder);
-        intent.putExtra(OblivionActivity.EXTRA_EMULATOR_INPUT, prefs.getBoolean(OblivionActivity.EXTRA_EMULATOR_INPUT, false));
+        // A stale emulator preference must not take over a physical controller.
+        intent.putExtra(OblivionActivity.EXTRA_EMULATOR_INPUT,
+                "ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE));
         intent.putExtra(OblivionActivity.EXTRA_DUAL_SCREEN, prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, true));
         intent.putExtra(OblivionActivity.EXTRA_JOURNAL_MODE, prefs.getInt(OblivionActivity.EXTRA_JOURNAL_MODE, DuoJournalMode.LIVE.id));
         intent.putExtra(OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL, prefs.getBoolean(OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL, false));

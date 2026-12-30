@@ -35,7 +35,7 @@ import java.util.concurrent.Executors;
 /** A trusted sheet above the journal. OBUI can ask to open it, but cannot execute actions. */
 final class CheatMenu {
     private static final int GOD = 1, HEALTH = 2, MAGICKA = 3, FATIGUE = 4,
-            RECHARGE = 5, REPAIR = 6;
+            RECHARGE = 5, REPAIR = 6, NO_CLIP = 11;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private final Context context;
     private final WebView web;
@@ -45,7 +45,7 @@ final class CheatMenu {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private LinearLayout sheet;
     private TextView message;
-    private Button god;
+    private Button god, clipping;
     private CheatCatalog catalog;
     private String order, success;
     private boolean loading, browsing, items;
@@ -94,7 +94,7 @@ final class CheatMenu {
         hideKeyboard();
         if (sheet.getParent() instanceof ViewGroup) ((ViewGroup) sheet.getParent()).removeView(sheet);
         sheet = null;
-        god = null;
+        god = clipping = null;
         message = null;
         success = null;
     }
@@ -136,7 +136,7 @@ final class CheatMenu {
         ++revision;
         hideKeyboard();
         sheet.removeAllViews();
-        god = null;
+        god = clipping = null;
         LinearLayout row = row();
         row.addView(button("‹ Back", this::back), dp(76), dp(38));
         TextView heading = label(title, 22, accent);
@@ -161,6 +161,7 @@ final class CheatMenu {
         scroll.addView(body);
         sheet.addView(scroll, remaining());
         god = action(body, godLabel(), () -> run(GOD, 0, 0, null, "God Mode toggled"));
+        clipping = action(body, clipLabel(), () -> run(NO_CLIP, 0, 0, null, "NoClip toggled"));
         action(body, "Restore Health", () -> run(HEALTH, 0, 0, null, "Health restored"));
         action(body, "Restore Magicka", () -> run(MAGICKA, 0, 0, null, "Magicka restored"));
         action(body, "Restore Fatigue", () -> run(FATIGUE, 0, 0, null, "Fatigue restored"));
@@ -189,9 +190,12 @@ final class CheatMenu {
 
     private String godLabel() { return "God Mode     " + (godMode() ? "ON" : "OFF"); }
 
+    private String clipLabel() { return "NoClip     " + (noClip() ? "ON" : "OFF"); }
+
     void poll() {
         if (!visible()) return;
         if (god != null && !godLabel().contentEquals(god.getText())) god.setText(godLabel());
+        if (clipping != null && !clipLabel().contentEquals(clipping.getText())) clipping.setText(clipLabel());
         if (success == null) return;
         int code = status();
         if (code == 0) return;
@@ -397,5 +401,6 @@ final class CheatMenu {
     private static native byte[] loadedFiles();
     private static native boolean submit(int action, int id, int amount, String editor, int x, int y);
     private static native boolean godMode();
+    private static native boolean noClip();
     private static native int status();
 }

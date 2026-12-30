@@ -5,6 +5,8 @@
 #include "oblivion_journal_policy.h"
 #include "oblivion_loot.h"
 #include "oblivion_menu_input.h"
+#include "oblivion_prompt_layout.h"
+#include "oblivion_service_menus.h"
 #include "oblivion_pad.h"
 #include "oblivion_pad_profile.h"
 #include <cassert>
@@ -17,7 +19,13 @@ uint8_t *MEM = memory;
 char g_save_dir[1024] = "/tmp/oblivion-duo-menu-XXXXXX";
 static constexpr uint32_t manager = 0x20000, menus = 0x21000;
 static uint32_t cursor = 0x30000, clicked, clicks, navigation;
+static unsigned click_slot, flicks;
+extern "C" void input_mouse_add(float dx, float dy) {
+    assert(dx == 0 && dy < -3);
+    ++flicks;
+}
 static bool connected = true;
+static std::vector<uint32_t> responses;
 static CPU cpu{};
 static journal_policy::Mode mode_now = journal_policy::Mode::Paused;
 
@@ -30,7 +38,13 @@ extern "C" int oblivion_journal_owns_pad() { return 0; }
 extern "C" uint32_t rt_invoke(CPU *c, uint32_t function, int count, const uint32_t *args) {
     assert(c->r[1] == manager);
     if (function == 0x57F9F0) {
-        assert(count == 3 && args[1] == 0xFDD);
+        assert(count == 3);
+        if (args[1] == 0xFE1) {
+            clicked = args[0];
+            ++clicks;
+            return 0;
+        }
+        assert(args[1] == 0xFDD);
         M32(manager + 0x88) = args[0];
         return 0;
     }
@@ -42,9 +56,10 @@ WeaponCharge oblivion_weapon_charge(uint32_t, bool) { return {}; }
 namespace oblivion_journal {
 std::string item_kind(uint32_t) { return {}; }
 int tile_id(uint32_t t) { return int(number(t, id, -1)); }
-std::vector<uint32_t> dialog_buttons(const MenuState &) { return {}; }
+std::vector<uint32_t> dialog_buttons(const MenuState &) { return responses; }
 void call_tile(CPU *, uint32_t, uint32_t tile, unsigned slot, int) {
-    assert(slot == 3);
+    assert(slot == 3 || (slot == 2 && M32(manager+0xE0) == oblivion_menu::lockpick));
+    click_slot = slot;
     clicked = tile;
     ++clicks;
 }
@@ -113,6 +128,17 @@ static void test_target() {
     assert(action_text() == "Loot");
     M8(ref+4) = 0x32;
     M8(base+4) = 0x23;
+    // The same hand/Take action is used on a live actor while sneaking.
+    // The crime flag changes independently of the object type and caption.
+    auto takeSetting = M32(0xB39A64) = alloc();
+    str(takeSetting, "Take");
+    M32(ref+0xB0) = 0;
+    trait(reticle, user+5, 1);
+    trait(reticle, user+1, 2);
+    assert(action_text() == "Steal");
+    trait(reticle, user+5, 7);
+    assert(action_text() == "Talk");
+    trait(reticle, user+5, 1);
     M32(ref+0xB0) = 1;
     assert(action_text() == "Loot");
     trait(reticle, user+5, 0);
@@ -121,6 +147,7 @@ static void test_target() {
     M8(base+4) = 0x17;
     trait(reticle, user+5, 2);
     assert(action_text() == "Search");
+    trait(reticle, user+1, 1);
     M8(base+4) = 0x21;
     trait(reticle, user+5, 1);
     assert(action_text() == "Take");
@@ -128,6 +155,12 @@ static void test_target() {
     assert(action_text() == "Steal");
     trait(reticle, user+1, 1);
     assert(action_text() == "Take");
+    trait(reticle, user+1, 2);
+    // A red hand should not depend on the language of the original verb.
+    str(takeSetting, "Prendre");
+    assert(action_text() == "Steal");
+    trait(reticle, user+1, 1);
+    assert(action_text() == "Prendre");
     trait(reticle, user+1, 2);
     M8(base+4) = 0x18;
     trait(reticle, user+5, 8);
@@ -198,8 +231,33 @@ static void test_buffs() {
     assert(positive_effects(player) == "[]");
 }
 
+static void test_prompt_layout() {
+    using namespace oblivion_prompt;
+    for (auto size : {std::pair{720,540}, {1440,1080}, {1280,720}, {1920,1080}, {2520,1080}}) {
+        M32(0xB06C4C) = size.first;
+        M32(0xB06C50) = size.second;
+        auto [w, h] = Canvas::current();
+        assert(std::abs(w / h - float(size.first)/size.second) < .001f);
+        auto reticle = root(oblivion_hud::hud_reticle);
+        trait(reticle, locus, 2);
+        trait(reticle, x, w * .45f);
+        trait(reticle, y, h * .5f);
+        auto eye = child(reticle, "hudreticle_sneak", 0, -30, -25);
+        trait(eye, height, 64);
+        float cx, edge;
+        reticle_anchor(reticle, cx, edge);
+        assert(std::abs(cx - .45f) < .001f && std::abs(edge * h - h*.5f - 39) < .01f);
+        trait(eye, visible, 1);
+        reticle_anchor(reticle, cx, edge);
+        assert(std::abs(edge * h - h*.5f - 19) < .01f);
+    }
+    M32(0xB06C4C) = 1920;
+    M32(0xB06C50) = 1080;
+}
+
 static void test_menu() {
     using namespace oblivion_menu;
+    test_prompt_layout();
     auto &top = M32(manager+0xE0);
     top = 0x3F0;
     auto loot = root(top), menu = menu_object(loot);
@@ -242,7 +300,8 @@ static void test_menu() {
     input(0);
     top = 0x3F0;
     M8(menu+0x61) = 1;
-    assert(frame(&cpu) == Hints{} && input(0x2000) == 0x2000); // trade
+    assert(!oblivion_journal::loot_menu()); // trade must stay off the lower inventory
+    assert(frame(&cpu)[2] && !frame(&cpu)[4]);
     input(0);
     top = 0x3F3;
     auto quest = root(top);
@@ -270,12 +329,15 @@ static void test_menu() {
     top = 0x414;
     auto mainMenu = root(top);
     auto cont = child(mainMenu, "main_continue", 2, 200, 725);
+    trait(cont, oblivion_prompt::locus, 2);
+    auto label = child(cont, "button_text", 0, 10, 13);
+    trait(label, width, 84);
     auto start = child(mainMenu, "main_new", 3, 380, 725);
     auto load = child(mainMenu, "main_load", 4, 540, 725);
     trait(start, visible, 1);
     input(0);
     auto first = frame(&cpu);
-    assert(first[0] > 0 && first[1]*960 < 725 && hide_cursor());
+    assert(std::abs(first[0]*1280 - 252) < .01f && first[1]*960 < 725 && hide_cursor());
     assert(input(8) == 0);
     assert(frame(&cpu)[0] > first[0]);
     input(0);
@@ -293,10 +355,16 @@ static void test_menu() {
     top = 0x3F5;
     auto paused = root(top);
     auto resume = child(paused, "pause_return_button", 3, 620, 280);
+    trait(resume, oblivion_prompt::locus, 2);
+    auto caption = child(resume, "button_text", 0, 62, 0);
+    trait(caption, oblivion_prompt::justify, 2);
+    trait(caption, width, 60);
     child(paused, "pause_load_button", 5, 620, 400);
     input(0);
     auto pauseHints = frame(&cpu);
     assert(pauseHints[0] && pauseHints[2] && hide_cursor());
+    assert(std::abs(pauseHints[0]*1280 - (652 - 28.8f)) < .01f);
+    assert(std::abs(pauseHints[2]*1280 - (712 + 28.8f)) < .01f);
     assert(input(0x2000) == 0);
     frame(&cpu);
     assert(clicked == resume);
@@ -306,7 +374,9 @@ static void test_menu() {
     auto ret = child(settings, "options_return_button", 2, 650, 200);
     auto controls = child(settings, "options_controls_button", 8, 650, 500);
     input(0);
-    assert(frame(&cpu)[6] == -1);
+    assert(frame(&cpu)[6] == 0);
+    assert(input(0x4000) == 0x4000 && frame(&cpu)[6] == 0);
+    input(0);
     auto press = [](uint16_t button) {
         assert(input(button) == 0);
         auto result = frame(&cpu);
@@ -316,13 +386,13 @@ static void test_menu() {
     press(2);
     assert(press(0x1000)[6] == 1);
     assert(press(8)[7] == 105);
-    assert(press(0x2000)[6] == -1);
+    assert(press(0x2000)[6] == 0);
     assert(oblivion_pad::profile().values[0] == 100);
-    assert(press(0x4000)[6] == 1);
+    assert(press(0x1000)[6] == 1);
     press(8);
-    assert(press(0x1000)[6] == -1);
+    assert(press(0x1000)[6] == 0);
     assert(oblivion_pad::Profile::load(oblivion_pad::profile_path()).values[0] == 105);
-    assert(press(0x4000)[7] == 105);
+    assert(press(0x1000)[7] == 105);
     press(0x4000);
     assert(clicked == controls);
     press(0x2000);
@@ -363,6 +433,8 @@ static void test_menu() {
     }
 }
 
+#include "test_duo_services.h"
+
 int main() {
     assert(mkdtemp(g_save_dir));
     M32(interface_manager) = manager;
@@ -375,6 +447,7 @@ int main() {
     test_look();
     test_buffs();
     test_menu();
+    test_services();
     std::remove(oblivion_pad::profile_path().c_str());
     rmdir(g_save_dir);
     puts("Duo HUD, timed benefits and native menu controls passed");

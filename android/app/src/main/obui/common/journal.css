@@ -288,7 +288,29 @@
 .journal-columns span { color: var(--muted); font-size: clamp(8px, 1.8vw, 11px); text-align: right; white-space: nowrap; overflow-wrap: normal; }
 .journal-columns span:first-child { text-align: left; }
 .journal-row-columns > small { font-variant-numeric: tabular-nums; white-space: normal; }
-#duo-journal .focused:not([aria-current="true"]):not(.inspected) { outline: 1px dashed var(--accent); outline-offset: -2px; }
+#duo-journal .focused:not(.journal-item):not([aria-current="true"]):not(.inspected) { outline: 1px dashed var(--accent); outline-offset: -2px; }
+/* A fixed meniscus and a soft inner reflection. No filter on the text,
+   no layout shift, and the equipped diamond keeps its own layer. */
+#duo-journal .journal-row.journal-item:is(.focused, :focus-visible) {
+  outline: none;
+}
+.journal-item:is(.focused, :focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 1px 2px;
+  pointer-events: none;
+  border-radius: 6px;
+  border: 1px solid var(--glass-rim);
+  background:
+    linear-gradient(105deg, transparent 6%, #fff8df18 21%, transparent 36%),
+    linear-gradient(180deg, #fffde75c 0, #fff5d71c 13%, #fff9e50b 42%, transparent 49%, #6a350408 84%, #ffebac28);
+  box-shadow:
+    inset 0 1px 1px #fffce7bd,
+    inset 0 -1px 1px #fff3cc85,
+    inset 0 0 8px var(--selection-glow, var(--journal-wash)),
+    0 1px 2px var(--journal-shadow),
+    0 0 5px var(--selection-glow, var(--journal-wash));
+}
 .journal-item-icon { position: relative; display: inline-flex; flex: none; }
 .journal-item-icon .journal-stolen-icon {
   position: absolute; width: 18px; height: 12px; object-fit: contain; bottom: -1px; left: -3px;

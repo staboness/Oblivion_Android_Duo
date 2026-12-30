@@ -20,8 +20,17 @@ final class LauncherSettings {
 
     // Aspect ratio of the picture. Very wide phones (20:9 and up) show the game
     // at 16:9 or so with black bars instead of stretching its UI to the edges.
-    static final String[] ASPECTS = {"16:9", "16:10", "4:3", "21:9", "Screen"};
+    static final int SCREEN = 4;
+    private static final String[] ASPECTS = {"16:9", "16:10", "4:3", "21:9", "Auto"};
     static final int[][] ASPECT_V = {{16, 9}, {16, 10}, {4, 3}, {21, 9}, {0, 0}};
+
+    static String[] aspects(int[] screen) {
+        int a = screen[0], b = screen[1];
+        while (b > 0) { int remainder = a % b; a = b; b = remainder; }
+        String[] result = ASPECTS.clone();
+        if (a > 0) result[SCREEN] = "Auto (" + screen[0]/a + ":" + screen[1]/a + ")";
+        return result;
+    }
 
     // Must match bridge_scaled_mode in runtime/d3d9_bridge.cpp: the game only
     // accepts a size from the display mode list.
@@ -43,9 +52,19 @@ final class LauncherSettings {
         return r;
     }
 
-    static int defaultMode(int[][] m) {
-        for (int i = 0; i < m.length; i++) if (m[i][1] <= 540) return i;
-        return m.length - 1;
+    // The top mode follows the panel. Keep an explicitly lower render height
+    // when switching aspect ratio, even when the available indices change.
+    static int matchMode(int[][] modes, int height) {
+        if (height <= 0) return 0;
+        int closest = 0;
+        for (int i = 1; i < modes.length; ++i)
+            if (Math.abs(modes[i][1] - height) < Math.abs(modes[closest][1] - height)) closest = i;
+        return closest;
+    }
+
+    static final String[] EFFECTS = {"None", "Bloom", "HDR"};
+    static int effect(SharedPreferences prefs) {
+        return prefs.getInt("effect", prefs.getBoolean("hdr", false) ? 2 : prefs.getBoolean("bloom", false) ? 1 : 0);
     }
     static final String[] AA = {"Off", "2x", "4x"};
     private static final int[] AA_V = {0, 2, 4};          // iMultiSample
@@ -64,7 +83,8 @@ final class LauncherSettings {
         put(ini, "Display", "iSize W", Integer.toString(mode[0]));
         put(ini, "Display", "iSize H", Integer.toString(mode[1]));
         put(ini, "Display", "bFull Screen", "1");
-        put(ini, "Display", "iMultiSample", Integer.toString(AA_V[prefs.getInt("aa", 0)]));
+        int effect = effect(prefs);
+        put(ini, "Display", "iMultiSample", effect == 2 ? "0" : Integer.toString(AA_V[prefs.getInt("aa", 0)]));
         put(ini, "Display", "iTexMipMapSkip", Integer.toString(TEXQ_V[prefs.getInt("texq", 1)]));
         put(ini, "Display", "iShadowMapResolution", Integer.toString(SHADOW_V[prefs.getInt("shadow", 0)]));
         put(ini, "Display", "iPresentInterval", prefs.getBoolean("vsync", true) ? "1" : "0");
@@ -77,12 +97,12 @@ final class LauncherSettings {
         String wr = prefs.getBoolean("water", false) ? "1" : "0";
         put(ini, "Water", "bUseWaterReflections", wr);
         put(ini, "Water", "bUseWaterHiRes", "0");
-        put(ini, "BlurShader", "bUseBlurShader", prefs.getBoolean("bloom", false) ? "1" : "0");
-        put(ini, "BlurShaderHDR", "bDoHighDynamicRange", prefs.getBoolean("hdr", false) ? "1" : "0");
-        String dl = prefs.getBoolean("distant", true) ? "1" : "0";
-        put(ini, "LOD", "bDisplayLODLand", dl);
-        put(ini, "LOD", "bDisplayLODBuildings", dl);
-        put(ini, "LOD", "bDisplayLODTrees", dl);
+        put(ini, "BlurShader", "bUseBlurShader", effect == 1 ? "1" : "0");
+        put(ini, "BlurShaderHDR", "bDoHighDynamicRange", effect == 2 ? "1" : "0");
+        boolean distant = prefs.getBoolean("distant", true);
+        put(ini, "LOD", "bDisplayLODLand", prefs.getBoolean("land", distant) ? "1" : "0");
+        put(ini, "LOD", "bDisplayLODBuildings", prefs.getBoolean("buildings", distant) ? "1" : "0");
+        put(ini, "LOD", "bDisplayLODTrees", prefs.getBoolean("trees", distant) ? "1" : "0");
         String[] f = FADE_V[prefs.getInt("fade", 0)];
         put(ini, "LOD", "fLODFadeOutMultObjects", f[0]);
         put(ini, "LOD", "fLODFadeOutMultItems", f[0]);

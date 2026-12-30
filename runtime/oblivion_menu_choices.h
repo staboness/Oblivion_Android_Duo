@@ -36,6 +36,22 @@ struct Choices {
     }
 };
 
+// Match the installed game's localized sNo, sCancel and sBack. A numbered
+// choice (including a quest decision) is never assumed to mean cancel.
+inline uint32_t cancel_choice(const Choices &list) {
+    using namespace oblivion_ui;
+    for (unsigned i = 0; i < list.count; ++i) {
+        auto label = string(list.rows[i], text, 96);
+        if (label.empty()) continue;
+        for (auto gmst : {0xB38D00u, 0xB38D08u, 0xB38D60u}) {
+            auto ptr = M32(gmst);
+            if (guest_range(ptr, 96) && label == std::string_view(GSTR(ptr), strnlen(GSTR(ptr), 96)))
+                return list.rows[i];
+        }
+    }
+    return 0;
+}
+
 inline Choices choices(uint32_t top, uint32_t root) {
     using namespace oblivion_ui;
     using namespace oblivion_journal;

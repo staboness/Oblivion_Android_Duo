@@ -51,7 +51,7 @@ void append_stack(CPU *cpu, uint32_t player, uint32_t entry, int page, std::vect
 }
 }
 
-MenuState loot_menu() {
+MenuState container_menu() {
     uint32_t manager = M32(interface_manager);
     if (!guest_range(manager, 0x134)) return {};
     bool stacked = false;
@@ -62,16 +62,21 @@ MenuState loot_menu() {
     }
     if (!stacked) return {};
     uint32_t root = menu_tile(container_id), menu = menu_object(root);
-    // The trade interface shares this class. Never take control of it.
-    if (!guest_range(menu, 0x68) || M32(menu) != container_vtable || M8(menu + 0x61)
+    if (!guest_range(menu, 0x68) || M32(menu) != container_vtable
             || !M32(menu + 0x44) || number(root, visible, 2) != 2) return {};
     MenuState state;
     state.manager = manager;
     state.menu = menu;
     state.root = root;
     state.section = Inventory;
-    state.loot = true;
+    state.loot = !M8(menu + 0x61);
     return state;
+}
+
+MenuState loot_menu() {
+    // The lower read-only inventory must never take ownership of barter.
+    auto state = container_menu();
+    return state.loot ? state : MenuState{};
 }
 
 std::string loot_weight(uint32_t root) {

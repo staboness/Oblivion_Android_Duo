@@ -2,6 +2,7 @@
 #include "oblivion_menu_choices.h"
 
 namespace oblivion_menu {
+constexpr uint16_t list_clip = 0xFA3;
 // Keep scroll positions, slider increments and save row selection under
 // the engine's own XML navigation. Only supply initial focus and badges.
 struct Submenu {
@@ -34,6 +35,7 @@ inline uint32_t initial_focus(uint32_t root, const Submenu &page) {
     uint32_t first = 0;
     children(tile, [&](uint32_t row) {
         if (value(row, list_index) && visible_in(row, root) && number(row, target, 2) != 1
+                && number(row, list_clip) != 2
                 && (!first || number(row, list_index) < number(first, list_index))) first = row;
         return false;
     });
@@ -45,7 +47,8 @@ inline uint32_t focus_in(uint32_t root) {
     uint32_t manager = M32(interface_manager);
     if (!guest_range(manager, 0x9C)) return 0;
     auto focus = M32(manager + 0x88);
-    return visible_in(focus, root) && number(focus, target, 2) != 1 ? focus : 0;
+    return visible_in(focus, root) && number(focus, target, 2) != 1
+        && number(focus, list_clip) != 2 ? focus : 0;
 }
 
 inline void focus_tile(CPU *cpu, uint32_t tile) {

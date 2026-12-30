@@ -13,6 +13,7 @@ namespace {
 using namespace oblivion_ui;
 // TES4 1.2.0.416. All guest pointers and engine calls stay on the game thread.
 constexpr uint32_t kPlayer = 0xB333C4, kPlayerVtable = 0xA73A0C, kGodMode = 0xB3BB06;
+constexpr uint32_t kCollisionOff = 0xB33A34;
 constexpr uint8_t kContainerChanges = 0x1A, kWorn = 0x1B, kWornLeft = 0x1C,
                   kHealth = 0x2B, kCharge = 0x2E, kWeapon = 0x21, kArmor = 0x14;
 uint32_t extra(uint32_t list, uint8_t type) {
@@ -124,7 +125,7 @@ std::string loaded_files() {
     return files;
 }
 
-enum Action { None, God, Health, Magicka, Fatigue, Recharge, Repair, Item, Cell, World, Marker };
+enum Action { None, God, Health, Magicka, Fatigue, Recharge, Repair, Item, Cell, World, Marker, NoClip };
 enum Result { Error = -1, Full = -2, Plain = -3, Busy = 0, Done = 1 };
 struct Command {
     int op = None;
@@ -136,7 +137,12 @@ std::mutex lock;
 Command pending;
 std::string plugins;
 std::atomic<int> result{Done};
-std::atomic<bool> god{false};
+std::atomic<bool> god{false}, noclip{false};
+
+void sample_toggles() {
+    god = M8(kGodMode) != 0;
+    noclip = M8(kCollisionOff) != 0;
+}
 std::atomic<unsigned> session{0};
 unsigned generation = 0; // game thread only
 Command travel;
@@ -154,10 +160,11 @@ bool inventory_type(uint8_t type) {
 int execute(CPU *cpu, const Command &cmd, uint32_t player) {
     char line[256];
     switch (cmd.op) {
-        case God: {
-            bool before = M8(kGodMode);
-            run_line(cpu, "tgm");
-            return before != bool(M8(kGodMode)) ? Done : Error;
+        case God: case NoClip: {
+            uint32_t flag = cmd.op == God ? kGodMode : kCollisionOff;
+            bool before = M8(flag);
+            run_line(cpu, cmd.op == God ? "tgm" : "tcl");
+            return before != bool(M8(flag)) ? Done : Error;
         }
         case Health: case Magicka: case Fatigue:
             return restore(cpu, player, 8 + cmd.op - Health) ? Done : Full;
@@ -216,6 +223,8 @@ void oblivion_cheats_reset() {
     std::lock_guard<std::mutex> guard(lock);
     ++session;
     plugins.clear();
+    god = false;
+    noclip = false;
     pending = {};
     result = Done;
 }
@@ -234,7 +243,7 @@ void oblivion_cheats_frame(CPU *cpu) {
         plugins = loaded_files();
     }
     wasOpen = open;
-    god = M8(kGodMode) != 0;
+    sample_toggles();
     if (result != Busy) return;
     uint32_t player = M32(kPlayer), manager = M32(interface_manager);
     bool valid = guest_range(player, 0x628) && M32(player) == kPlayerVtable && M32(player + 0x40)
@@ -262,13 +271,13 @@ void oblivion_cheats_frame(CPU *cpu) {
     if (!valid || !open || (paused ? M32(manager + 0xE0) != 1 || M32(manager + 0xE4)
                                     : M32(manager + 0xE0) || M8(manager + 8) == 4)) {
         result = Error;
-    } else if (paused && cmd.op >= Cell) {
+    } else if (paused && (cmd.op == Cell || cmd.op == World || cmd.op == Marker)) {
         travel = std::move(cmd);
         waitFrames = 240;
         platform_queue_key(SDL_SCANCODE_TAB);
     } else {
         int status = execute(cpu, cmd, player);
-        god = M8(kGodMode) != 0;
+        sample_toggles();
         result = status;
     }
 }
@@ -276,7 +285,7 @@ void oblivion_cheats_frame(CPU *cpu) {
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_tj_oblivion_CheatMenu_submit(JNIEnv *env, jclass, jint op, jint id, jint count,
                                      jstring name, jint x, jint y) {
-    if (!oblivion_journal_open() || op < God || op > Marker) return false;
+    if (!oblivion_journal_open() || op < God || op > NoClip) return false;
     Command cmd{op, static_cast<uint32_t>(id), count, x, y, {}};
     if (op == Cell || op == World) {
         if (!name || env->GetStringUTFLength(name) > 180) return false;
@@ -306,4 +315,6 @@ extern "C" JNIEXPORT jint JNICALL
 Java_com_tj_oblivion_CheatMenu_status(JNIEnv *, jclass) { return result.load(); }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_tj_oblivion_CheatMenu_godMode(JNIEnv *, jclass) { return god.load(); }
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_tj_oblivion_CheatMenu_noClip(JNIEnv *, jclass) { return noclip.load(); }
 #endif

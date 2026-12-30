@@ -2,6 +2,7 @@ package com.tj.oblivion;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.app.AlertDialog;
 import android.app.Presentation;
@@ -12,6 +13,7 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Point;
 import android.graphics.Typeface;
+import android.graphics.drawable.StateListDrawable;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Build;
@@ -26,7 +28,9 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
@@ -161,6 +165,7 @@ public class LauncherActivity extends Activity {
 
     @Override
     protected void onStop() {
+        settingsDisplay.navigation.clear();
         if (displayManager != null) displayManager.unregisterDisplayListener(displayListener);
         if (settingsDisplay.active()) showSettingsOnPrimary();
         else saveChoices();
@@ -171,6 +176,19 @@ public class LauncherActivity extends Activity {
     public void onBackPressed() {
         if (settingsOnPrimary) openPrimarySettings(false);
         else super.onBackPressed();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        return settingsDisplay.navigation.key(event) || super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        return settingsDisplay.navigation.motion(event) || super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_DOWN) settingsDisplay.navigation.clear();
+        return super.dispatchTouchEvent(event);
     }
 
     private static int dp(Context context, int value) {
@@ -220,7 +238,13 @@ public class LauncherActivity extends Activity {
                 spinner.getContext(), R.layout.launcher_choice, items) {
             @Override
             public View getView(int position, View recycled, ViewGroup parent) {
-                return colorChoice(super.getView(position, recycled, parent));
+                TextView row = colorChoice(super.getView(position, recycled, parent));
+                if (parent instanceof android.widget.ListView && row.getForeground() == null) {
+                    StateListDrawable ring = new StateListDrawable();
+                    ring.addState(new int[]{android.R.attr.state_activated}, appearance.focusRing(getContext()));
+                    row.setForeground(ring);
+                }
+                return row;
             }
 
             @Override
@@ -428,6 +452,7 @@ public class LauncherActivity extends Activity {
         updateJournalOptions(dual);
         secondScreenStatus.setText(!dual ? R.string.launcher_display_single
                 : available ? R.string.launcher_display_detected : R.string.launcher_display_missing);
+        settingsDisplay.navigation.bind(homePage, settingsPanel, primaryPlayButton, appearance);
     }
 
     private void updateJournalOptions(boolean dual) {
@@ -511,6 +536,30 @@ public class LauncherActivity extends Activity {
         });
 
         LinearLayout display = group(root, R.string.launcher_display_settings, false);
+        LinearLayout main = group(display, R.string.launcher_main_display, true);
+        Spinner aspect = spinner(main, "aspect", "Aspect ratio", LauncherSettings.aspects(screen()), LauncherSettings.SCREEN);
+        aspect.getLayoutParams().width = dp(context, 166);
+        int[][] initialModes = modes(aspect.getSelectedItemPosition());
+        int initialMode = prefs.contains("render_height")
+                ? LauncherSettings.matchMode(initialModes, prefs.getInt("render_height", 0))
+                : Math.max(0, Math.min(prefs.getInt("res", 0), initialModes.length - 1));
+        Spinner resolution = spinnerField(main, "Resolution", LauncherSettings.modeNames(initialModes));
+        resolution.getLayoutParams().width = dp(context, 166);
+        resolution.setSelection(initialMode);
+        spinners.put("res", resolution);
+        aspect.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            private int previousAspect = aspect.getSelectedItemPosition();
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (position == previousAspect || parent != spinners.get("aspect")) return;
+                int height = selectedHeight(previousAspect);
+                int[][] next = modes(position);
+                setSpinnerItems(resolution, LauncherSettings.modeNames(next));
+                resolution.setSelection(LauncherSettings.matchMode(next, height));
+                previousAspect = position;
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        check(main, "vsync", "Vertical sync", true);
         secondScreenToggle = checkbox(display, getString(R.string.launcher_display_auto));
         secondScreenStatus = text(display, "", 14, R.color.launcher_muted);
         secondScreenToggle.setOnClickListener(v -> {
@@ -519,34 +568,6 @@ public class LauncherActivity extends Activity {
             if (!checked && settingsDisplay.active()) settingsOnPrimary = true;
             updateSettingsDisplay();
         });
-
-        Spinner aspect = spinner(display, "aspect", "Aspect ratio", LauncherSettings.ASPECTS, 0);
-        int[][] initialModes = modes(aspect.getSelectedItemPosition());
-        Spinner resolution = spinner(display, "res", "Resolution", LauncherSettings.modeNames(initialModes), LauncherSettings.defaultMode(initialModes));
-        aspect.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            private int previousAspect = aspect.getSelectedItemPosition();
-
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (position == previousAspect) return;
-                int[][] oldModes = modes(previousAspect);
-                int oldIndex = Math.max(0, Math.min(resolution.getSelectedItemPosition(), oldModes.length - 1));
-                int oldHeight = oldModes[oldIndex][1];
-                int[][] newModes = modes(position);
-                setSpinnerItems(resolution, LauncherSettings.modeNames(newModes));
-                int selected = LauncherSettings.defaultMode(newModes);
-                for (int i = 0; i < newModes.length; i++) {
-                    if (newModes[i][1] == oldHeight) selected = i;
-                }
-                resolution.setSelection(selected);
-                previousAspect = position;
-            }
-
-            @Override public void onNothingSelected(AdapterView<?> parent) {}
-        });
-        check(display, "vsync", "Vertical sync", true);
-        check(display, "skipvid", "Skip startup videos", true);
-        check(display, "menu_movie", "Animated main menu", true);
 
         LinearLayout duo = group(root, R.string.launcher_duo_settings, false);
         duoSettingsGroup = (View) duo.getParent();
@@ -584,19 +605,31 @@ public class LauncherActivity extends Activity {
         }
 
         LinearLayout graphics = group(root, R.string.launcher_graphics_settings, false);
+        check(graphics, "skipvid", "Skip startup videos", true);
+        check(graphics, "menu_movie", "Animated main menu", true);
+        Spinner quality = spinnerField(graphics, "Video quality", GraphicsControls.names());
+        quality.getLayoutParams().width = dp(context, 166);
+        spinner(graphics, "effect", "Screen effects", LauncherSettings.EFFECTS, LauncherSettings.effect(prefs));
         spinner(graphics, "aa", "Antialiasing", LauncherSettings.AA, 0);
+        TextView hdrNote = text(graphics, "HDR disables antialiasing.", 13, R.color.launcher_muted);
         spinner(graphics, "texq", "Texture size", LauncherSettings.TEXQ, 1);
         spinner(graphics, "shadow", "Shadow map size", LauncherSettings.SHADOW, 0);
         spinner(graphics, "fade", "Object fade distance", LauncherSettings.FADE, 0);
         check(graphics, "shadows", "Actor shadows", false);
         check(graphics, "grass", "Grass", false);
         check(graphics, "water", "Water reflections", false);
-        check(graphics, "bloom", "Bloom", false);
-        check(graphics, "hdr", "HDR (slow)", false);
-        check(graphics, "distant", "Distant land and buildings", true);
+        boolean distant = prefs.getBoolean("distant", true);
+        check(graphics, "land", "Distant landscape", distant);
+        check(graphics, "buildings", "Distant buildings", distant);
+        check(graphics, "trees", "Distant trees", distant);
+        new GraphicsControls(quality, hdrNote, spinners, checks, () -> {
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            getSystemService(ActivityManager.class).getMemoryInfo(info);
+            int[] size = modes(sel("aspect"))[sel("res")];
+            return GraphicsPreset.recommended(info.totalMem, size[0], size[1]);
+        });
 
         LinearLayout controls = group(root, R.string.launcher_control_settings, false);
-        check(controls, OblivionActivity.EXTRA_EMULATOR_INPUT, getString(R.string.launcher_emulator_input), false);
         check(controls, "touch", "Touch controls (disabled in this build: use a controller)", false);
         check(controls, "nintendo", "Nintendo button layout (A/B, X/Y swapped)", false);
         check(controls, "native_pad", "Native gamepad actions (experimental)", true);
@@ -743,6 +776,7 @@ public class LauncherActivity extends Activity {
 
     private void saveChoices() {
         SharedPreferences.Editor e = prefs.edit();
+        e.putInt("render_height", selectedHeight(sel("aspect")));
         for (Map.Entry<String, Spinner> s : spinners.entrySet()) e.putInt(s.getKey(), s.getValue().getSelectedItemPosition());
         for (Map.Entry<String, CheckBox> c : checks.entrySet()) e.putBoolean(c.getKey(), c.getValue().isChecked());
         if (themeSpinner != null && themeSpinner.getSelectedItemPosition() >= 0) {
@@ -752,6 +786,12 @@ public class LauncherActivity extends Activity {
     }
 
     private int sel(String k) { return spinners.get(k).getSelectedItemPosition(); }
+
+    private int selectedHeight(int aspect) {
+        int index = sel("res");
+        int[][] available = modes(aspect);
+        return index > 0 && index < available.length ? available[index][1] : 0;
+    }
 
     private void play() {
         if (isFinishing() || preparingSaves || !playButton.isEnabled()) return;

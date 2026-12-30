@@ -39,7 +39,7 @@ final class OblivionHud extends Presentation {
     private final ExecutorService mapsWorker = Executors.newSingleThreadExecutor();
     private final HudIconLoader icons;
     private final HudActionPrompt prompt;
-    // Vitals, heading, charge, layout, native menu hints, player ready.
+    // Vitals, heading, charge, layout, native hints with viewport and reticle, player ready.
     private final float[] values = new float[10 + HudActionPrompt.HINTS + 1];
     private final File gameFolder;
     private final byte[][] fields = new byte[6][];

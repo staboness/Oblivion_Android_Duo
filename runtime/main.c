@@ -477,12 +477,17 @@ int main(int argc, char **argv) {
     const char *env = getenv("LB_LOG");
     if (env) g_log_level = atoi(env);
     int emulator_input = 0;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    const char *duo_version = "";
+#endif
 #ifdef __ANDROID__
     for (int i = 2; i < argc; ++i) {
         if (!strcmp(argv[i], "--emulator-input")) emulator_input = 1;
 #ifdef GAME_OBLIVION
         else if (!strcmp(argv[i], "--saves-dir") && i + 1 < argc)
             snprintf(g_oblivion_saves_dir, sizeof g_oblivion_saves_dir, "%s", argv[++i]);
+        else if (!strcmp(argv[i], "--duo-version") && i + 1 < argc)
+            duo_version = argv[++i];
 #endif
     }
     /* With the launcher (argv[1] = the game folder) logs and settings live
@@ -565,7 +570,7 @@ int main(int argc, char **argv) {
     touch_setup_guest();
     { extern void hud_screen_setup_guest(void); hud_screen_setup_guest(); }
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
-    { extern void oblivion_hud_setup_guest(void); oblivion_hud_setup_guest(); }
+    { extern void oblivion_hud_setup_guest(const char *); oblivion_hud_setup_guest(duo_version); }
 #endif
     for (int i = 0; i < ndll; i++) {
         uint32_t args[3] = {g_dll_bases[i], 1, 0};

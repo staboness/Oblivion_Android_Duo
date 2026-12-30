@@ -40,9 +40,9 @@ public class OblivionActivity extends SDLActivity {
         String saves = getIntent().getStringExtra(EXTRA_SAVES_DIR);
         if (saves == null) saves = OblivionSaves.directory().getPath();
         if (getIntent().getBooleanExtra(EXTRA_EMULATOR_INPUT, false)) {
-            return new String[] { game, "--emulator-input", "--saves-dir", saves };
+            return new String[] { game, "--emulator-input", "--saves-dir", saves, "--duo-version", BuildConfig.VERSION_NAME };
         }
-        return new String[] { game, "--saves-dir", saves };
+        return new String[] { game, "--saves-dir", saves, "--duo-version", BuildConfig.VERSION_NAME };
     }
 
     @Override

@@ -3,6 +3,7 @@
 #include "oblivion_hud_effects.h"
 #include "oblivion_hud_target.h"
 #include "oblivion_menu_input.h"
+#include "oblivion_prompt_layout.h"
 #include "oblivion_cheats.h"
 #include <SDL2/SDL.h>
 #include <jni.h>
@@ -17,6 +18,7 @@
 
 bool decode_dds_icon(const uint8_t *data, size_t size, std::vector<int32_t> &result);
 extern "C" void __real_f_70E0A0(CPU *c);
+extern "C" void bridge_view_rect(float *, float *, float *, float *);
 int oblivion_activate_layout();
 bool oblivion_journal_open();
 bool oblivion_journal_paused();
@@ -54,6 +56,7 @@ constexpr std::array<uint32_t, 2> kHudMenuIds = {
 struct Snapshot {
     // Three current/max vitals, bearing, charge pair, interaction button layout.
     std::array<float, 10> values{};
+    std::array<float, 2> reticle{};
     // Weapon and spell name/icon pairs, timed effects JSON, interaction verb.
     std::array<std::string, 6> fields;
 };
@@ -62,6 +65,8 @@ std::atomic<bool> observing{false};
 std::mutex snapshot_lock;
 Snapshot snapshot;
 oblivion_menu::Hints menu_hints{};
+using ViewRect = std::array<float, 4>;
+ViewRect viewport{};
 jlong revision;
 bool ready;
 
@@ -80,6 +85,39 @@ float read_guest_float(CPU *c, uint32_t fn, uint32_t self, int argc, const uint3
 
 bool in_main_menu() {
     return number(menu_tile(kTitleMenuId), visible) == 2;
+}
+
+// Reuse the game's lower-left text tile so it follows the actual menu
+// canvas in every display mode, including when there is no secondary HUD.
+std::string title_version;
+void update_title_version(CPU *cpu, bool main) {
+    static uint32_t last_check;
+    if (!main) { last_check = 0; return; }
+    uint32_t root = menu_tile(kTitleMenuId);
+    if (title_version.empty() || number(root, user + 1) != 2) return;
+    const uint32_t now = SDL_GetTicks();
+    if (last_check && now - last_check < 500) return;
+    last_check = now;
+    uint32_t label = find_tile(root, "version", 2);
+    if (!label || number(label, id) != 9 || !value(label, text)) return;
+    // The title animation can reset the initial placeholder after creation.
+    if (string(label, text, 64) == title_version) return;
+    uint32_t size = static_cast<uint32_t>(title_version.size() + 1);
+    uint32_t buffer = gmalloc(size);
+    if (!buffer) return;
+    std::memcpy(GPTR(buffer), title_version.c_str(), size);
+    const uint32_t args[] = {text, buffer};
+    call(cpu, 0x58CED0, label, 2, args); // Tile::UpdateString copies the value.
+    gfree(buffer);
+    auto set = [&](uint32_t trait, float val) {
+        uint32_t update[] = {trait, 0};
+        std::memcpy(&update[1], &val, sizeof(val));
+        call(cpu, 0x58CEB0, label, 2, update);
+    };
+    // Keep the text above the bottom crop and readable on the leather strip.
+    set(y, 916);
+    set(0xFCC, 213); set(0xFCD, 183); set(0xFCE, 143);
+    set(visible, 2); set(alpha, 230);
 }
 
 void read_equipment(CPU *c, uint32_t menu, uint32_t player, uint32_t process, Snapshot &next) {
@@ -131,7 +169,11 @@ bool read_snapshot(CPU *c, uint32_t menu, Snapshot &next) {
     if (oblivion_journal_paused()) {
         next.fields[4] = oblivion_hud::positive_effects(player);
         next.fields[5] = oblivion_hud::action_text();
-        if (!next.fields[5].empty()) next.values[9] = float(oblivion_activate_layout());
+        if (!next.fields[5].empty()) {
+            next.values[9] = float(oblivion_activate_layout());
+            oblivion_prompt::reticle_anchor(menu_tile(oblivion_hud::hud_reticle),
+                                            next.reticle[0], next.reticle[1]);
+        }
     }
     return true;
 }
@@ -156,7 +198,8 @@ void update_hud(CPU *c) {
         LOG("duo HUD: live values HP %.1f/%.1f, magicka %.1f/%.1f, fatigue %.1f/%.1f",
             next.values[0], next.values[1], next.values[2], next.values[3], next.values[4], next.values[5]);
     }
-    if (!ready || next.values != snapshot.values || next.fields != snapshot.fields) {
+    if (!ready || next.values != snapshot.values || next.fields != snapshot.fields ||
+            next.reticle != snapshot.reticle) {
         snapshot = std::move(next);
         ++revision;
     }
@@ -174,8 +217,10 @@ extern "C" void __wrap_f_70E0A0(CPU *c) {
         return;
     }
     uint32_t manager = M32(interface_manager);
-    bool cursor = oblivion_menu::hide_cursor() && guest_range(manager, 0x84);
-    if (active_scene != scene && !(cursor && active_scene == M32(manager + 0x58))) {
+    bool interface_layer = guest_range(manager, 0x134) &&
+            (active_scene == scene || active_scene == M32(manager + 0x58));
+    bool cursor = interface_layer && oblivion_menu::hide_cursor();
+    if (active_scene != scene && !cursor) {
         __real_f_70E0A0(c);
         return;
     }
@@ -220,12 +265,13 @@ bool oblivion_hud_hides_touch_overlay(void) {
     return ready;
 }
 
-extern "C" void oblivion_hud_setup_guest(void) {
+extern "C" void oblivion_hud_setup_guest(const char *version) {
     if (M32(kHudUpdateSlot) != kHudUpdate || M32(kPlayerVtable + 0xA2 * 4) != kGetCurrentValue
             || M32(kHighProcess + 0x3B * 4) != kGetEquippedWeapon) {
         LOG("duo HUD: unrecognized Oblivion layout");
         return;
     }
+    if (version && *version) title_version = std::string("Oblivion Duo v") + version;
     M32(kHudUpdateSlot) = rt_thunk(update_hud, "Oblivion HUD update");
     LOG("duo HUD: observing Oblivion's HUD update");
 }
@@ -234,9 +280,14 @@ void oblivion_hud_frame(CPU *c) {
     auto hints = oblivion_menu::frame(c);
     oblivion_journal_frame(c);
     oblivion_cheats_frame(c);
-    if (!observing.load(std::memory_order_relaxed)) return;
     bool main = in_main_menu();
+    update_title_version(c, main);
+    if (!observing.load(std::memory_order_relaxed)) return;
     bool modal = oblivion_journal_paused() && !oblivion_hud::world_input();
+    // Sample on the render thread, using the same fitted rectangle as Present.
+    ViewRect rect{};
+    if (oblivion_journal_paused())
+        bridge_view_rect(&rect[0], &rect[1], &rect[2], &rect[3]);
     std::lock_guard<std::mutex> lock(snapshot_lock);
     if (main && ready) {
         ready = false;
@@ -246,8 +297,9 @@ void oblivion_hud_frame(CPU *c) {
     // controls separately so they also disappear on the first world frame.
     bool show_buttons = hints != oblivion_menu::Hints{};
     int layout = show_buttons ? oblivion_activate_layout() : 0;
-    if (menu_hints != hints || (modal && !snapshot.fields[5].empty())
+    if (viewport != rect || menu_hints != hints || (modal && !snapshot.fields[5].empty())
             || (show_buttons && snapshot.values[9] != layout)) {
+        viewport = rect;
         menu_hints = hints;
         if (modal) snapshot.fields[5].clear();
         if (show_buttons) snapshot.values[9] = float(layout);
@@ -268,6 +320,7 @@ Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray v
                                            jlong previous) {
     Snapshot copy;
     oblivion_menu::Hints hints;
+    ViewRect rect;
     float player_ready;
     jlong version;
     {
@@ -278,10 +331,14 @@ Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray v
         if (version == previous) return version;
         copy = snapshot;
         hints = menu_hints;
+        rect = viewport;
     }
     env->SetFloatArrayRegion(values, 0, copy.values.size(), copy.values.data());
     env->SetFloatArrayRegion(values, copy.values.size(), hints.size(), hints.data());
-    env->SetFloatArrayRegion(values, copy.values.size() + hints.size(), 1, &player_ready);
+    constexpr jsize offset = copy.values.size() + hints.size();
+    env->SetFloatArrayRegion(values, offset, rect.size(), rect.data());
+    env->SetFloatArrayRegion(values, offset + rect.size(), copy.reticle.size(), copy.reticle.data());
+    env->SetFloatArrayRegion(values, offset + rect.size() + copy.reticle.size(), 1, &player_ready);
     if (!player_ready) return version;
     for (size_t i = 0; i < copy.fields.size(); ++i) {
         const std::string &text = copy.fields[i];

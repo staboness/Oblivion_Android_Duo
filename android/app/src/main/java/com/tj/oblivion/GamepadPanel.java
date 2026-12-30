@@ -42,14 +42,6 @@ final class GamepadPanel {
         canvas.scale(scale, scale);
         int row = (int) state[6] - 1;
         pen.setTypeface(TITLE);
-        if (row < 0) {
-            paper.setBounds(-132, 254, 132, 324);
-            paper.draw(canvas);
-            badge.draw(canvas, 2, -89, 289, 22);
-            label(canvas, "Gamepad", 25, 289, 32, ink, Paint.Align.CENTER);
-            canvas.restore();
-            return;
-        }
         canvas.drawColor(0x9A130B04);
         paper.setBounds(-458, -360, 458, 360);
         paper.draw(canvas);

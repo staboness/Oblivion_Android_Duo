@@ -14,7 +14,7 @@ The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/tt
 - **Journal** — Character, Inventory, Magic and Map & Quests remain available on the second display throughout gameplay. Tap to change pages, pinch to zoom and drag to pan the map. No Tab or character preview is required.
 - **Actions** — tap an item or spell to use or select it. When the game asks for confirmation or a quantity, answer on the main screen.
 - **Weapon charge** — enchanted weapon rows in the inventory show remaining charge.
-- **Arcane Tools** — tap **Arcane Tools** on the lower display. Toggle God Mode, restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
+- **Arcane Tools** — tap **Arcane Tools** on the lower display. Toggle God Mode or NoClip (TCL), restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
 - **Catalog** — search active ESM and ESP records by display name, editor ID, plugin or Form ID. New content appears when the game loads the plugin. A file in Data alone does not activate a mod.
 - **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Updated untouched examples are also exported to `Oblivion UI/Starter kits/<app version>/`; existing files are never overwritten. Give your copy a unique manifest ID and filename, then tap **Duo Settings → Reload themes from Oblivion UI**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
 
@@ -51,15 +51,35 @@ Default Xbox-style labels are shown below. The journal also has button hints for
 
 In **With pause** mode, use **A** to interact or continue a quest notification. During looting, **X** takes everything when available and **B** exits. Scroll and tap the lower inventory to inspect your belongings. The upper screen handles transfers. Move the right stick to use the pointer again.
 
-In **With pause**, open **Options → Controls** with the native gamepad or press **X** in Options. Adjust with the D-pad or left stick. **A** saves to `port/save/gamepad.cfg`, **B** cancels, **X** opens the original PC controls. In Wait or Sleep use left/right to adjust hours, **A** to confirm and **B** to cancel.
+In **With pause**, select **Options → Controls** with the native gamepad. Adjust with the D-pad or left stick. **A** saves to `port/save/gamepad.cfg`, **B** cancels, **X** opens the original PC controls. In Wait or Sleep use left/right to adjust hours, **A** to confirm and **B** to cancel.
 
-Choose **Duo Settings → Journal mode**:
+### Upper-screen controls in With pause
+
+Use the D-pad or left stick to move focus. The right stick restores the pointer. The table uses Xbox names. The prompts follow the current controller layout.
+
+| Menu | Buttons |
+| --- | --- |
+| Lockpicking | Left stick or D-pad left/right selects a pin. Flick up to lift it. A sets it, X tries automatically, B exits |
+| Books and scrolls | LB previous, RB next, B close, X take when available |
+| Dialogue | A advance or choose, left/right move to services, B leave when Goodbye is available |
+| Trade and loot | LB player inventory, RB merchant or container, A select, B exit. X opens Haggle in trade or takes all in loot |
+| Price and quantity | Left/right adjust, A confirm, B cancel |
+| Repair and recharge | A select, B exit. Y repairs all when offered |
+| Enchanting, sigil stones, alchemy and spellmaking | A select, X create, B back |
+| Effect settings | Left/right adjust, LB/RB take larger steps on sliders, X accepts the effect or A on a slider, Y deletes when available, B cancels |
+| Spell purchase and training | A select, B exit, X Haggle when offered |
+| Persuasion | A starts a round or plays the highlighted wedge. Select a wedge with the D-pad or left stick. X rotates when available. Outside a round, Y bribes and B exits when allowed |
+
+### Journal mode
+
+Choose a mode in **Duo Settings → Journal mode**.
+
 - **Without pause** (default): the lower journal stays open during gameplay, with the original HUD on the primary display. Native dialogs and pause menus temporarily prevent journal actions. Enable **Disable native journal** to suppress the game's journal hotkey (including its controller binding and F1–F4 shortcuts).
 - **With pause**: Tab opens the lower journal and displays the character preview on the primary display. The native journal shortcut is required and its disable option is unavailable.
 
 Both options are unavailable when the second screen is disabled; the original single-screen game remains unchanged. The settings take effect on the next game launch.
 
-For emulator testing, enable **Controls → Keyboard & mouse (emulator)** before pressing Play. Otherwise key presses can also drive the virtual controller, causing Tab to jump and E to cast. With this setting on, Tab opens the journal unless the native shortcut is disabled, E jumps, C casts and F8 toggles mouse capture so you can reach the lower display.
+The launcher automatically enables keyboard and mouse controls on Android emulators using ranchu or goldfish. Tab opens the journal unless its shortcut is disabled. E jumps, C casts and F8 releases or captures the mouse so you can reach the lower display.
 
 ## Local checks
 

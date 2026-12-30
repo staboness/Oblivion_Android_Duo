@@ -58,9 +58,11 @@ inline std::string action_text() {
         // targeted for combat. Never offer a generic Activate on an enemy.
         if (icon == 4 || (reference == 0x33 && icon != 7 && icon != 9 && icon != 10 && icon != 11)) return {};
     }
-    // HUDReticle.user1 is the engine's live crime flag, including permission
-    // changes. A red lock or a hostile actor is not an item to steal.
-    if (pickup(type) && number(reticle, user + 1) == 2) return "Steal";
+    // Both picking a pocket and taking an object use sTargetTypeTake.
+    // Read the same crime flag that tints the hand. A red door, horse or
+    // conversation icon keeps its own action, and dead actors were handled above.
+    constexpr unsigned take = 1;
+    if (icon == take && number(reticle, user + 1) == 2) return "Steal";
     auto action = string(root, user, 96);
     if (action.find_first_not_of(" \r\n\t") != std::string::npos) return action;
     if (type == 0x17) return "Search";

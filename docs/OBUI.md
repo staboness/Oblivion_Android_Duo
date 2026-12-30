@@ -83,6 +83,8 @@ For a shared texture use `--paper-image: url("parchment.webp");` with the exact 
 
 The weapon slot uses `--charge` for the purple fill and numeric text, `--charge-track` for the empty bar, `--charge-texture` for the overlay (gradient or local image), `--charge-height` and `--charge-radius`. Change the slot geometry in `hud.css` and the inventory readout in `journal.css`.
 
+The stock inventory uses `.journal-item` for item rows. The focused row has a transparent glass layer. Set `--selection-glow` in `theme.css` to tint its rim and shadow. Themes without it fall back to `--journal-wash`. The overlay ignores pointer input.
+
 The stock web layout derives `--journal-paper`, `--journal-stroke`, `--journal-ornament`, `--journal-wash` and `--journal-shadow` in [hud.css](../android/app/src/main/obui/common/hud.css). These and the tab shape in [journal.css](../android/app/src/main/obui/common/journal.css) are local styling details. You can replace the DOM and CSS entirely if you implement the following callbacks.
 
 ## HUD
