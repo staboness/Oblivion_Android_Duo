@@ -9,5 +9,7 @@ set(SDL_SHARED ON CACHE BOOL "" FORCE)
 set(SDL_STATIC OFF CACHE BOOL "" FORCE)
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
 add_subdirectory(SDL2)
+# Keep source filenames in SDL diagnostics without embedding the builder's home.
+target_compile_options(SDL2 PRIVATE "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/SDL2=SDL2")
 add_subdirectory(dxvk)
 add_subdirectory(game)

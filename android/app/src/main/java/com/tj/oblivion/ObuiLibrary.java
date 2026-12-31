@@ -9,11 +9,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 final class ObuiLibrary {
@@ -51,28 +48,18 @@ final class ObuiLibrary {
         example(assets, version, "guide/README.md", "README.md");
     }
 
-    static List<ObuiPack> scan(AssetManager assets) throws IOException {
+    static List<ObuiPack> scan(AssetManager assets, String extra) throws IOException {
         List<ObuiPack> packs = new ArrayList<>(ObuiPack.bundled(assets));
         File dir = directory();
-        File[] files;
         try {
-            if (!dir.isDirectory() && !dir.mkdirs()) return packs;
-            try {
-                exportStarterKit(assets, dir);
-            } catch (IOException e) {
-                Log.w("ObuiLibrary", "Could not export the starter kit", e);
-            }
-            files = dir.listFiles(f -> f.isFile() && f.getName().toLowerCase(Locale.ROOT).endsWith(".obui")
-                    && !f.getName().equalsIgnoreCase("default.obui"));
-        } catch (SecurityException e) {
-            return packs;
+            if (dir.isDirectory() || dir.mkdirs()) exportStarterKit(assets, dir);
+        } catch (IOException | SecurityException e) {
+            Log.w("ObuiLibrary", "Could not export the starter kit", e);
         }
-        if (files == null) return packs;
-        Arrays.sort(files, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
         Set<String> ids = new HashSet<>();
         ids.add("dark-parchment"); // Legacy alias.
         for (ObuiPack pack : packs) ids.add(pack.id);
-        for (File file : files) {
+        for (File file : ObuiFolders.candidates(dir, extra)) {
             try {
                 ObuiPack pack = ObuiPack.describe(file);
                 if (ids.add(pack.id)) packs.add(pack);

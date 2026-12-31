@@ -57,14 +57,14 @@ window.updateHud = state => {
     const fraction = maximum > 0 ? Math.max(0, Math.min(1, current / maximum)) : 0;
     vital.bar.style.width = `${100 * fraction}%`;
   });
-  items[0].name.textContent = state.weapon || 'Unarmed';
+  items[0].name.textContent = state.weapon || window.duoText('Unarmed');
   charge.hidden = !(state.charge?.max > 0);
   if (!charge.hidden) {
     const { current, max } = state.charge;
     charge.querySelector('.charge-track span').style.width = Math.max(0, Math.min(100, 100 * current / max)) + '%';
     charge.querySelector('output').textContent = Math.round(current) + ' / ' + max;
   }
-  items[1].name.textContent = state.spell || 'No spell selected';
+  items[1].name.textContent = state.spell || window.duoText('No spell selected');
 };
 
 window.updateIcon = (slot, source) => {

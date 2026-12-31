@@ -162,15 +162,25 @@ static struct { uint32_t base, size; } g_regions[MAX_REGIONS];
 static int g_nregions;
 static pthread_mutex_t g_va_lock = PTHREAD_MUTEX_INITIALIZER;
 
+/* Round only after accounting for a non-aligned requested address. A
+ * near-4-GiB request must never wrap into an empty or tiny reservation. */
+static uint32_t region_size(uint32_t offset, uint32_t size) {
+    uint64_t bytes = ((uint64_t)offset + size + 0xFFFF) & ~0xFFFFull;
+    return size && bytes <= GUEST_VA_END - GUEST_VA_BASE ? (uint32_t)bytes : 0;
+}
+
 uint32_t gvalloc(uint32_t addr, uint32_t size) {
-    size = (size + 0xFFFF) & ~0xFFFFu;
+    uint32_t requested = size;
+    size = region_size(0, size);
+    if (!size) return 0;
     pthread_mutex_lock(&g_va_lock);
     if (addr) {
         /* commit inside an existing reservation: already backed */
         for (int i = 0; i < g_nregions; i++)
             if (addr >= g_regions[i].base && addr < g_regions[i].base + g_regions[i].size) {
+                int fits = requested <= g_regions[i].base + g_regions[i].size - addr;
                 pthread_mutex_unlock(&g_va_lock);
-                return addr;
+                return fits ? addr : 0;
             }
     }
     uint32_t cand = GUEST_VA_BASE;
@@ -178,7 +188,7 @@ uint32_t gvalloc(uint32_t addr, uint32_t size) {
         int clash = 0;
         for (int i = 0; i < g_nregions; i++) {
             uint32_t b = g_regions[i].base, e = b + g_regions[i].size;
-            if (cand < e && cand + size > b) { cand = e; clash = 1; }
+            if (cand < e && (uint64_t)cand + size > b) { cand = e; clash = 1; }
         }
         if (!clash) break;
     }
@@ -211,13 +221,16 @@ void gvfree(uint32_t addr) {
  * a commit-only call inside an existing reservation just returns the address. */
 uint32_t gvalloc_ex(uint32_t addr, uint32_t size, uint32_t flags) {
     if (!addr) return gvalloc(0, size);
-    size = (size + 0xFFFF) & ~0xFFFFu;
     uint32_t a = addr & ~0xFFFFu;
+    uint32_t requested = size;
+    size = region_size(addr - a, size);
+    if (!size) return 0;
     pthread_mutex_lock(&g_va_lock);
     for (int i = 0; i < g_nregions; i++)
         if (addr >= g_regions[i].base && addr < g_regions[i].base + g_regions[i].size) {
+            int fits = requested <= g_regions[i].base + g_regions[i].size - addr;
             pthread_mutex_unlock(&g_va_lock);
-            return (flags & 0x2000) ? 0 : addr;  /* reserving an address that is taken fails */
+            return (flags & 0x2000) || !fits ? 0 : addr;
         }
     uint64_t end = (uint64_t)a + size;
     int ok = (a >= 0x01000000u && end <= 0x08000000u) || (a >= 0x0A000000u && end <= 0x10000000u) ||

@@ -8,29 +8,24 @@
 
 namespace {
 using namespace oblivion_ui;
-constexpr uint16_t up=0x1, down=0x2, left=0x4, right=0x8, start=0x10, back=0x20;
-constexpr uint16_t l3=0x40, r3=0x80, lb=0x100, rb=0x200, a=0x1000, b=0x2000, xbutton=0x4000, ybutton=0x8000;
 uint32_t held, previous;
 oblivion_pad::Look look;
 Uint32 last_poll;
 bool running;
 int enabled = -1;
+int prompt_layout;
 
 uint32_t action_mask(const OblivionPad &p) {
-    uint32_t result = 0;
+    const auto &profile = oblivion_pad::profile();
+    uint32_t result = profile.bindings.actions(p);
     auto set = [&](unsigned action, bool on) { if (on) result |= uint32_t(1) << action; };
     constexpr int move = 12000;
     set(0, p.ly < -move); set(1, p.ly > move); set(2, p.lx < -move); set(3, p.lx > move);
-    set(4, p.rt > 100); set(5, p.buttons & a); set(6, p.lt > 100);
-    set(7, p.buttons & rb); set(8, p.buttons & xbutton); set(9, p.buttons & l3);
     float magnitude = std::hypot(float(p.lx), float(p.ly)) / 32767.f;
     // Hysteresis prevents run/walk flicker around the transition.
-    float threshold = oblivion_pad::profile().values[oblivion_pad::Run] * .01f;
+    float threshold = profile.values[oblivion_pad::Run] * .01f;
     running = magnitude >= threshold - (running ? .05f : 0.f);
-    set(10, running); set(13, p.buttons & ybutton); set(14, p.buttons & r3);
-    set(15, p.buttons & b); set(16, p.buttons & back);
-    set(18, p.buttons & up); set(19, p.buttons & down); set(20, p.buttons & left); set(21, p.buttons & right);
-    set(28, p.buttons & lb); set(29, p.buttons & start);
+    set(10, running);
     return result;
 }
 }
@@ -42,12 +37,19 @@ extern "C" int oblivion_pad_native_enabled(void) {
         char path[1100];
         std::snprintf(path, sizeof path, "%s/controller.cfg", g_save_dir);
         if (FILE *f = std::fopen(path, "r")) {
-            int value; if (std::fscanf(f, "%d", &value) == 1) enabled = value != 0;
+            int value, layout = 0;
+            if (std::fscanf(f, "%d %d", &value, &layout) >= 1) enabled = value != 0;
+            if (layout >= 1 && layout <= 3) prompt_layout = layout;
             std::fclose(f);
         }
         LOG("controller: %s", enabled ? "native engine actions" : "legacy compatibility");
     }
     return enabled;
+}
+
+extern "C" int oblivion_pad_prompt_layout(void) {
+    oblivion_pad_native_enabled();
+    return prompt_layout;
 }
 
 extern "C" int oblivion_pad_native_menu(void) {
@@ -79,9 +81,9 @@ extern "C" void __wrap_f_4046A0(CPU *cpu) {
     }
     held = action_mask(pad);
     // Both camera paths apply these live INI settings after reading axes.
-    constexpr uint32_t mouse_gain = 0xB14EE8, mouse_invert = 0xB14F38;
+    constexpr uint32_t mouse_invert = 0xB14F38;
     look.update(oblivion_pad::profile(), pad.rx / 32767.f, pad.ry / 32767.f,
-                dt, MF32(mouse_gain), M8(mouse_invert) != 0);
+                dt, M8(mouse_invert) != 0);
 }
 
 extern "C" int oblivion_pad_action(unsigned action, unsigned query) {

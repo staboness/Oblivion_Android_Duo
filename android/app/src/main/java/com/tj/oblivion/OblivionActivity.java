@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Display;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -27,6 +28,36 @@ public class OblivionActivity extends SDLActivity {
     static final String EXTRA_DISABLE_NATIVE_JOURNAL = "disable_native_journal";
     static final String EXTRA_HUD_THEME = "hud_theme";
     static final String EXTRA_SAVES_DIR = "saves_dir";
+    static final String EXTRA_FRAME_STATS = "frame_stats";
+    private GameText gameText;
+    GameText gameText() { return gameText; }
+
+    private final Handler backTimer = new Handler(Looper.getMainLooper());
+    private final BackHold backHold = new BackHold(backTimer::postAtTime, backTimer::removeCallbacks, () -> {
+        // SDLActivity.onDestroy sends SDL_QUIT and joins the game thread.
+        if (!isFinishing() && !isDestroyed()) finishAndRemoveTask();
+    });
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        observeBack(event);
+        return super.dispatchKeyEvent(event);
+    }
+
+    void observeBack(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && !event.isFromSource(InputDevice.SOURCE_MOUSE)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN)
+                backHold.down(event.getDeviceId(), event.getDownTime(), event.getRepeatCount());
+            else if (event.getAction() == KeyEvent.ACTION_UP)
+                backHold.up(event.getDeviceId(), event.getEventTime(), event.isCanceled());
+        }
+    }
+
+    void cancelBackHold() { backHold.cancel(); }
+
+    @Override protected void onPause() {
+        backHold.cancel();
+        super.onPause();
+    }
 
     @Override
     protected String[] getLibraries() {
@@ -39,14 +70,22 @@ public class OblivionActivity extends SDLActivity {
         if (game == null) return new String[0];
         String saves = getIntent().getStringExtra(EXTRA_SAVES_DIR);
         if (saves == null) saves = OblivionSaves.directory().getPath();
-        if (getIntent().getBooleanExtra(EXTRA_EMULATOR_INPUT, false)) {
-            return new String[] { game, "--emulator-input", "--saves-dir", saves, "--duo-version", BuildConfig.VERSION_NAME };
-        }
-        return new String[] { game, "--saves-dir", saves, "--duo-version", BuildConfig.VERSION_NAME };
+        List<String> args = new java.util.ArrayList<>();
+        java.util.Collections.addAll(args, game, "--saves-dir", saves, "--duo-version", BuildConfig.VERSION_NAME);
+        if (getIntent().getBooleanExtra(EXTRA_EMULATOR_INPUT, false)) args.add("--emulator-input");
+        if (getIntent().getBooleanExtra(EXTRA_FRAME_STATS, false)) args.add("--duo-frame-stats");
+        return args.toArray(new String[0]);
+    }
+
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (hudScreen != null) hudScreen.trimMemory(level);
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        gameText = new GameText(getIntent().getIntExtra(GameText.ENCODING, 0),
+                getIntent().getIntExtra(GameText.JOURNAL, 0));
         saveLastExit();
         super.onCreate(savedInstanceState);
     }
@@ -74,6 +113,7 @@ public class OblivionActivity extends SDLActivity {
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
+        if (!hasFocus) backHold.cancel();
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && hudScreen == null) updateHudDisplay();
     }
@@ -117,7 +157,8 @@ public class OblivionActivity extends SDLActivity {
         if (display == null || game == null) return;
         if (obui == null) {
             try {
-                obui = ObuiLibrary.load(ObuiLibrary.scan(getAssets()), getIntent().getStringExtra(EXTRA_HUD_THEME));
+                obui = ObuiLibrary.load(ObuiLibrary.scan(getAssets(), getIntent().getStringExtra(ObuiFolders.EXTRA_FOLDER)),
+                        getIntent().getStringExtra(EXTRA_HUD_THEME));
             } catch (IOException e) {
                 Log.w("OblivionHud", "Could not open the bundled OBUI archive", e);
                 return;

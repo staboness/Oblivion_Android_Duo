@@ -28,6 +28,7 @@ oblivion_pad::Editor editor;
 uint16_t previous, consumed;
 uint32_t pointer_root, last_root, repeat_at, last_direction;
 bool hidden;
+bool hide_world_arrow, wait_for_neutral;
 uint32_t selection_root, selected_row;
 
 uint32_t top_menu() {
@@ -36,6 +37,18 @@ uint32_t top_menu() {
     uint32_t top = Stack::read(manager).top;
     if (!top && number(menu_tile(title), visible) == 2) return title;
     return top;
+}
+
+void update_lockpick(CPU *cpu) {
+    MenuCursor cursor;
+    if (pick.panel && journal_policy::paused() && input_oblivion_pad_connected() &&
+            top_menu() == lockpick) {
+        auto root = menu_tile(lockpick);
+        if (pointer_root != root && Lockpick::supported(root) && menu_object(root) == cpu->r[1])
+            pick.aim(cursor, cpu->r[1]);
+    }
+    rt_call(cpu, Lockpick::native_update);
+    cursor.release();
 }
 
 // A single lookup defines both what we can click and which glyphs we draw.
@@ -103,15 +116,21 @@ uint32_t direction(const OblivionPad &pad) {
 // Pointer ownership belongs to the current native menu only. Lower-screen
 // WebView touches never enter the primary SDL mouse stream.
 extern "C" void oblivion_menu_pointer_event(void) {
-    if (journal_policy::paused() && !editor.root) pointer_root = menu_tile(top_menu());
+    if (journal_policy::paused() && !editor.root) {
+        auto top = top_menu();
+        pointer_root = menu_tile(top);
+        if (!top) hide_world_arrow = false;
+    }
 }
 
 extern "C" void oblivion_filter_menu_input(OblivionPad *pad, uint32_t now) {
     if (!journal_policy::paused()) return;
-    uint16_t buttons = pad->buttons, down = buttons & ~previous;
+    uint16_t buttons = oblivion_pad::pressed(*pad), down = buttons & ~previous;
     previous = buttons;
     consumed &= buttons;
     pad->buttons &= ~consumed;
+    if (consumed & oblivion_pad::bits[oblivion_pad::LT]) pad->lt = 0;
+    if (consumed & oblivion_pad::bits[oblivion_pad::RT]) pad->rt = 0;
     uint32_t top = top_menu();
     if (top != title && top != pause && top != options && top != wait_menu && !submenu(top)
             && !service(top) && top != generic && top != message_menu) {
@@ -119,14 +138,29 @@ extern "C" void oblivion_filter_menu_input(OblivionPad *pad, uint32_t now) {
         return;
     }
     uint32_t root = menu_tile(top);
-    bool pointer = std::hypot(float(pad->rx), float(pad->ry)) > 4915.f || pad->rt > 100 || pad->lt > 100;
+    // The native lock hides the mouse over its pins. Keep controller
+    // prompts there instead of silently switching to an invisible pointer.
+    bool picking = top == lockpick && Lockpick::supported(root);
+    if (picking) pad->rx = pad->ry = 0;
+    bool pointer = !picking && (std::hypot(float(pad->rx), float(pad->ry)) > 4915.f ||
+                                pad->rt > 100 || pad->lt > 100);
     bool editing = root && editor.root == root && top == options;
     if (pointer && !editing) pointer_root = root;
+    // Let held D-pad directions repeat inside Controls without forwarding
+    // them to the options menu underneath.
+    if (editing) pad->buttons |= buttons & 0xF;
     uint32_t dir = direction(*pad);
     if (last_root != root) {
         last_root = root;
+        wait_for_neutral = top == dialogue && dir != 0;
         last_direction = dir; // opening the window while walking is not a selection
         repeat_at = now + 380;
+    }
+    if (!dir) wait_for_neutral = false;
+    if (wait_for_neutral) {
+        pad->buttons &= ~0xF;
+        pad->lx = pad->ly = 0;
+        dir = 0;
     }
     bool repeat = top != lockpick || dir == 3 || dir == 4;
     bool fire = dir && (dir != last_direction || (repeat && int32_t(now - repeat_at) >= 0));
@@ -135,9 +169,14 @@ extern "C" void oblivion_filter_menu_input(OblivionPad *pad, uint32_t now) {
     if (editing) {
         consumed |= buttons;
         *pad = {};
-        if (down & back) pending = {root, 0, 0, 1};
-        else if (down & confirm) pending = {root, 0, 0, 0};
-        else if (down & secondary) pending = {root, 0, 0, 2};
+        if (editor.page == oblivion_pad::Editor::Listening) {
+            editor.listen(buttons, now);
+            if (editor.page != oblivion_pad::Editor::Listening && dir) wait_for_neutral = true;
+        }
+        else if (down & back) pending = {root, 0, 0, Cancel};
+        else if (down & confirm) pending = {root, 0, 0, Accept};
+        else if (down & secondary) pending = {root, 0, 0, Extra};
+        else if (down & keys[Other]) pending = {root, 0, 0, Other};
         else if (fire && !pending.root) pending = {root, 0, dir};
         return;
     }
@@ -160,7 +199,9 @@ extern "C" void oblivion_filter_menu_input(OblivionPad *pad, uint32_t now) {
     }
     // Own the entire press, including unavailable actions and simultaneous
     // buttons. B cancels first and must never leak to the next window as Tab.
-    uint16_t mask = service(top) ? actions : 0;
+    // A disabled Wait or an unrecognised answer must not fall through
+    // to the legacy Enter/Esc or mouse path underneath.
+    uint16_t mask = (service(top) || top == wait_menu || top == generic || top == message_menu) ? actions : 0;
     for (unsigned slot : {Cancel, Extra, Other, LeftShoulder, RightShoulder, Accept}) {
         if (!(down & keys[slot])) continue;
         if (slot == Accept && pointer_root == ui.root && (ui.list.count > 1 || ui.native_focus
@@ -169,13 +210,13 @@ extern "C" void oblivion_filter_menu_input(OblivionPad *pad, uint32_t now) {
             break;
         }
         auto tile = ui.buttons[slot];
-        if (!tile && !service(top)) continue;
+        if (!tile && !mask) continue;
         if (tile) {
             pointer_root = 0;
             uint32_t nav = slot == Accept && ui.native_focus && !service(top) ? 9 : 0;
             pending = {ui.root, tile, nav, slot};
         }
-        mask |= keys[slot];
+        mask |= actions;
         break;
     }
     consumed |= buttons & mask;
@@ -183,6 +224,11 @@ extern "C" void oblivion_filter_menu_input(OblivionPad *pad, uint32_t now) {
 }
 
 namespace oblivion_menu {
+void install_lockpick_input() {
+    if (M32(Lockpick::update_slot) == Lockpick::native_update)
+        M32(Lockpick::update_slot) = rt_thunk(update_lockpick, "Duo lockpick input");
+}
+
 bool hide_cursor() {
     // The first native cull precedes Present, where we normally sample
     // controls. Do not wait for buttons or even a populated menu tree.
@@ -191,7 +237,9 @@ bool hide_cursor() {
     if (top == dialogue || top == container || top == lockpick) {
         return !pointer_root || pointer_root != menu_tile(top);
     }
-    return hidden;
+    // The dialogue can leave its arrow visible after it leaves the menu
+    // stack. Cull that tile alone in the world until real pointer input.
+    return hidden || (!top && hide_world_arrow);
 }
 
 Hints frame(CPU *cpu) {
@@ -199,18 +247,23 @@ Hints frame(CPU *cpu) {
     if (!journal_policy::paused() || !input_oblivion_pad_connected()) {
         wheel_cursor.release();
         wheel_direction = 1;
-        pick.release();
+        pick = {};
+        hide_world_arrow = wait_for_neutral = false;
         previous = consumed = last_direction = last_root = pointer_root = 0;
         editor.root = selection_root = 0;
         pending = {};
         return {};
     }
     uint32_t top = top_menu();
+    // Remember the outgoing menu before a click can synchronously close it.
+    // The mouse can be used in a conversation without leaving its arrow in
+    // the world when the player resumes camera control.
+    if (top) hide_world_arrow = top == dialogue;
     if (top != persuasion || pointer_root) {
         wheel_cursor.release(pointer_root != 0);
         wheel_direction = 1;
     }
-    if (top != lockpick || pointer_root) pick.release(pointer_root != 0);
+    if (top != lockpick || pointer_root) pick = {};
     auto ui = controls(top);
     if (editor.root && (editor.root != ui.root || !ui.gamepad)) editor.root = 0;
     if (selection_root != ui.root) {
@@ -223,11 +276,7 @@ Hints frame(CPU *cpu) {
         // Never carry a queued click into a different menu or a changed stack.
         if (editor.root) {
             if (request.navigation) editor.navigate(request.navigation);
-            else if (request.slot == 0) editor.apply();
-            else {
-                editor.root = 0;
-                if (request.slot == 2) call_tile(cpu, menu_object(ui.root), ui.gamepad, 3);
-            }
+            else if (editor.press(request.slot)) call_tile(cpu, menu_object(ui.root), ui.gamepad, 3);
         } else if (ui.gamepad && request.slot == 0 && request.tile == ui.gamepad &&
                    request.tile == ui.buttons[0]) {
             pointer_root = 0;
@@ -241,8 +290,11 @@ Hints frame(CPU *cpu) {
             selected_row = ui.list.select(ui.buttons[0], step);
         } else if (request.navigation) {
             uint32_t manager = M32(interface_manager);
-            if (ui.navigate && (!request.tile || request.tile == M32(manager + 0x88)))
+            if (ui.navigate && (!request.tile || request.tile == M32(manager + 0x88))) {
+                if (top == dialogue && ui.buttons[Accept] && !focus_in(ui.root))
+                    focus_tile(cpu, ui.buttons[Accept]);
                 call(cpu, 0x580BA0, manager, 1, &request.navigation);
+            }
         } else if (request.tile && ui.buttons[request.slot] == request.tile) {
             if (request.tile == ui.wheel.tile) wheel_cursor.aim(ui.wheel.x, ui.wheel.y);
             bool shoulder = request.slot == LeftShoulder || request.slot == RightShoulder;
@@ -261,7 +313,7 @@ Hints frame(CPU *cpu) {
         ui = controls(top);
     }
     if (ui.lock.panel && pointer_root != ui.root) pick.update(ui.lock);
-    else pick.release(pointer_root != 0);
+    else pick = {};
     if (ui.wheel.tile && pointer_root != ui.root) wheel_cursor.aim(ui.wheel.x, ui.wheel.y);
     else wheel_cursor.release(pointer_root != 0);
     if (!ui.root) { pointer_root = 0; return {}; }

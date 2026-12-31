@@ -18,14 +18,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.nio.charset.Charset;
 import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 final class DuoJournal {
-    private static final Charset GUEST_TEXT = Charset.forName("windows-1252");
     private static final Uri ORIGIN = Uri.parse("https://obui.invalid");
     private static final String TEXTURE_PREFIX = "/journal-texture/";
     private static final String LOCAL_MAP_PREFIX = "/journal-local/";
@@ -63,7 +61,7 @@ final class DuoJournal {
                 OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL, false);
         this.web = web;
         this.appearance = appearance;
-        cheats = new CheatMenu(web, appearance, gameFolder);
+        cheats = new CheatMenu(web, appearance, gameFolder, owner.gameText());
         this.prefetch = prefetch;
         this.prefetchLocalMap = prefetchLocalMap;
     }
@@ -114,7 +112,7 @@ final class DuoJournal {
         byte[] bytes = read(revision, revision[0]);
         if (bytes == null) return;
         try {
-            JSONObject state = new JSONObject(new String(bytes, GUEST_TEXT));
+            JSONObject state = new JSONObject(new String(bytes, owner.gameText().charset));
             active = state.has("section");
             loot = state.optBoolean("loot");
             blocked = state.optInt("modal") != 0;

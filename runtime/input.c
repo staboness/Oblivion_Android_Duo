@@ -23,8 +23,26 @@ static int g_nintendo;  /* swap A/B and X/Y on physical controllers */
 void input_set_nintendo(int on) { g_nintendo = on; g_packet++; }
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 int input_nintendo_layout(void) { return g_nintendo; }
+// The built-in controller generally keeps SDL slot zero even when a player
+// switches to a Bluetooth pad. Keep SDL's original slot numbers intact.
+static int active_pad;
+static SDL_GameController *game_pad(void) {
+    SDL_GameController *pad = g_pads[active_pad];
+    if (pad && SDL_GameControllerGetAttached(pad)) return pad;
+    for (int i = 0; i < 4; ++i) {
+        if (g_pads[i] && SDL_GameControllerGetAttached(g_pads[i])) {
+            active_pad = i;
+            return g_pads[i];
+        }
+    }
+    return NULL;
+}
+int input_oblivion_pad_id(void) {
+    SDL_GameController *pad = game_pad();
+    return pad ? SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) : -1;
+}
 int input_oblivion_pad_connected(void) {
-    return g_pads[0] && SDL_GameControllerGetAttached(g_pads[0]);
+    return game_pad() != NULL;
 }
 #endif
 
@@ -64,6 +82,18 @@ void input_set_virtual(uint16_t buttons, int16_t lx, int16_t ly, int16_t rx, int
 
 void input_handle_event(const SDL_Event *e) {
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    if (e->type == SDL_CONTROLLERBUTTONDOWN ||
+            (e->type == SDL_CONTROLLERAXISMOTION && abs((int)e->caxis.value) > 16000)) {
+        SDL_JoystickID device = e->type == SDL_CONTROLLERBUTTONDOWN ? e->cbutton.which : e->caxis.which;
+        if (input_oblivion_pad_id() != device) {
+            for (int i = 0; i < 4; ++i) {
+                if (g_pads[i] && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_pads[i])) == device) {
+                    active_pad = i;
+                    break;
+                }
+            }
+        }
+    }
     if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEWHEEL || e->type == SDL_FINGERDOWN ||
         (e->type == SDL_MOUSEMOTION && (e->motion.xrel || e->motion.yrel)))
         oblivion_menu_pointer_event();
@@ -249,7 +279,11 @@ static uint8_t g_dik_lt = 0, g_dik_rt = 0, g_dik_run = 0x2A;  /* triggers are mo
 
 int input_read_oblivion_pad(OblivionPad *out) {
     memset(out, 0, sizeof *out);
+#ifdef __ANDROID__
+    SDL_GameController *p = game_pad();
+#else
     SDL_GameController *p = g_pads[0];
+#endif
     if (!p || !SDL_GameControllerGetAttached(p)) return 0;
     static const struct { SDL_GameControllerButton button; uint16_t bit; } map[] = {
         {SDL_CONTROLLER_BUTTON_DPAD_UP, 0x1}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0x2},

@@ -32,13 +32,43 @@ final class OblivionPlugins {
         // The guest requests Documents/Oblivion, not the My Games INI or .ess directory.
         File directory = new File(save, "Documents/Oblivion");
         if (GameFiles.findCi(directory, "Plugins.txt") != null) return;
+        List<String> active = defaults(files(game, false));
+        if (active.size() <= 1) return;
+        Path dir = Files.createDirectories(directory.toPath());
+        Path temp = Files.createTempFile(dir, "plugins-", ".tmp");
+        try {
+            String text = String.join("\r\n", active) + "\r\n";
+            Files.write(temp, text.getBytes(StandardCharsets.US_ASCII));
+            Files.move(temp, dir.resolve("Plugins.txt"));
+        } catch (FileAlreadyExistsException alreadyConfigured) {
+            // A second launcher or mod manager created the list first.
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    static boolean isPlugin(String name) {
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(".esm") || lower.endsWith(".esp");
+    }
+
+    static Map<String, File> files(File game, boolean editing) throws IOException {
         File data = GameFiles.findCi(game, "Data");
         File[] entries = data == null ? null : data.listFiles();
-        if (entries == null) return;
         Map<String, File> files = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (File entry : entries) files.put(entry.getName(), entry);
+        if (entries != null) for (File entry : entries) {
+            String name = entry.getName();
+            if (files.put(name, entry) != null && isPlugin(name)) {
+                if (!editing) return Collections.emptyMap();
+                throw new IOException("Duplicate plugin file: " + name);
+            }
+        }
+        return files;
+    }
+
+    static List<String> defaults(Map<String, File> files) throws IOException {
         File master = files.get("Oblivion.esm");
-        if (!hasHeader(master, "TES4")) return;
+        if (!hasHeader(master, "TES4")) return Collections.emptyList();
 
         Set<String> order = new LinkedHashSet<>();
         File manifest = files.get("DLCList.txt");
@@ -61,19 +91,13 @@ final class OblivionPlugins {
                 active.add(esp.getName());
             }
         }
-        if (active.size() == 1) return;
+        return active;
+    }
 
-        Path dir = Files.createDirectories(directory.toPath());
-        Path temp = Files.createTempFile(dir, "plugins-", ".tmp");
-        try {
-            String text = String.join("\r\n", active) + "\r\n";
-            Files.write(temp, text.getBytes(StandardCharsets.US_ASCII));
-            Files.move(temp, dir.resolve("Plugins.txt"));
-        } catch (FileAlreadyExistsException alreadyConfigured) {
-            // A second launcher or mod manager created the list first.
-        } finally {
-            Files.deleteIfExists(temp);
-        }
+    static boolean complete(Map<String, File> files, String plugin) {
+        for (String name : OFFICIAL)
+            if ((name + ".esp").equalsIgnoreCase(plugin)) return archivesPresent(files, name);
+        return true;
     }
 
     private static boolean archivesPresent(Map<String, File> files, String name) {

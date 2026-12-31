@@ -105,7 +105,7 @@ window.createDuoJournalMap = ({ texture, cleanText, send }) => {
       }
     }
     const label = cleanText(state.rows[state.selected]?.name || state.location);
-    mapLabel.textContent = key ? label : [label, 'Map unavailable'].filter(Boolean).join(' · ');
+    mapLabel.textContent = key ? label : [label, window.duoText('Map unavailable')].filter(Boolean).join(' · ');
     markers.update(state);
     transformMap();
   }

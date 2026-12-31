@@ -12,8 +12,12 @@ import android.widget.FrameLayout;
 /** Draw-only primary-display layer. The game still owns all labels and hit areas. */
 final class HudActionPrompt extends View {
     private static final int SWITCH = 2, PLAYSTATION = 3;
-    private static final String[] XBOX_KEYS = {"A", "B", "X", "LB", "RB", "Y"};
-    private static final String[] SWITCH_KEYS = {"B", "A", "Y", "L", "R", "X"};
+    private static final String[] XBOX_KEYS = {"A", "B", "X", "LB", "RB", "Y",
+            "LT", "RT", "L3", "R3", "Back", "Start", "↑", "↓", "←", "→"};
+    private static final String[] SWITCH_KEYS = {"B", "A", "Y", "L", "R", "X",
+            "ZL", "ZR", "L3", "R3", "−", "+", "↑", "↓", "←", "→"};
+    private static final String[] PS_KEYS = {"", "", "", "L1", "R1", "",
+            "L2", "R2", "L3", "R3", "Share", "Options", "↑", "↓", "←", "→"};
     private static final int INK_BUTTON = 0xFF39312B;
     private static final int[] ENAMEL = {0xFF265431, 0xFF8A3227, 0xFF244D76, INK_BUTTON, INK_BUTTON, 0xFF91621C};
     private static final int INK = 0xFF2A170B, IVORY = 0xFFFFF1CC;
@@ -23,13 +27,14 @@ final class HudActionPrompt extends View {
     private final boolean emulator;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path symbol = new Path();
-    // Three pairs of menu centres, seven editor values, LB/RB/Y, viewport LTRB, reticle X and bottom.
-    private static final int VIEWPORT = 19, RETICLE = VIEWPORT + 4;
+    // See Snapshot and oblivion_menu::Hints. Binding rows use the same glyphs as the reticle.
+    static final int HEADER = 11, EDITOR_PAGE = 19, BINDINGS = EDITOR_PAGE + 1;
+    private static final int VIEWPORT = BINDINGS + GamepadPanel.ACTION_COUNT, RETICLE = VIEWPORT + 4;
     static final int HINTS = RETICLE + 2;
     private final float[] centres = new float[HINTS];
     private final GamepadPanel gamepad;
     private String verb = "";
-    private int layout;
+    private int layout, activate;
 
     HudActionPrompt(OblivionActivity owner, ObuiAppearance appearance) {
         super(owner);
@@ -43,12 +48,13 @@ final class HudActionPrompt extends View {
     }
 
     void render(boolean ready, String action, float[] values) {
-        boolean changed = layout != (int) values[9] || !action.equals(verb);
+        boolean changed = layout != (int) values[9] || activate != (int) values[10] || !action.equals(verb);
         layout = (int) values[9];
+        activate = (int) values[10];
         verb = action;
         boolean visible = !verb.isEmpty();
         for (int i = 0; i < centres.length; i++) {
-            float v = ready ? values[10 + i] : 0;
+            float v = ready ? values[HEADER + i] : 0;
             changed |= centres[i] != v;
             centres[i] = v;
             visible |= i < VIEWPORT && v != 0;
@@ -77,7 +83,7 @@ final class HudActionPrompt extends View {
         int saved = canvas.save();
         canvas.translate(left, top);
         canvas.clipRect(0, 0, w, h);
-        for (int i = 0; i < XBOX_KEYS.length; i++) {
+        for (int i = 0; i < ENAMEL.length; i++) {
             int offset = 2*i + (i >= 3 ? 7 : 0);
             float x = centres[offset], y = centres[offset + 1];
             if (x == 0 || y <= 0) continue;
@@ -95,11 +101,13 @@ final class HudActionPrompt extends View {
         paint.setTypeface(SERIF);
         String label = emulator ? "Space  " + verb : verb;
         float width = paint.measureText(label);
-        if (width > .82f*w) {
-            paint.setTextSize(size*.82f*w/width);
+        float iconHalf = emulator ? 0 : halfWidth(activate)*radius;
+        float available = Math.min(.82f*w, w - 2*iconHalf - 2*radius);
+        if (width > available && available > 0) {
+            paint.setTextSize(size*available/width);
             width = paint.measureText(label);
         }
-        float mid = w*centres[RETICLE] + (emulator ? 0 : radius*1.25f);
+        float mid = w*centres[RETICLE] + (emulator ? 0 : iconHalf + radius*.25f);
         paint.setStyle(Paint.Style.FILL);
         boolean crime = "Steal".equalsIgnoreCase(verb);
         paint.setColor(IVORY);
@@ -114,13 +122,17 @@ final class HudActionPrompt extends View {
         }
         canvas.drawText(label, mid, cy - (paint.ascent()+paint.descent())*.5f, paint);
         paint.clearShadowLayer();
-        if (!emulator) badge(canvas, 0, mid - width*.5f - radius*1.5f, cy, radius);
+        if (!emulator) badge(canvas, activate, mid - width*.5f - iconHalf - radius*.5f, cy, radius);
+    }
+
+    private float halfWidth(int slot) {
+        if (slot == 10 || slot == 11) return layout == SWITCH ? 1.65f : 2.65f;
+        return slot == 3 || slot == 4 || slot >= 6 ? 1.65f : 1f;
     }
 
     private void shoulder(Canvas canvas, int slot, float x, float y, float r, boolean current) {
-        float half = 1.65f * r;
-        String label = layout == PLAYSTATION ? (slot == 3 ? "L1" : "R1")
-                : (layout == SWITCH ? SWITCH_KEYS : XBOX_KEYS)[slot];
+        float half = halfWidth(slot) * r;
+        String label = (layout == PLAYSTATION ? PS_KEYS : layout == SWITCH ? SWITCH_KEYS : XBOX_KEYS)[slot];
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(INK);
         canvas.drawRoundRect(x-half, y-r, x+half, y+r, .55f*r, .55f*r, paint);
@@ -131,10 +143,17 @@ final class HudActionPrompt extends View {
         paint.setColor(current ? 0xFFB7A58B : IVORY);
         paint.setTypeface(Typeface.DEFAULT_BOLD);
         paint.setTextSize(r*1.14f);
+        float width = paint.measureText(label);
+        if (width > half*1.7f) paint.setTextSize(paint.getTextSize()*half*1.7f/width);
         canvas.drawText(label, x, y - (paint.ascent()+paint.descent())*.5f, paint);
     }
 
     private void badge(Canvas canvas, int slot, float x, float y, float r) {
+        if (slot < 0 || slot >= XBOX_KEYS.length) return;
+        if (slot == 3 || slot == 4 || slot >= 6) {
+            shoulder(canvas, slot, x, y, r, false);
+            return;
+        }
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(INK);
         canvas.drawCircle(x, y, r, paint);

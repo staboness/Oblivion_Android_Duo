@@ -176,30 +176,33 @@ SHIM(GetPrivateProfileIntA) {
     RET(r, 4);
 }
 
-static void ini_save(IniFile *f) {
+static int ini_save(IniFile *f) {
     char tmp[1100];
     snprintf(tmp, sizeof tmp, "%s.tmp", f->path);
     char dir[1024];
     snprintf(dir, sizeof dir, "%s", f->path);
     for (char *q = dir + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(dir, 0755); *q = '/'; }
     FILE *fp = fopen(tmp, "wb");
-    if (!fp) return;
+    if (!fp) return 0;
     for (int i = 0; i < f->n; i++) {
         if (!f->e[i].key) fprintf(fp, "%s[%s]\r\n", i ? "\r\n" : "", f->e[i].sec);
         else fprintf(fp, "%s=%s\r\n", f->e[i].key, f->e[i].val);
     }
-    fclose(fp);
-    rename(tmp, f->path);
+    int failed = ferror(fp);
+    if (fclose(fp) || failed || rename(tmp, f->path)) {
+        unlink(tmp);
+        return 0;
+    }
     struct stat st;
     if (!stat(f->path, &st)) { f->mtime = st.st_mtime; f->size = st.st_size; }
+    return 1;
 }
 
 /* (app, key, value, file): key NULL deletes the section, value NULL the key. */
-SHIM(WritePrivateProfileStringA) {
-    const char *app = GSTR(ARG(0)), *key = GSTR(ARG(1)), *val = GSTR(ARG(2));
-    if (!app) RET(1, 4);
+static int write_profile_string(const char *app, const char *key, const char *val, const char *path) {
     pthread_mutex_lock(&g_ini_lock);
-    IniFile *f = ini_get(GSTR(ARG(3)));
+    IniFile *f = ini_get(path);
+    if (!f) { pthread_mutex_unlock(&g_ini_lock); return 0; }
     int last_in_sec = -1, have_sec = 0, done = 0;
     for (int i = 0; i < f->n; i++) {
         if (strcasecmp(f->e[i].sec, app)) continue;
@@ -227,10 +230,26 @@ SHIM(WritePrivateProfileStringA) {
         else f->e[w++] = f->e[i];
     }
     f->n = w;
-    ini_save(f);
+    int ok = ini_save(f);
+    if (!ok) ini_parse(f);
     pthread_mutex_unlock(&g_ini_lock);
-    RET(1, 4);
+    return ok;
 }
+
+SHIM(WritePrivateProfileStringA) {
+    const char *app = GSTR(ARG(0)), *key = GSTR(ARG(1)), *val = GSTR(ARG(2));
+    int ok = !app || write_profile_string(app, key, val, GSTR(ARG(3)));
+    RET(ok, 4);
+}
+
+#ifdef GAME_OBLIVION
+int oblivion_save_mouse_sensitivity(float gain) {
+    char value[32];
+    snprintf(value, sizeof value, "%.9f", gain);
+    return write_profile_string("Controls", "fMouseSensitivity", value,
+            "C:\\Users\\Player\\Documents\\My Games\\Oblivion\\Oblivion.ini");
+}
+#endif
 
 /* ===================== kernel32 ===================== */
 SHIM(lstrcpyA) { strcpy((char *)MEM + ARG(0), GSTR(ARG(1))); RET(ARG(0), 2); }

@@ -9,6 +9,28 @@ void shadow_flush(void *obj);
 void shadow_forget(void *obj);
 #include "d3d9_bridge.h"
 #include "meshopt_hook.h"
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+#include "oblivion_frame_stats.h"
+#include <android/log.h>
+#include <chrono>
+namespace {
+bool measure_frames;
+uint64_t time_us() {
+    using namespace std::chrono;
+    return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
+}
+void record_frame(uint64_t before_present, uint64_t duo_time) {
+    static oblivion_perf::Window window;
+    oblivion_perf::Report r;
+    uint64_t now = time_us();
+    if (window.add(now, now - before_present, duo_time, r))
+        __android_log_print(ANDROID_LOG_INFO, "DuoPerf",
+                "frames=%u fps=%.1f p50_ms=%.2f p95_ms=%.2f p99_ms=%.2f present_avg_ms=%.2f duo_avg_ms=%.2f",
+                r.frames, r.fps, r.median, r.p95, r.p99, r.present, r.duo);
+}
+}
+extern "C" void oblivion_enable_frame_stats(void) { measure_frames = true; }
+#endif
 void mo_forget(void *obj);
 void bc_forget(void *obj);
 bool bc_lock(void *tex, uint32_t sub, uint32_t w, uint32_t h, const RECT *r, DWORD flags, uint32_t out,
@@ -460,15 +482,24 @@ void B_IDirect3DDevice9_Present(CPU *c) {
     extern void touch_draw(IDirect3DDevice9 *d);
     touch_draw(d);
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    const bool sample = measure_frames && c->fs_base == GUEST_TEB_BASE;
+    const uint64_t start = sample ? time_us() : 0;
     if (c->fs_base == GUEST_TEB_BASE) {
         extern void oblivion_hud_frame(CPU *);
         oblivion_hud_frame(c);
     }
+    const uint64_t duo_time = sample ? time_us() - start : 0;
 #endif
     { extern void hud_screen_present(IDirect3DDevice9 *); hud_screen_present(d); }
     RECT vr = view_rect();
     const RECT *dst = ARG(2) ? (const RECT *)GPTR(ARG(2)) : (vr.left || vr.top) ? &vr : nullptr;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    const uint64_t before_present = sample ? time_us() : 0;
+#endif
     HRESULT hr = d->Present((const RECT *)GPTR(ARG(1)), dst, nullptr, (const RGNDATA *)GPTR(ARG(4)));
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    if (sample && SUCCEEDED(hr)) record_frame(before_present, duo_time);
+#endif
     platform_present_hook();
     bisect_present();
     RET(hr, 5);

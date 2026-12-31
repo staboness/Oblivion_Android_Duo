@@ -1,0 +1,28 @@
+# Oblivion Duo changelog
+
+## [0.1.61 Beta 1](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/v0.1.61-beta.1) · 2026-12-31
+
+First public beta of the independent Duo fork by staboness, based on Toby Tomkinson's Android port. The public package is `com.staboness.oblivionduo`. It can coexist with the development app. Choose the game and save folders on first launch.
+
+### Included in the first public build
+
+- Single-screen play and two journal modes. **Without pause** keeps the journal below the game. **With pause** shows a character preview above the journal and restores the lower HUD on close.
+- Touch inventory, item details, dropping, equipment and stolen markers, spell selection, enchantment charge, timed benefits, map gestures and quest pages.
+- Native movement, running and controller navigation for the paused Duo menus, including books, loot, dialogue, trade, crafting, repairs, persuasion and lockpicking.
+- Music, sound effects, animated title screen, official DLC detection, configurable save directory, Arcane Tools and two bundled OBUI themes.
+
+### Changed since 0.1.59
+
+- Fixed lateral lockpick movement and disappearing hints when the right stick moves. Fixed repeated topic sounds during greetings and the cursor remaining on screen after dialogue.
+- Added 16 rebindable gameplay actions. Occupied buttons swap. Menu navigation remains fixed. Camera sensitivity follows the game's Mouse Sensitivity setting with a separate vertical multiplier.
+- Added last-active controller selection, disconnect fallback, manual button glyphs and three-second Android Back to exit. Save before using this shortcut.
+- Added ESM/ESP selection with dependency checks, official archive checks and a backup before replacing an existing plugin list. The game still determines load order.
+- Added an extra OBUI directory, seven languages for stock HUD and journal captions and separate Windows-1250, 1251 and 1252 game text decoding.
+- Reduced redundant HUD transfers, added icon cache trimming, guarded large guest memory reservations and added optional frame-time logging. There is no measured FPS claim.
+- Isolated the public app ID, signing certificate and USB permission callbacks. SDL uses Android gamepad events for paired controllers. Direct Steam BLE access and microphone capture are excluded.
+
+### Verification and limits
+
+The [regression report](docs/DEVICE_TEST_PLAN.md) distinguishes host tests, installation and player checks. The APK requires Android 9+, ARM64, Vulkan 1.1 and the original PC files described in [setup](README.md#set-up-the-game). Steam 1.2.0.416 is the verified executable. GOG, retail and other handhelds still need testing. OBSE, arbitrary DLL plugins, rumble and the 4 GB patch are unsupported. Journal localization covers the main captions only.
+
+The upstream port's [release archive](RELEASES.md) uses its own version numbers.

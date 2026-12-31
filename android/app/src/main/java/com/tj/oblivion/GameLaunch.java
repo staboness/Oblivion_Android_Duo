@@ -41,11 +41,15 @@ final class GameLaunch {
         }
 
         try (Writer out = new OutputStreamWriter(new FileOutputStream(new File(save, "controller.cfg")))) {
-            out.write((prefs.getBoolean("native_pad", true) ? "1" : "0") + "\n");
+            out.write((prefs.getBoolean("native_pad", true) ? "1" : "0")
+                    + " " + prefs.getInt("pad_prompts", 0) + "\n");
         }
 
         Intent intent = new Intent(context, OblivionActivity.class);
         intent.putExtra("game", folder);
+        intent.putExtra(GameText.ENCODING, prefs.getInt(GameText.ENCODING, 0));
+        intent.putExtra(GameText.JOURNAL, prefs.getInt(GameText.JOURNAL, 0));
+        intent.putExtra(OblivionActivity.EXTRA_FRAME_STATS, prefs.getBoolean(OblivionActivity.EXTRA_FRAME_STATS, false));
         // A stale emulator preference must not take over a physical controller.
         intent.putExtra(OblivionActivity.EXTRA_EMULATOR_INPUT,
                 "ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE));
@@ -53,6 +57,7 @@ final class GameLaunch {
         intent.putExtra(OblivionActivity.EXTRA_JOURNAL_MODE, prefs.getInt(OblivionActivity.EXTRA_JOURNAL_MODE, DuoJournalMode.LIVE.id));
         intent.putExtra(OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL, prefs.getBoolean(OblivionActivity.EXTRA_DISABLE_NATIVE_JOURNAL, false));
         intent.putExtra(OblivionActivity.EXTRA_HUD_THEME, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
+        intent.putExtra(ObuiFolders.EXTRA_FOLDER, prefs.getString(ObuiFolders.EXTRA_FOLDER, null));
         intent.putExtra(OblivionActivity.EXTRA_SAVES_DIR, destination.getPath());
         File legacy = destination.equals(OblivionSaves.directory()) ? GameFiles.findCi(iniDir, "Saves") : null;
         return new GameLaunch(intent, destination, legacy);

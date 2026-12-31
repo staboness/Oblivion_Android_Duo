@@ -1,6 +1,7 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_ui.h"
 #include "oblivion_journal_policy.h"
+#include "oblivion_pad_profile.h"
 #include "oblivion_cheats.h"
 #include "oblivion_journal_data.h"
 #include "oblivion_menu_stack.h"
@@ -21,6 +22,8 @@ using namespace oblivion_journal;
 
 extern "C" void platform_queue_key(int);
 extern "C" int input_nintendo_layout(void);
+extern "C" int input_oblivion_pad_id(void);
+int oblivion_activate_layout();
 void oblivion_journal_release_render_target();
 
 namespace {
@@ -48,7 +51,7 @@ int last_section = -1, last_page = -1;
 uint32_t loot_root = 0;
 uint32_t last_modal = 0;
 uint32_t sampled_at = 0;
-int layout = Keyboard, last_pad_layout = Xbox, focus_row = -1;
+int layout = Keyboard, focus_row = -1;
 float preview_angle = 0;
 bool was_open = false;
 
@@ -96,7 +99,19 @@ void publish(CPU *cpu, const MenuState &state) {
     targets = std::move(rows);
     std::string json = "{\"section\":" + std::to_string(state.section) + ",\"page\":" + std::to_string(state.page)
             + ",\"layout\":" + std::to_string(layout) + ",\"modal\":" + std::to_string(state.modal)
-            + ",\"generation\":" + std::to_string(target_generation) + ",\"selected\":" + std::to_string(selected)
+            + ",\"generation\":" + std::to_string(target_generation) + ",\"selected\":" + std::to_string(selected);
+    if (oblivion_pad_native_enabled()) {
+        static oblivion_pad::Bindings last;
+        static std::string bindings;
+        const auto &current = oblivion_pad::profile().bindings;
+        if (bindings.empty() || current.buttons != last.buttons) {
+            last = current;
+            bindings = last.json();
+        }
+        json += ",\"bindings\":";
+        json += bindings;
+    }
+    json += ",\"padLayout\":" + std::to_string(oblivion_activate_layout())
             + ",\"inspected\":" + std::to_string(inspected) + ",\"focus\":" + std::to_string(focus_row) + ",\"rows\":[";
     bool first = true;
     for (const Row &row : targets) {
@@ -265,6 +280,8 @@ void execute(CPU *cpu, const MenuState &state, const Command &command) {
 }
 
 int controller_layout(SDL_JoystickID device) {
+    if (int layout = oblivion_pad_prompt_layout()) return layout;
+    if (device < 0) return input_nintendo_layout() ? Switch : Xbox;
     SDL_GameController *pad = SDL_GameControllerFromInstanceID(device);
     if (!pad) return input_nintendo_layout() ? Switch : Xbox;
     switch (SDL_GameControllerGetType(pad)) {
@@ -290,6 +307,12 @@ enum Navigation {
 };
 
 void queue_pad(unsigned button) {
+    if (input_nintendo_layout()) {
+        if (button == SDL_CONTROLLER_BUTTON_A) button = SDL_CONTROLLER_BUTTON_B;
+        else if (button == SDL_CONTROLLER_BUTTON_B) button = SDL_CONTROLLER_BUTTON_A;
+        else if (button == SDL_CONTROLLER_BUTTON_X) button = SDL_CONTROLLER_BUTTON_Y;
+        else if (button == SDL_CONTROLLER_BUTTON_Y) button = SDL_CONTROLLER_BUTTON_X;
+    }
     switch (button) {
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: enqueue({PreviousSection, 0, 0}); break;
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: enqueue({NextSection, 0, 0}); break;
@@ -346,8 +369,7 @@ int navigation_key(int scancode) {
 } // namespace
 
 int oblivion_activate_layout() {
-    if (last_pad_layout == PlayStation) return PlayStation;
-    return input_nintendo_layout() ? Switch : Xbox;
+    return controller_layout(input_oblivion_pad_id());
 }
 
 bool oblivion_journal_open() { return journal_policy::active() && open.load(); }
@@ -367,10 +389,10 @@ extern "C" int oblivion_journal_input(const SDL_Event *event) {
     if (!journal_policy::active()) return 0;
     bool journal = owns_controls.load();
     if (event->type == SDL_CONTROLLERBUTTONDOWN) {
-        layout = last_pad_layout = controller_layout(event->cbutton.which);
+        layout = controller_layout(event->cbutton.which);
         if (journal) queue_pad(event->cbutton.button);
     } else if (event->type == SDL_CONTROLLERAXISMOTION && std::abs(event->caxis.value) > 16000) {
-        layout = last_pad_layout = controller_layout(event->caxis.which);
+        layout = controller_layout(event->caxis.which);
         if (journal && event->caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX) {
             enqueue({Rotate, event->caxis.value / 140, 0});
         }

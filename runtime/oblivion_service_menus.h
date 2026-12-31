@@ -99,6 +99,13 @@ inline void conversation(Controls &ui) {
     focus_page(ui, "dialog_topics_scroll_pane", true);
     if (!ui.buttons[Accept] && !ui.initial)
         ui.initial = initial_focus(root, {0, nullptr, 0, "dialog_button_layout", true});
+    // The game can clear keyboard focus during the greeting. A synthetic
+    // mouseover on each frame replays its topic sound. Show the A prompt
+    // immediately and acquire native focus on intentional navigation only.
+    if (ui.initial) {
+        ui.buttons[Accept] = ui.initial;
+        ui.initial = 0;
+    }
 }
 
 inline void persuade(Controls &ui, unsigned direction) {

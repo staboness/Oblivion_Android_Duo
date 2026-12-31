@@ -1,6 +1,8 @@
 // Standalone guest-memory fixtures. No APK, device, save or game assets required.
 // clang++ -std=c++17 -D__ANDROID__ -DGAME_OBLIVION -Iruntime tools/test_duo_hud.cpp runtime/oblivion_{hud_effects,menu_input,loot}.cpp -o /tmp/test-duo-hud && /tmp/test-duo-hud
 #include "oblivion_hud_effects.h"
+#include "oblivion_hud_snapshot.h"
+#include "oblivion_frame_stats.h"
 #include "oblivion_hud_target.h"
 #include "oblivion_journal_policy.h"
 #include "oblivion_loot.h"
@@ -19,7 +21,7 @@ uint8_t *MEM = memory;
 char g_save_dir[1024] = "/tmp/oblivion-duo-menu-XXXXXX";
 static constexpr uint32_t manager = 0x20000, menus = 0x21000;
 static uint32_t cursor = 0x30000, clicked, clicks, navigation;
-static unsigned click_slot, flicks;
+static unsigned click_slot, flicks, hover_events;
 extern "C" void input_mouse_add(float dx, float dy) {
     assert(dx == 0 && dy < -3);
     ++flicks;
@@ -45,6 +47,7 @@ extern "C" uint32_t rt_invoke(CPU *c, uint32_t function, int count, const uint32
             return 0;
         }
         assert(args[1] == 0xFDD);
+        ++hover_events;
         M32(manager + 0x88) = args[0];
         return 0;
     }
@@ -173,27 +176,111 @@ static void test_target() {
     M8(0xB33415) = 0;
 }
 
+static bool ini_writable = true;
+static float saved_gain;
+extern "C" int oblivion_save_mouse_sensitivity(float gain) {
+    if (!ini_writable) return 0;
+    saved_gain = gain;
+    return 1;
+}
+
 static void test_look() {
     using namespace oblivion_pad;
     Profile cfg;
     Look look;
-    look.update(cfg, .1f, 0, .05f, .002f, false);
+    look.update(cfg, .1f, 0, .05f, false);
     assert(look.delta[0] == 0);
+    for (int i = 0; i <= 100; ++i) assert(sensitivity_percent(sensitivity_gain(i)) == i);
+    assert(sensitivity_percent(.002f) == 16);
     for (float gain : {.0005f, .002f, .006f}) {
         look = {};
         int motion = 0;
         for (int i = 0; i < 60; ++i) {
-            look.update(cfg, 1, 0, 1.f / 60, gain, false);
+            look.update(cfg, 1, 0, 1.f / 60, false);
             motion += look.delta[0];
         }
-        assert(std::abs(motion * gain - 1.8f) < .007f);
+        assert(std::abs(motion * gain - 900.f * gain) < .007f);
     }
     cfg.values[Vertical] = 50;
-    look.update(cfg, 0, 1, .1f, .002f, true);
+    look.update(cfg, 0, 1, .1f, true);
     assert(look.delta[1] < -43 && look.delta[1] > -47);
     cfg.values[Invert] = 1;
-    look.update(cfg, 0, 1, .1f, .002f, true);
+    look.update(cfg, 0, 1, .1f, true);
     assert(look.delta[1] > 43);
+
+    auto path = profile_path();
+    auto write = [&](const char *s) {
+        auto f = std::fopen(path.c_str(), "w");
+        assert(f && std::fputs(s, f) >= 0);
+        std::fclose(f);
+        return Profile::load(path);
+    };
+    auto legacy = write("150 75 12 1 77");
+    assert(legacy.values[Vertical] == 50 && legacy.values[Run] == 77);
+    assert(write("v2 170 12 1 77 1 1").values == Profile{}.values);
+    assert(write("v2 170 12 1 77 99").values == Profile{}.values);
+    std::remove(path.c_str());
+    for (unsigned slot = 0; slot < ButtonCount; ++slot) {
+        Bindings map;
+        map.assign(Activate, slot);
+        OblivionPad pad{};
+        if (slot == LT) pad.lt = 255;
+        else if (slot == RT) pad.rt = 255;
+        else pad.buttons = bits[slot];
+        assert(map.actions(pad) == (1u << 5));
+        assert(map.buttons[Activate] == slot);
+        assert(map.json().find("\"activate\":" + std::to_string(slot) + ",") != std::string::npos);
+        const auto expected = Bindings{}.actions(pad);
+        pad = {};
+        pad.buttons = bits[A];
+        assert(map.actions(pad) == expected);
+    }
+}
+
+static void test_frame_stats() {
+    oblivion_perf::Window window;
+    oblivion_perf::Report report;
+    uint64_t now = 100;
+    assert(!window.add(now, 0, 0, report));
+    for (int i = 1; i <= 500; ++i) {
+        now += 20000;
+        assert(window.add(now, 1200, 140, report) == (i == 500));
+    }
+    assert(report.frames == 500 && report.fps == 50 && report.p95 == 20);
+    assert(report.present == 1.2 && report.duo == 0.14);
+    assert(!window.add(now += 5000000, 0, 0, report));
+    for (int i = 1; i <= 100; ++i) {
+        now += i <= 94 ? 90000 : i <= 98 ? 200000 : 370000;
+        assert(window.add(now, 1, 1, report) == (i == 100));
+    }
+    assert(report.median == 90 && report.p95 == 200 && report.p99 == 370);
+}
+
+static void test_hud_changes() {
+    using namespace oblivion_hud;
+    Changes changes;
+    Snapshot old, current, ui;
+    current.fields[0] = "Sword";
+    changes.record(1, old, current, true);
+    assert(changes.copy_since(0, current, ui) == 63 && ui.fields[0] == "Sword");
+    old = current;
+    current.fields[5] = "Take";
+    current.values[10] = 2;
+    current.reticle[0] = 0.6f;
+    changes.record(2, old, current, false);
+    assert(changes.web == 1 && changes.copy_since(1, current, ui) == 32);
+    old = current;
+    current.values[0] = 70;
+    changes.record(3, old, current, false);
+    assert(changes.web == 3 && !changes.copy_since(2, current, ui));
+    old = current;
+    current.fields[4] = "[]";
+    current.fields[5].clear();
+    changes.record(4, old, current, false);
+    assert(changes.web == 4 && changes.copy_since(1, current, ui) == 48);
+    assert(ui.fields[5].empty() && ui.fields[0] == "Sword");
+    changes.record(5, current, current, true);
+    assert(changes.copy_since(4, current, ui) == 63);
 }
 
 static void test_buffs() {
@@ -313,8 +400,12 @@ static void test_menu() {
     assert(input(0x1000) == 0);
     frame(&cpu);
     assert(clicked == next && clicks == 3);
+    assert(input(0x1000) == 0);
+    frame(&cpu);
+    assert(clicks == 3); // held confirmation
     input(0);
     trait(optional, visible, 2);
+    assert(frame(&cpu)[4]);
     assert(input(0x4000) == 0);
     top = 0x3F1;
     auto dialogue = root(top);
@@ -384,15 +475,50 @@ static void test_menu() {
         return result;
     };
     press(2);
-    assert(press(0x1000)[6] == 1);
-    assert(press(8)[7] == 105);
+    auto &gain = MF32(oblivion_pad::mouse_gain);
+    gain = .002f;
+    assert(press(0x1000)[7] == 16);
+    assert(press(8)[7] == 17);
     assert(press(0x2000)[6] == 0);
-    assert(oblivion_pad::profile().values[0] == 100);
+    assert(gain == .002f && !saved_gain);
     assert(press(0x1000)[6] == 1);
-    press(8);
+    press(4);
+    ini_writable = false;
+    assert(press(0x1000)[12] == 1);
+    assert(gain == .002f && !saved_gain);
+    ini_writable = true;
     assert(press(0x1000)[6] == 0);
-    assert(oblivion_pad::Profile::load(oblivion_pad::profile_path()).values[0] == 105);
-    assert(press(0x1000)[7] == 105);
+    assert(gain == saved_gain && gain == oblivion_pad::sensitivity_gain(15));
+    assert(press(0x1000)[7] == 15);
+    press(8);
+    press(1);
+    assert(press(0x1000)[editor_page] == 1); // button list
+    assert(press(0x1000)[editor_page] == 2);
+    auto swapped = press(0x4000);
+    assert(swapped[editor_page] == 1 && swapped[editor_page+1] == oblivion_pad::X);
+    assert(press(0x8000)[6] == 0);
+    assert(gain == oblivion_pad::sensitivity_gain(16));
+    auto reloaded = oblivion_pad::Profile::load(oblivion_pad::profile_path());
+    assert(reloaded.bindings.buttons[oblivion_pad::Activate] == oblivion_pad::X);
+    assert(reloaded.bindings.buttons[oblivion_pad::ReadyWeapon] == oblivion_pad::A);
+    gain = .0043f; // PC controls changed while the editor was closed
+    assert(press(0x1000)[7] == 40);
+    press(1);
+    press(0x1000);
+    press(0x1000);
+    input(0, 5200);
+    assert(frame(&cpu)[editor_page] == 1); // capture timeout
+    press(0x1000);
+    OblivionPad trigger{};
+    trigger.rt = 255;
+    oblivion_filter_menu_input(&trigger, 101);
+    assert(trigger.rt == 0 && frame(&cpu)[editor_page+1] == oblivion_pad::RT);
+    input(0);
+    assert(press(0x4000)[editor_page+1] == oblivion_pad::A);
+    assert(press(0x2000)[editor_page] == 0);
+    assert(press(0x2000)[6] == 0);
+    assert(oblivion_pad::profile().bindings.buttons == reloaded.bindings.buttons);
+    assert(press(0x1000)[7] == 40);
     press(0x4000);
     assert(clicked == controls);
     press(0x2000);
@@ -412,6 +538,9 @@ static void test_menu() {
     assert(clicked == waitNow);
     trait(shield, 0xFC9, 2);
     assert(!frame(&cpu)[0]);
+    auto waitingClicks = clicks;
+    press(0x1000);
+    assert(clicks == waitingClicks);
     press(0x2000);
     assert(clicked == cancel);
     top = 0x40E;
@@ -435,6 +564,21 @@ static void test_menu() {
 
 #include "test_duo_services.h"
 
+static void test_journal_modes() {
+    using namespace journal_policy;
+    for (bool disable : {false, true}) {
+        for (bool pause : {false, true}) {
+            mode_now = resolve(true, pause, disable);
+            assert(active() && paused() == pause);
+            assert(mode_now == (pause ? Mode::Paused : disable ? Mode::LiveNoNative : Mode::Live));
+            // A lost or disabled second screen must win over both preferences.
+            mode_now = resolve(false, pause, disable);
+            assert(mode_now == Mode::Off && !active() && !paused());
+        }
+    }
+    mode_now = resolve(true, true, false);
+}
+
 int main() {
     assert(mkdtemp(g_save_dir));
     M32(interface_manager) = manager;
@@ -443,8 +587,11 @@ int main() {
     M32(0xB06C4C) = 1920;
     M32(0xB06C50) = 1080;
     MF32(0xA68D78) = 960;
+    test_journal_modes();
     test_target();
     test_look();
+    test_hud_changes();
+    test_frame_stats();
     test_buffs();
     test_menu();
     test_services();

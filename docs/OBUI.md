@@ -10,11 +10,13 @@ This guide covers **format 1**. The [TypeScript declarations](obui.d.ts) describ
 
 After the launcher has storage access, it creates **Oblivion UI** in internal storage. It puts a copy of the light theme and this README there. Existing files are left untouched. The two built-in themes always load from the APK.
 
+**Duo Settings → Choose extra theme folder** adds one directory, including removable storage. The scanner reads direct children only. Bundled IDs take priority, followed by the standard folder and then the extra folder. Give each package a distinct ID. A missing SD card falls back to the packaged theme. Reinsert it and use **Reload themes**. Starter files are written only under the standard folder.
+
 **1. Start with a working package.** Use the current starter from `Oblivion UI/Starter kits/<app version>/default.obui` (or the original root example if using an older release). Copy it to a new directory, unzip it and edit the files. Existing packages and guides are never overwritten. A file manager is enough. Here is an optional ADB workflow for macOS or Linux.
 
 ```sh
 PACKS=$(mktemp -d)
-VERSION=0.1.49 # replace with your installed app version
+VERSION=0.1.61 # replace with your installed app version
 adb pull "/sdcard/Oblivion UI/Starter kits/$VERSION/default.obui" "$PACKS/"
 THEME="$PACKS/ember"
 python3 -m zipfile -e "$PACKS/default.obui" "$THEME"
@@ -41,7 +43,7 @@ python3 -m zipfile -l "$PACKS/ember.obui"
 adb push "$PACKS/ember.obui" "/sdcard/Oblivion UI/ember.obui"
 ```
 
-The listing should start at the archive root, with entries such as `index.html` and `manifest.json`. Open the launcher, enable **Display → Use second screen**, then select **Duo Settings → Theme → Ember**. The launcher changes immediately. Start the game to test both views. After edits, repack the archive, copy it back and tap **Reload themes from Oblivion UI**. The filename is independent of the display name. Use only trusted packages because they contain JavaScript and can select inventory items. Keep the editable sources somewhere permanent before removing the temporary directory.
+The listing should start at the archive root, with entries such as `index.html` and `manifest.json`. Open the launcher, enable **Display → Use second screen**, then select **Duo Settings → Theme → Ember**. The launcher changes immediately. Start the game to test both views. After edits, repack the archive, copy it back and tap **Reload themes**. The filename is independent of the display name. Use only trusted packages because they contain JavaScript and can select inventory items. Keep the editable sources somewhere permanent before removing the temporary directory.
 
 **Maintaining a theme in the repository.** For a palette that follows updates to the shared layout, copy [default/](../android/app/src/main/obui/default) to `android/app/src/main/obui/ember/`. Edit its two files and add `'ember'` to the `packObuiThemes` list in [app/build.gradle](../android/app/build.gradle). Run `cd android` and `sh gradlew :app:packEmberObui`. Gradle combines the shared files, theme directory and `parchment.webp`. The APK build runs these tasks automatically. Do not duplicate shared filenames in the theme directory. A standalone archive with its own markup can use the manual packaging method above without changing Gradle.
 
@@ -92,6 +94,10 @@ The stock web layout derives `--journal-paper`, `--journal-stroke`, `--journal-o
 Register functions on `window` before the page finishes loading. Android checks for **both** `updateHud` and `updateIcon` once. If either is missing, HUD observation and the journal bridge do not start. Add `renderDuoJournal` to opt into the lower-screen journal. A HUD-only pack leaves the game's journal in place.
 
 Android polls roughly every 100 ms and sends changed snapshots. Do not assume one call per frame or a new HUD update when the journal closes. A new WebView gets a fresh connection whenever the presentation is recreated.
+
+### `window.setDuoLanguage(language)` (optional)
+
+Since 0.1.61 the host calls this once after the page loads, before live data arrives. Supported values are `en`, `ru`, `de`, `fr`, `es`, `it` and `pl`. Use a fallback for other values. Stock packages keep static UI captions in `language.js`. Game strings arrive decoded with the selected PC code page. Render player names and mod text as text. Older themes that omit this callback continue to work.
 
 ### `window.updateHud(state)`
 
@@ -179,6 +185,8 @@ Android sends a full snapshot on change. Outside a loaded game the payload is `{
 | --- | --- |
 | `section`, `page` | Integer section ID starting at 0 and page number starting at 1. See the table below. |
 | `layout` | Last input family. `0` keyboard/mouse, `1` Xbox, `2` Switch, `3` PlayStation, `4` touch. |
+| `padLayout` | Optional controller glyph family, 1 for Xbox, 2 for Nintendo, 3 for PlayStation. Remains usable after touch input. |
+| `bindings` | Optional current gameplay assignments when native pad actions are enabled. See the slot numbers below. |
 | `generation` | Opaque integer identifying the current row targets. It changes when the page, modal or row identities change. |
 | `rows` | Ordered array for the current page. It can be empty. Each element's original index identifies the row for commands. |
 | `selected`, `focus`, `inspected` | Zero-based activated, navigation-focused and inspected row indices. Each can be `-1`. Focus and inspection do not activate a row. |
@@ -188,6 +196,8 @@ Android sends a full snapshot on change. Outside a loaded game the payload is `{
 | `localMapPreload`, `mapCell` | Optional cached local image revision for background preloading and current local map cell form ID. Only display `mapRevision` when the local map is selected; keep an older decoded image only while the cell matches. |
 | `modal` | `0` permits journal actions. Any other value means the game has a modal open. A value of `1` indicates that a native menu or the console owns gameplay input. |
 | `prompt`, `answers`, `amount` | Prompt string, array of answer labels and optional numeric quantity. Prompts can be empty. The main display retains native confirmations. |
+
+The keys in `bindings` are `activate`, `journal`, `readyWeapon`, `jump`, `grab`, `cast`, `block`, `attack`, `sneak`, `camera`, `wait`, `pause` and `hotkey1` through `hotkey4`. Values are logical slots after the launcher swap. Slots 0–15 correspond to A, B, X, LB, RB, Y, LT, RT, L3, R3, Back, Start, Up, Down, Left and Right in that order. Zero is a valid assignment. Keep menu confirmation and cancellation independent of these gameplay bindings. Older hosts may omit both fields.
 
 | ID | Section | Page 1 | Page 2 | Page 3 | Page 4 | Page 5 |
 | --- | --- | --- | --- | --- | --- | --- |

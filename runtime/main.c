@@ -390,11 +390,16 @@ static void check_game_dir(void) {
                         : "the app is not allowed to open it";
 #ifdef __ANDROID__
         if (e == EACCES)
+#ifdef GAME_OBLIVION
+            rt_fatal("cannot open the game folder %s: permission denied. Check storage access "
+                     "and select a writable folder outside Android/data in the launcher.", g_game_dir);
+#else
             rt_fatal("cannot open the game folder %s: permission denied. Android gives the folder to "
                      "whoever created it first; if it was copied in before the app had run, the app "
                      "cannot read it. Move the game files out, delete the " GAME_PKG_DIR " folder "
                      "in Android/data, start the app once (it recreates the folder), then copy the "
                      "files into files/game again.", g_game_dir);
+#endif
 #endif
         rt_fatal("cannot open the game folder %s: %s (%s). Copy the contents of the "
                  GAME_TITLE " install folder into it.", g_game_dir, why, strerror(e));
@@ -488,6 +493,10 @@ int main(int argc, char **argv) {
             snprintf(g_oblivion_saves_dir, sizeof g_oblivion_saves_dir, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--duo-version") && i + 1 < argc)
             duo_version = argv[++i];
+        else if (!strcmp(argv[i], "--duo-frame-stats")) {
+            extern void oblivion_enable_frame_stats(void);
+            oblivion_enable_frame_stats();
+        }
 #endif
     }
     /* With the launcher (argv[1] = the game folder) logs and settings live

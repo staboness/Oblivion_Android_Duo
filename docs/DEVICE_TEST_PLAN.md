@@ -2,16 +2,50 @@
 
 Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox controller style), 1920×1080 main display and 1280×960 secondary display. First test: 2026-12-29. The owner confirmed the lower journal and its controller navigation work. Saves can be loaded and created.
 
-## Duo 0.1.59 — pending device checks
+## Duo 0.1.61 Beta 1 — 2026-12-31
+
+The debug update from 0.1.60 to 0.1.61 preserved all seven save files, 19 sampled launcher preferences, Plugins.txt, Oblivion.ini and gamepad.cfg. The public ARM64 build was installed alongside it. The SHA-256 of the installed base.apk matched the signed release artifact. The launcher resolved correctly. The public app was left stopped for the owner.
+
+| Test | Result | Scope |
+| --- | --- | --- |
+| Android build and Lint | Passed build, 0 errors, 79 warnings | Non-debuggable release, Android API 28+, ARM64. Warnings include old SDK guards and fixed UI text. |
+| Package | Passed | Release certificate, alignment, app ID, permissions, native libraries, notices, both OBUI archives and their sources. No loose PC binaries or game data archives. |
+| JavaScript | 11 passed | HUD, timed benefits, journal rows and gestures, maps and markers, seven caption languages. Simulated DOM. |
+| Java | Passed | Save migration and collisions, themes, graphics, INI, Back timing, active plugins, dependencies, backups and item IDs. |
+| C++ | Passed with ASan and UBSan | Mode selection and display loss, 4:3 and 16:9 prompt fixtures, timed effects, menus, lockpicking, bindings, snapshots and frame statistics. |
+| Native C | Passed | Two virtual controllers, drift and disconnect, INI writes and guest allocation boundaries. |
+| Installed data | Read-only checks passed | 28 file headers and 11 active entries. No dependency problems reported in that sample. |
+
+### Player checks for this exact APK
+
+- [ ] Grant storage access and select the game folder in **Oblivion Duo**. Check saves before and after a restart. Keep a separate save for mod tests.
+- [ ] **With pause**. Bind an action, cancel and retry, save with Y, reload. Check the actual action, camera sensitivity and prompt. Try a lock, talk to a merchant, trade, leave dialogue and listen to music and effects.
+- [ ] **Without pause**. Switch weapons and spells while walking. Pan and zoom both maps. Toggle Disable native journal and check the journal shortcut.
+- [ ] **Single screen**. Confirm that the native HUD and journal return. Check 4:3 and 16:9. Reconnect a USB or paired controller and test focus after sleep.
+- [ ] Try the light and dark themes, long translated text, plugin preview without applying and a custom theme. Verify a short Android Back press, then save before holding Back for three seconds.
+
+No gameplay, runtime performance measurements or screenshots were taken on the public APK. The host WebKit preview did not start. Visual checks are still required.
+
+## Duo 0.1.60 — controller regression checks
+
+The debug build updated 0.1.59 on the Duo. The launcher opened. The seven save files and sampled launcher preferences matched the pre-update checks.
+
+Host fixtures passed with address and undefined behavior sanitizers. A separate local run exercised the recompiled lock update and pin selection with simulated input and stubbed animation and audio. Both aspect ratios covered five pins in both directions. The owner confirmed the four reported symptoms were fixed on the Duo.
+
+- [x] 54 — Horizontal movement between lock pins works.
+- [x] 59 — The right stick no longer removes lockpicking prompts.
+- [x] 58 — A greeting no longer repeats the topic navigation sound.
+- [x] 55 — The pointer stays hidden after leaving dialogue.
+
+## Duo 0.1.59 — device results
 
 The signed debug build installed over 0.1.58 on the Retroid Pocket Duo. The launcher opened. Save hashes and sampled launcher preferences matched across the update.
 
 Host fixtures cover A/B/X positions and button dispatch at 4:3 and 16:9, pin movement, one lift per upward flick, cursor restoration and hiding the pointer before the first frame. The timing of an actual lock still needs a device check.
 
-- [ ] 54 — Select a pin with the left stick or D-pad, flick up and press A to set it. Check A follows the pin. Try X for Auto Attempt and B for Exit. Holding B should leave the journal closed.
-- [ ] 55 — Open dialogue and a container. Watch the first frame for a cursor flash and verify deliberate pointer movement still works.
+The owner confirmed glass inventory focus and cursor hiding on dialogue entry. The pick lifted one pin but could not move sideways. The right stick hid prompts. The owner heard repeated topic sounds and saw the cursor after leaving dialogue. Follow-up checks are listed under 0.1.60.
+
 - [ ] 56 — Toggle NoClip twice in Arcane Tools. Verify collision, ON/OFF and the state after reloading.
-- [ ] 57 — Move inventory focus across rows in both themes and Duo modes. Check the glass edge, text, equipped and stolen markers and touch selection.
 
 ## Duo builds 0.1.54–0.1.58 (2026-12-30)
 

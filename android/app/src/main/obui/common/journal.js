@@ -1,6 +1,7 @@
 'use strict';
 
 (() => {
+  const t = window.duoText;
   const sectionNames = ['Character', 'Inventory', 'Magic', 'Map & Quests'];
   const pageNames = [
     ['Profile', 'Attributes', 'Skills', 'Factions', 'Statistics'],
@@ -13,7 +14,6 @@
   const sections = document.getElementById('journal-sections');
   const pages = document.getElementById('journal-pages');
   const inventoryTitle = document.createElement('strong');
-  inventoryTitle.textContent = 'Inventory';
   const carried = document.createElement('output');
   carried.setAttribute('aria-label', 'Carried weight');
   const list = document.getElementById('journal-list');
@@ -55,7 +55,7 @@
     icon.className = 'journal-tab-icon';
     icon.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
-    label.textContent = name;
+    label.textContent = t(name);
     tab.append(icon, label);
     return tab;
   }
@@ -72,7 +72,10 @@
     state = next;
     cheats.disabled = !!state.modal || !!state.loot;
     journal.classList.toggle('looting', !!state.loot);
-    if (state.loot) carried.textContent = state.weight ? 'Weight  ' + state.weight : '';
+    if (state.loot) {
+      inventoryTitle.textContent = t('Inventory');
+      carried.textContent = state.weight ? t('Weight') + '  ' + state.weight : '';
+    }
     const active = Number.isInteger(state.section);
     journal.hidden = !active;
     live.hidden = active;
@@ -83,7 +86,7 @@
     if (previous.section !== state.section || previous.page !== state.page || previous.modal !== state.modal || previous.loot !== state.loot) {
       if (state.loot) sections.replaceChildren(inventoryTitle, carried);
       else sections.replaceChildren(...sectionNames.map(sectionTab));
-      pages.replaceChildren(...pageNames[state.section].map((name, index) => button(name, 2, index + 1, state.page === index + 1)));
+      pages.replaceChildren(...pageNames[state.section].map((name, index) => button(t(name), 2, index + 1, state.page === index + 1)));
       rowView.resetScroll();
       if (previous.section !== state.section || previous.page !== state.page) {
         mapView.resetView();

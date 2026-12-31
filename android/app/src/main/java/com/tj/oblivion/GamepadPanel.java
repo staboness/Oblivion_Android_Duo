@@ -13,9 +13,16 @@ final class GamepadPanel {
     }
 
     private static final String[] ROWS = {
-            "Look sensitivity X", "Look sensitivity Y", "Right stick dead zone", "Invert Y", "Run threshold"
+            "Mouse sensitivity", "Vertical scale", "Right stick dead zone", "Invert Y", "Run threshold",
+            "Button mapping"
     };
-    private static final String[] ACTIONS = {"Save", "Cancel", "PC controls"};
+    // Same order as oblivion_pad::Action.
+    private static final String[] BINDABLE = {
+            "Activate", "Journal", "Ready weapon", "Jump", "Grab", "Cast spell", "Block", "Attack",
+            "Sneak", "Change view", "Wait", "Pause", "Hotkey 1", "Hotkey 2", "Hotkey 3", "Hotkey 4"
+    };
+    static final int ACTION_COUNT = BINDABLE.length;
+    private static final int VISIBLE_ROWS = 7;
     private static final Typeface TITLE = Typeface.create(Typeface.SERIF, Typeface.BOLD);
     private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int ink, accent, muted;
@@ -35,32 +42,31 @@ final class GamepadPanel {
         canvas.drawText(text, x, y - (pen.ascent() + pen.descent()) / 2, pen);
     }
 
-    void draw(Canvas canvas, float w, float h, float[] state, Badge badge) {
-        canvas.save();
-        canvas.translate(w / 2, h / 2);
-        float scale = Math.min(w / 1010f, h / 960f);
-        canvas.scale(scale, scale);
-        int row = (int) state[6] - 1;
-        pen.setTypeface(TITLE);
-        canvas.drawColor(0x9A130B04);
-        paper.setBounds(-458, -360, 458, 360);
-        paper.draw(canvas);
-        label(canvas, "Gamepad", 0, -297, 50, accent, Paint.Align.CENTER);
-        pen.setTypeface(Typeface.SERIF);
-        pen.setColor(muted);
-        canvas.drawLine(-405, -247, 405, -247, pen);
-        canvas.drawLine(-405, 240, 405, 240, pen);
+    private void entry(Canvas canvas, String title, float y, boolean selected, float halfHeight) {
+        if (selected) {
+            pen.setColor((accent & 0xFFFFFF) | 0x18000000);
+            canvas.drawRect(-408, y-halfHeight, 408, y+halfHeight, pen);
+            label(canvas, "◆", -381, y, 22, accent, Paint.Align.CENTER);
+        }
+        pen.setTypeface(selected ? TITLE : Typeface.SERIF);
+        label(canvas, title, -347, y, 34, selected ? accent : ink, Paint.Align.LEFT);
+    }
+
+    private void action(Canvas canvas, Badge badge, int key, String title, float left) {
+        badge.draw(canvas, key, left, 315, 22);
+        label(canvas, title, left + 33, 315, 29, ink, Paint.Align.LEFT);
+    }
+
+    private void settings(Canvas canvas, int row, float[] state, Badge badge) {
         for (int i = 0; i < ROWS.length; ++i) {
-            float y = -192 + i * 87;
+            float y = -200 + i * 75;
             boolean selected = i == row;
-            if (selected) {
-                pen.setColor((accent & 0xFFFFFF) | 0x18000000);
-                canvas.drawRect(-408, y-38, 408, y+38, pen);
-                label(canvas, "◆", -381, y, 22, accent, Paint.Align.CENTER);
-            }
             int color = selected ? accent : ink;
-            pen.setTypeface(selected ? TITLE : Typeface.SERIF);
-            label(canvas, ROWS[i], -347, y, 34, color, Paint.Align.LEFT);
+            entry(canvas, ROWS[i], y, selected, 34);
+            if (i == ROWS.length - 1) {
+                label(canvas, "›", 386, y, 52, color, Paint.Align.CENTER);
+                continue;
+            }
             int value = (int) state[7 + i];
             String text = i == 3 ? (value == 1 ? "On" : "Off") : value + "%";
             label(canvas, text, 277, y, 36, color, Paint.Align.CENTER);
@@ -70,13 +76,58 @@ final class GamepadPanel {
             }
         }
         pen.setTypeface(Typeface.SERIF);
-        label(canvas, state[12] != 0 ? "Could not save settings" : "D-pad or left stick to adjust",
-                0, 204, 27, state[12] != 0 ? accent : muted, Paint.Align.CENTER);
-        for (int i = 0; i < ACTIONS.length; ++i) {
-            float x = -355 + i * 256;
-            badge.draw(canvas, i, x, 295, 23);
-            label(canvas, ACTIONS[i], x + 36, 295, 32, ink, Paint.Align.LEFT);
+        action(canvas, badge, 0, row == ROWS.length - 1 ? "Open" : "Save", -355);
+        action(canvas, badge, 1, "Cancel", -99);
+        action(canvas, badge, 2, "PC controls", 157);
+    }
+
+    private void mapping(Canvas canvas, int row, boolean listening, float[] state, Badge badge) {
+        label(canvas, (row + 1) + " / " + ACTION_COUNT, 391, -307, 26, muted, Paint.Align.RIGHT);
+        int start = Math.max(0, Math.min(row - VISIBLE_ROWS/2, ACTION_COUNT - VISIBLE_ROWS));
+        for (int i = start; i < start + VISIBLE_ROWS; ++i) {
+            float y = -207 + (i-start)*64;
+            boolean selected = i == row;
+            entry(canvas, BINDABLE[i], y, selected, 30);
+            if (listening && selected)
+                label(canvas, "Press a button", 268, y, 29, accent, Paint.Align.CENTER);
+            else badge.draw(canvas, (int) state[HudActionPrompt.BINDINGS + i], 300, y, 23);
         }
+        pen.setTypeface(Typeface.SERIF);
+        if (listening) {
+            label(canvas, "Wait 5 seconds to cancel", 0, 315, 30, ink, Paint.Align.CENTER);
+        } else {
+            action(canvas, badge, 0, "Bind", -360);
+            action(canvas, badge, 1, "Back", -180);
+            action(canvas, badge, 2, "Defaults", 0);
+            action(canvas, badge, 5, "Save", 230);
+        }
+    }
+
+    void draw(Canvas canvas, float w, float h, float[] state, Badge badge) {
+        canvas.save();
+        canvas.translate(w / 2, h / 2);
+        float scale = Math.min(w / 1010f, h / 960f);
+        canvas.scale(scale, scale);
+        int row = (int) state[6] - 1;
+        int page = (int) state[HudActionPrompt.EDITOR_PAGE];
+        canvas.drawColor(0x9A130B04);
+        paper.setBounds(-458, -380, 458, 380);
+        paper.draw(canvas);
+        pen.setTypeface(TITLE);
+        label(canvas, page == 0 ? "Gamepad" : "Button mapping", 0, -307, 48, accent, Paint.Align.CENTER);
+        pen.setTypeface(Typeface.SERIF);
+        pen.setColor(muted);
+        canvas.drawLine(-405, -250, 405, -250, pen);
+        canvas.drawLine(-405, 224, 405, 224, pen);
+        if (page == 0) settings(canvas, row, state, badge);
+        else mapping(canvas, row, page == 2, state, badge);
+        boolean error = state[12] != 0;
+        String help = page != 0 ? "Gameplay only  ·  Assigning a button swaps actions"
+                : row == 1 ? "Vertical speed relative to horizontal speed"
+                : row == ROWS.length - 1 ? "Change controls for actions in the world"
+                : "D-pad or left stick to adjust";
+        label(canvas, error ? "Could not save settings" : help,
+                0, 254, 26, error ? accent : muted, Paint.Align.CENTER);
         canvas.restore();
     }
 }

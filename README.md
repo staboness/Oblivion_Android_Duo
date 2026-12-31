@@ -1,22 +1,35 @@
 # Oblivion Duo
 
-**Oblivion Duo** adapts [Toby Tomkinson's Android port of The Elder Scrolls IV: Oblivion](https://github.com/ttom795/Oblivion_Android) for dual-screen handhelds. The game runs on the main display. The second display becomes a permanently available, touch-controlled journal.
+**Oblivion Duo** adapts [Toby Tomkinson's Android port of The Elder Scrolls IV: Oblivion](https://github.com/ttom795/Oblivion_Android) for dual-screen handhelds. Keep playing while you manage inventory on the lower display, pause to inspect your character, or play with the original single-screen interface.
 
 The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
-**First preview.** The dual-screen layout has been tested in the Android Emulator with a 1280 × 960 secondary display. Testing on a physical Retroid Pocket Duo is still pending.
+## [Download 0.1.61 Beta 1 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/v0.1.61-beta.1)
+
+Choose **Oblivion-Duo-0.1.61-beta.1-arm64-v8a.apk** under Assets. You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
+
+The public **Oblivion Duo** app (`com.staboness.oblivionduo`) installs alongside **Oblivion** development builds. On first launch grant storage access, choose your game folder and check your save folder. Each app has its own launcher preferences. If you select the same folders, both apps can write the same saves, game configuration and plugin list. Back up your files and run only one copy at a time.
+
+### What's in this beta
+
+- **Three display modes.** Use the live journal, the paused journal with a character preview, or the native single-screen interface. The launcher detects the lower display and remembers resolution and aspect ratio for the main display.
+- **Controller support.** In paused Duo mode, navigate dialogue, shops, containers, books, crafting, persuasion and locks. Change gameplay bindings in **Options → Controls**. Choose automatic or manual Xbox, Nintendo and PlayStation button labels.
+- **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls.
+- **Files and themes.** Review active plugins and dependencies, select an extra OBUI folder, and choose from seven journal languages. Game text encoding is a separate setting.
+
+Earlier builds were play-tested on a Retroid Pocket Duo. The signed beta passed host regression checks and an installation check on that device. Gameplay on this exact APK is pending. See the [changelog](CHANGELOG.md) and [test results](docs/DEVICE_TEST_PLAN.md).
 
 [Build from source](#build-from-source) · [Create an OBUI theme](docs/OBUI.md) · [OBUI types](docs/obui.d.ts) · [Licence](LICENSE.md)
 
 ## Two screens in play
 
-- **Exploring** — the main display keeps the original game HUD, controls and camera.
-- **Journal** — Character, Inventory, Magic and Map & Quests remain available on the second display throughout gameplay. Tap to change pages, pinch to zoom and drag to pan the map. No Tab or character preview is required.
+- **Without pause** — the main display keeps the original game HUD. Character, Inventory, Magic and Map & Quests stay open below. Tap to change pages, pinch to zoom and drag to pan the map.
+- **With pause** — the lower HUD gives way to the journal when you press the journal button. The upper display shows your character. In the world, reticle prompts include actions such as Loot and Steal.
 - **Actions** — tap an item or spell to use or select it. When the game asks for confirmation or a quantity, answer on the main screen.
 - **Weapon charge** — enchanted weapon rows in the inventory show remaining charge.
 - **Arcane Tools** — tap **Arcane Tools** on the lower display. Toggle God Mode or NoClip (TCL), restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
 - **Catalog** — search active ESM and ESP records by display name, editor ID, plugin or Form ID. New content appears when the game loads the plugin. A file in Data alone does not activate a mod.
-- **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Updated untouched examples are also exported to `Oblivion UI/Starter kits/<app version>/`; existing files are never overwritten. Give your copy a unique manifest ID and filename, then tap **Duo Settings → Reload themes from Oblivion UI**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
+- **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Updated untouched examples are also exported to `Oblivion UI/Starter kits/<app version>/`; existing files are never overwritten. Give your copy a unique manifest ID and filename, then tap **Duo Settings → Reload themes**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
 
 ## Set up the game
 
@@ -26,17 +39,26 @@ Use an **arm64 Android device with Android 9 or later and Vulkan 1.1**. The seco
 2. Open Oblivion Duo, grant the requested storage access and choose **Select folder**. Pick the folder containing `Oblivion.exe`. The launcher checks the executable and required files before enabling **Play**.
 3. On a dual-screen device, use the lower display for settings and press **Play** on the main display. On a single screen, use **Settings** beside the play button.
 4. To keep the original in-game HUD and journal, turn off **Display → Use second screen**. With Duo enabled, choose **Duo Settings → Theme**. The game falls back to its original interface if no secondary display is available.
-5. The default save folder is `/sdcard/OblivionSaves`. Put your `.ess` files directly there or choose **Saved games → Choose saves folder** before launching. Back up saves before testing a preview build.
+5. The default save folder is `/sdcard/OblivionSaves`. Put your `.ess` files directly there or choose **Saved games → Choose saves folder** before launching. Back up saves before testing a beta build.
 
 **Executable compatibility:** the current APK is validated against the Steam 1.2.0.416 build. GOG and retail executables have not yet been verified; the launcher rejects unknown hashes rather than risking a crash. See [Duo architecture and binary comparison](docs/DUO_ARCHITECTURE.md).
 
-The physical Retroid Pocket Duo preview has working native gameplay controls, walking/running, music and sound effects. The paused journal keeps the native aiming reticle, sneak indicator and target health in the world. The lower HUD shows timed benefits while they last. See the [hardware testing roadmap](docs/DEVICE_TEST_PLAN.md).
+The APK includes the native runtime and statically recompiled code. Game data, the PC executable and the two DLL files must be provided separately. The app reads these files locally.
 
 When the active plugin list is missing, the launcher creates `port/save/Documents/Oblivion/Plugins.txt` for installed official DLC with the required archives. Existing lists are preserved. **Animated main menu** is independent of **Skip startup videos**.
 
+### Plugins, themes and language
+
+- **Game files → Manage plugins** previews the active list. Tick the desired ESM/ESP files and choose **Apply plugins**. Closing without applying discards the draft. The editor checks TES4 headers, required masters and official DLC archives. It preserves the relative order of existing entries. An existing list gets a separate `Plugins-*.bak` in the same folder before replacement. The editor leaves mod timestamps and save files alone. Keep a separate save when changing mods. A valid header does not guarantee that a mod works in game.
+- **Duo Settings → Choose extra theme folder** includes an additional directory on internal storage or an SD card. The standard folder and packaged themes remain available. **Use standard folders only** forgets the extra path. Neither operation deletes files.
+- **Duo Settings → Journal language** changes the main HUD and journal captions in both stock themes. English is the default. Russian, German, French, Spanish, Italian and Polish are available. Other themes can opt in via the [OBUI API](docs/OBUI.md).
+- **Game files → Game text encoding** controls how the second display decodes names, journal text and the item catalogue. Match the installed files. Choose Western for Windows-1252, Cyrillic for Windows-1251 or Central Europe for Windows-1250. This does not install a translation.
+
 ## Controls
 
-Default Xbox-style labels are shown below. The journal also has button hints for Switch and PlayStation layouts.
+The table uses Xbox defaults. The last active controller takes over. **Controls → Button prompts** in the launcher chooses Automatic, Xbox, Nintendo or PlayStation glyphs. The separate Nintendo toggle swaps A/B and X/Y.
+
+Hold the **Android system Back key** for three seconds to exit the game. Save first. The controller Back/Select button still defaults to Wait.
 
 | In the world | Action |
 | --- | --- |
@@ -49,13 +71,17 @@ Default Xbox-style labels are shown below. The journal also has button hints for
 | D-pad | Hotkeys 1–4 |
 | Back / Start | Wait / pause |
 
-In **With pause** mode, use **A** to interact or continue a quest notification. During looting, **X** takes everything when available and **B** exits. Scroll and tap the lower inventory to inspect your belongings. The upper screen handles transfers. Move the right stick to use the pointer again.
+In **With pause** mode, use **A** to interact or continue a quest notification. During looting, **X** takes everything when available and **B** exits. Scroll and tap the lower inventory to inspect your belongings. The upper screen handles transfers. In lockpicking, moving the right stick keeps controller prompts visible.
 
-In **With pause**, select **Options → Controls** with the native gamepad. Adjust with the D-pad or left stick. **A** saves to `port/save/gamepad.cfg`, **B** cancels, **X** opens the original PC controls. In Wait or Sleep use left/right to adjust hours, **A** to confirm and **B** to cancel.
+In **With pause**, open **Options → Controls** with native gamepad actions enabled.
+
+- Adjust with the D-pad or left stick. The main sensitivity slider uses the PC game's Mouse Sensitivity setting. Vertical speed is relative. On a settings row, **A** saves, **B** cancels and **X** opens PC controls.
+- Choose **Button mapping**, select a gameplay action, tap **A**, release it and press a new button. Occupied buttons swap actions. Wait five seconds to cancel capture. **Y** saves, **X** restores defaults in the draft and **B** returns to the previous page. Press **B** again to discard the draft. Menu navigation stays fixed. The game stores bindings and stick settings in `port/save/gamepad.cfg`.
+- In Wait or Sleep use left/right to adjust hours, **A** to confirm and **B** to cancel.
 
 ### Upper-screen controls in With pause
 
-Use the D-pad or left stick to move focus. The right stick restores the pointer. The table uses Xbox names. The prompts follow the current controller layout.
+Use the D-pad or left stick to move focus. The table uses Xbox names. The prompts follow the current controller layout.
 
 | Menu | Buttons |
 | --- | --- |
@@ -93,6 +119,20 @@ c++ -std=c++17 -D__ANDROID__ -DGAME_OBLIVION -Iruntime tools/test_duo_hud.cpp \
   -o /tmp/test-duo-hud && /tmp/test-duo-hud
 ```
 
+With SDL2 installed, run the extra host checks on macOS.
+
+```sh
+cc -std=gnu11 -DGAME_OBLIVION -Iruntime -ffunction-sections -O1 -Wl,-dead_strip \
+  tools/test_guest_alloc.c runtime/heap.c -o /tmp/duo-alloc && /tmp/duo-alloc
+cc -std=gnu11 -DGAME_OBLIVION -Iruntime -ffunction-sections -O1 -Wl,-dead_strip \
+  tools/test_gamepad_ini.c runtime/skyrim_shims.c -o /tmp/duo-ini && /tmp/duo-ini
+cc -std=gnu11 -DGAME_OBLIVION -D__ANDROID__ -Iruntime -ffunction-sections -O1 -Wl,-dead_strip \
+  -I"$(sdl2-config --prefix)/include" $(sdl2-config --cflags) runtime/input.c tools/test_pad_devices.c $(sdl2-config --libs) \
+  -o /tmp/duo-pads && /tmp/duo-pads
+```
+
+**Graphics → Log frame times (DuoPerf)** is off by default. Enable it before launch and use `adb logcat -s DuoPerf:I` during gameplay. Each roughly ten-second window reports FPS, median, p95 and p99 frame intervals plus average CPU time inside Present and the Duo frame hook. The hook includes journal, menu and tools work. GPU execution and WebView time need separate profiling. Pauses above three seconds reset the measurement window.
+
 ## Build from source
 
 Use Python 3.10+, JDK 17, Android SDK Platform 34, Build Tools 34, CMake 3.22.1 and NDK `29.0.14206865`. Set `ANDROID_HOME` to the Android SDK directory. Set `JAVA_HOME` for the build shell if your default Java version differs.
@@ -109,6 +149,8 @@ sh gradlew :app:assembleDebug
 ```
 
 The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. After changing only the UI, rerun the Gradle step. Use `-Pdual=true` for a separate install with package ID `com.tj.oblivion.dual`. The in-app display switch works in both builds.
+
+For the public package configuration, run `sh gradlew :app:assembleRelease :app:lintRelease -PduoBeta=true` from `android/`. The output is unsigned. Use a private release key outside Git to sign your own builds. To verify an official APK, put Android SDK Build Tools 36.0.0 on PATH and run `python3 tools/check_beta.py /path/to/file.apk 0.1.61-beta.1` from the repository root. This checks the public Duo certificate, version, permissions, native libraries and both bundled themes against this checkout.
 
 On Windows, run `build_windows.bat "C:\Games\Oblivion"` from the repository root with `ANDROID_HOME` set. The script downloads a local JDK 17 if needed and writes `Oblivion-debug.apk` at the root.
 
@@ -154,4 +196,4 @@ The original project hid earlier APKs because of their icon. The counts below re
 
 Original Android port copyright © 2026 Toby Tomkinson. See [LICENSE.md](LICENSE.md) for the applicable terms and attribution requirements. Third-party components retain their own licences, including SDL2 in `android/app/jni/SDL2` and dxvk-native in `android/app/jni/dxvk`.
 
-The Elder Scrolls, Oblivion, Bethesda and related names and assets belong to their respective owners. This project is independent of Bethesda. Supply your own game files. Do not redistribute game files or anything generated from them, including through public commits or theme archives.
+The Elder Scrolls, Oblivion, Bethesda and related names and assets belong to their respective owners. This project is independent of Bethesda. Supply your own game files. Keep game files and generated sources out of Git and theme archives. The APK includes attribution notices under `assets/licenses/`.

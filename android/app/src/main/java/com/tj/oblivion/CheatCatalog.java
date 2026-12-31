@@ -83,6 +83,10 @@ final class CheatCatalog {
     }
 
     static CheatCatalog read(File folder, String[] plugins) {
+        return read(folder, plugins, TEXT);
+    }
+
+    static CheatCatalog read(File folder, String[] plugins, Charset displayText) {
         CheatCatalog catalog = new CheatCatalog();
         Map<Integer, Record> records = new HashMap<>();
         Map<String, Integer> slots = new HashMap<>();
@@ -104,7 +108,7 @@ final class CheatCatalog {
                 if (n < 20 || n > Integer.MAX_VALUE) throw new IOException("Invalid plugin size");
                 ByteBuffer b = channel.map(FileChannel.MapMode.READ_ONLY, 0, n).order(ByteOrder.LITTLE_ENDIAN);
                 if (b.getInt(0) != TES4) throw new IOException("Not TES4");
-                Reader reader = new Reader(plugins[i], slots, i);
+                Reader reader = new Reader(plugins[i], slots, i, displayText);
                 reader.group(b, 0, b.limit(), 0, 0);
                 // Commit only complete plugins. A broken or missing master must
                 // never silently redirect an ID to a different mod.
@@ -150,7 +154,9 @@ final class CheatCatalog {
         final Map<String, Integer> slots;
         final int[] refs = new int[256];
         int masters;
-        Reader(String plugin, Map<String, Integer> slots, int self) {
+        final Charset displayText;
+        Reader(String plugin, Map<String, Integer> slots, int self, Charset displayText) {
+            this.displayText = displayText;
             this.plugin = plugin;
             this.slots = slots;
             Arrays.fill(refs, -1);
@@ -214,12 +220,12 @@ final class CheatCatalog {
                     extended = b.getInt(pos);
                     if (extended < 0) throw new IOException("Bad extended size");
                 } else if (key == MAST && r.type == TES4) {
-                    Integer index = slots.get(string(b, pos, n).toLowerCase(Locale.ROOT));
+                    Integer index = slots.get(string(b, pos, n, TEXT).toLowerCase(Locale.ROOT));
                     if (index == null || masters == 254) throw new IOException("Missing master");
                     refs[masters + 1] = refs[masters];
                     refs[masters++] = index;
-                } else if (key == EDID) r.editor = string(b, pos, n);
-                else if (key == FULL && r.full.isEmpty()) r.full = string(b, pos, n);
+                } else if (key == EDID) r.editor = string(b, pos, n, TEXT);
+                else if (key == FULL && r.full.isEmpty()) r.full = string(b, pos, n, displayText);
                 else if (key == XMRK) r.marker = true;
                 else if (key == XCLC && n >= 8) {
                     r.x = b.getInt(pos);
@@ -231,13 +237,13 @@ final class CheatCatalog {
         }
     }
 
-    private static String string(ByteBuffer b, int pos, int n) {
+    private static String string(ByteBuffer b, int pos, int n, Charset charset) {
         byte[] raw = new byte[Math.min(n, 512)];
         b.position(pos);
         b.get(raw);
         int i = 0;
         while (i < raw.length && raw[i] != 0) ++i;
-        return new String(raw, 0, i, TEXT).trim();
+        return new String(raw, 0, i, charset).trim();
     }
 
     private static ByteBuffer inflate(ByteBuffer b, int pos, int size) throws DataFormatException {

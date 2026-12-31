@@ -71,6 +71,19 @@
   font-size: clamp(11px, 2.8vw, 16px);
 }
 .journal-resources output { margin-left: .3em; font-weight: 400; }
+/* Give longer translated captions a full line on handheld screens. */
+@media (max-width: 720px) {
+  html:not(:lang(en)) .journal-resources output { display: block; margin-left: 0; }
+}
+html:not(:lang(en)) #duo-journal .journal-pages button,
+html:not(:lang(en)) .journal-sections button span:last-child {
+  min-width: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  html:not(:lang(en)) #duo-journal .journal-sections button { flex-direction: column; gap: 1px; }
+}
 .journal-resources span::after {
   content: "";
   display: block;

@@ -2,6 +2,7 @@
 
 // Data-table columns, row rendering and selected-item details.
 window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
+  const t = window.duoText || (key => key);
   const inventoryColumns = [['armor', 'Armor'], ['damage', 'Damage'], ['weight', 'Weight'], ['value', 'Value']];
   const magicColumns = [['power', 'Power'], ['duration', 'Time', 'Duration'], ['magicka', 'Cost', 'Magicka cost']];
   const list = document.getElementById('journal-list');
@@ -81,8 +82,8 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
         const captions = [['name', name], ...columns];
         for (const [, caption, fullName] of captions) {
           const heading = document.createElement('span');
-          heading.textContent = caption;
-          if (fullName) heading.title = fullName;
+          heading.textContent = t(caption);
+          if (fullName) heading.title = t(fullName);
           columnHeader.append(heading);
         }
       }
@@ -90,7 +91,7 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
       if (!data.length) {
         const empty = document.createElement('p');
         empty.className = 'journal-empty';
-        empty.textContent = 'No entries';
+        empty.textContent = t('No entries');
         rows.append(empty);
       }
       data.forEach((value, index) => {
@@ -119,7 +120,7 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
             if (value.statusIcon) {
               const stolen = new Image();
               stolen.className = 'journal-stolen-icon';
-              stolen.alt = 'Stolen';
+              stolen.alt = t('Stolen');
               stolen.src = texture(value.statusIcon);
               stolen.onerror = () => { stolen.hidden = true; };
               icon.append(stolen);
@@ -139,30 +140,30 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
         if (value.equipped) {
           const status = document.createElement('small');
           status.className = 'journal-equipped';
-          status.textContent = 'Equipped';
+          status.textContent = t('Equipped');
           label.append(status);
         }
         if (value.stolen) {
           const status = document.createElement('small');
           status.className = 'journal-stolen';
-          status.textContent = 'Stolen';
+          status.textContent = t('Stolen');
           label.append(status);
         }
         if (value.charge?.max > 0) {
           const points = document.createElement('small');
           points.className = 'journal-charge';
-          points.textContent = 'Charge ' + Math.round(value.charge.current) + ' / ' + value.charge.max;
+          points.textContent = t('Charge') + ' ' + Math.round(value.charge.current) + ' / ' + value.charge.max;
           label.append(points);
         }
         title.append(label);
         line.append(title);
         if (columns.length) {
-          const accessible = [cleanText(value.name), count ? `Quantity ${count}` : '', value.equipped ? 'Equipped' : ''];
+          const accessible = [cleanText(value.name), count ? `${t('Quantity')} ${count}` : '', value.equipped ? t('Equipped') : ''];
           for (const [field, caption, fullName] of columns) {
             const cell = document.createElement('small');
             cell.textContent = cleanText(value[field]) || '-';
             line.append(cell);
-            accessible.push(`${fullName || caption} ${cell.textContent}`);
+            accessible.push(`${t(fullName || caption)} ${cell.textContent}`);
           }
           line.setAttribute('aria-label', accessible.filter(Boolean).join(', '));
         } else {
@@ -176,7 +177,7 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
       if (state.truncated) {
         const warning = document.createElement('p');
         warning.className = 'journal-empty';
-        warning.textContent = 'List limit reached. Choose a narrower category.';
+        warning.textContent = t('List limit reached. Choose a narrower category.');
         rows.append(warning);
       }
     }
@@ -204,13 +205,13 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
     const toolbar = document.createElement('div');
     toolbar.className = 'journal-detail-toolbar';
     if (state.section === 1 && entry.action) {
-      const drop = button('Drop item', 8, index, false);
+      const drop = button(t('Drop item'), 8, index, false);
       drop.className = 'journal-drop';
       toolbar.append(drop);
     }
     const close = button('×', 4, -1, false);
     close.className = 'journal-detail-close';
-    close.setAttribute('aria-label', 'Close details');
+    close.setAttribute('aria-label', t('Close details'));
     toolbar.append(close);
     detail.append(toolbar);
 
@@ -244,13 +245,13 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
       const value = cleanText(entry[field]);
       if (!value || value === '-') continue;
       const dt = document.createElement('dt'), dd = document.createElement('dd');
-      dt.textContent = fullName || label;
+      dt.textContent = t(fullName || label);
       dd.textContent = value;
       metrics.append(dt, dd);
     }
     if (entry.charge?.max > 0) {
       const dt = document.createElement('dt'), dd = document.createElement('dd');
-      dt.textContent = 'Charge';
+      dt.textContent = t('Charge');
       dd.textContent = Math.round(entry.charge.current) + ' / ' + entry.charge.max;
       dd.className = 'journal-charge';
       metrics.append(dt, dd);
@@ -259,7 +260,7 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
     if (entry.equipped || entry.stolen) {
       const status = document.createElement('p');
       status.className = 'journal-detail-status';
-      status.textContent = [entry.equipped ? 'Equipped' : '', entry.stolen ? 'Stolen' : ''].filter(Boolean).join(' · ');
+      status.textContent = [entry.equipped ? t('Equipped') : '', entry.stolen ? t('Stolen') : ''].filter(Boolean).join(' · ');
       detail.append(status);
     }
     const description = (cleanText(state.detail) || (state.section === 3 ? cleanText(entry.detail) : ''))

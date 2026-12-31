@@ -2,20 +2,24 @@ apply plugin: 'com.android.application'
 
 // -Pdual=true gives the same app a separate package so both installs can coexist.
 def dual = project.hasProperty('dual') && project.property('dual') == 'true'
+// Public Duo builds have their own update channel and are signed outside Gradle.
+def duoBeta = project.findProperty('duoBeta') == 'true'
+if (dual && duoBeta) throw new GradleException('Choose either -Pdual or -PduoBeta')
 
 android {
     namespace "com.tj.oblivion"
     compileSdkVersion 34
     ndkVersion = project.findProperty('ndkVersion') ?: '29.0.14206865'
     defaultConfig {
-        applicationId dual ? "com.tj.oblivion.dual" : "com.tj.oblivion"
-        resValue "string", "app_name", dual ? "Oblivion Dual" : "Oblivion"
+        applicationId duoBeta ? "com.staboness.oblivionduo" : (dual ? "com.tj.oblivion.dual" : "com.tj.oblivion")
+        resValue "string", "app_name", duoBeta ? "Oblivion Duo" : (dual ? "Oblivion Dual" : "Oblivion")
         buildConfigField "boolean", "DUAL", dual ? "true" : "false"
         minSdkVersion 28
         targetSdkVersion 29  // legacy storage: plain file access with the normal storage prompt
-        versionCode 60
-        versionName "0.1.59"
+        versionCode 62
+        versionName "0.1.61"
         if (dual) versionNameSuffix "-dual"
+        if (duoBeta) versionNameSuffix "-beta.1"
         externalNativeBuild {
             cmake {
                 arguments "-DANDROID_STL=c++_shared", "-DANDROID_PLATFORM=android-28"
@@ -32,7 +36,8 @@ android {
         }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            externalNativeBuild { cmake { arguments "-DCMAKE_BUILD_TYPE=Release" } }
+            if (!duoBeta) signingConfig signingConfigs.debug
         }
     }
     externalNativeBuild {
@@ -70,7 +75,16 @@ def obuiGuide = tasks.register('obuiGuide', Sync) {
     into(layout.buildDirectory.dir('generated/obuiAssets/guide'))
 }
 android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/obuiAssets'))
-tasks.named('preBuild') { dependsOn(packObuiThemes, obuiGuide) }
+def notices = tasks.register('duoNotices', Sync) {
+    into(layout.buildDirectory.dir('generated/duoNotices/licenses'))
+    from('../../LICENSE.md')
+    from('jni/SDL2/LICENSE.txt') { rename { 'SDL2.txt' } }
+    from('jni/SDL2/src/hidapi/LICENSE-orig.txt') { rename { 'HIDAPI.txt' } }
+    from('jni/dxvk/LICENSE') { rename { 'dxvk-native.txt' } }
+    from(new File(android.ndkDirectory, 'NOTICE')) { rename { 'Android-NDK.txt' } }
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/duoNotices'))
+tasks.named('preBuild') { dependsOn(packObuiThemes, obuiGuide, notices) }
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')

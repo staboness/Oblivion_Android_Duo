@@ -54,7 +54,7 @@ import java.util.Map;
  * are written to Oblivion.ini (where the game reads them) before the game
  * starts; the folder is passed to the native side as argv[1]. */
 public class LauncherActivity extends Activity {
-    private static final int REQ_FOLDER = 1, REQ_PERM = 2, REQ_SAVES_FOLDER = 3;
+    private static final int REQ_FOLDER = 1, REQ_PERM = 2, REQ_SAVES_FOLDER = 3, REQ_THEME_FOLDER = 4;
     private static final String STATE_PENDING_PICKER = "pending_picker";
     private static final String STATE_SETTINGS_ON_PRIMARY = "settings_on_primary";
     private static final String EXTRA_PRIMARY_DISPLAY_REQUESTED = "primary_display_requested";
@@ -66,6 +66,8 @@ public class LauncherActivity extends Activity {
     private boolean pendingPlay;
     private boolean askedAllFiles;
     private boolean preparingSaves;
+    private LauncherPlugins plugins;
+    private boolean writingPlugins;
     private final Map<String, Spinner> spinners = new LinkedHashMap<>();
     private final Map<String, CheckBox> checks = new LinkedHashMap<>();
     private List<ObuiPack> obuiPacks = Collections.emptyList();
@@ -112,7 +114,7 @@ public class LauncherActivity extends Activity {
         settingsOnPrimary = b != null && b.getBoolean(STATE_SETTINGS_ON_PRIMARY);
         if (b != null) pendingPicker = b.getInt(STATE_PENDING_PICKER);
         try {
-            obuiPacks = ObuiLibrary.scan(getAssets());
+            obuiPacks = ObuiLibrary.scan(getAssets(), prefs.getString(ObuiFolders.EXTRA_FOLDER, null));
             ObuiPack initial = ObuiLibrary.load(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
             appearance = initial.appearance;
             appliedTheme = initial.id;
@@ -196,7 +198,7 @@ public class LauncherActivity extends Activity {
                 TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics()));
     }
 
-    private TextView text(LinearLayout parent, CharSequence value, int size, int color) {
+    TextView text(LinearLayout parent, CharSequence value, int size, int color) {
         TextView label = new TextView(parent.getContext());
         label.setText(value);
         label.setTextSize(size);
@@ -291,7 +293,7 @@ public class LauncherActivity extends Activity {
         return spinner;
     }
 
-    private Button folderButton(LinearLayout parent, int label, View.OnClickListener action) {
+    Button folderButton(LinearLayout parent, int label, View.OnClickListener action) {
         Context context = parent.getContext();
         Button button = new Button(context);
         button.setText(label);
@@ -316,7 +318,7 @@ public class LauncherActivity extends Activity {
         return checkbox;
     }
 
-    private CheckBox checkbox(LinearLayout parent, String label) {
+    CheckBox checkbox(LinearLayout parent, String label) {
         Context context = parent.getContext();
         CheckBox checkbox = new CheckBox(context);
         checkbox.setText(label);
@@ -399,22 +401,23 @@ public class LauncherActivity extends Activity {
             if (source != themeSpinner || isDestroyed() || isFinishing()
                     || source.getSelectedItemPosition() != obuiPacks.indexOf(pack)) return;
             saveChoices();
-            applyTheme(ObuiLibrary.load(obuiPacks, pack.id));
+            applyTheme(ObuiLibrary.load(obuiPacks, pack.id), true);
         });
     }
 
     private void refreshThemes() {
         try {
             saveChoices();
-            obuiPacks = ObuiLibrary.scan(getAssets());
-            applyTheme(ObuiLibrary.load(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null)));
+            obuiPacks = ObuiLibrary.scan(getAssets(), prefs.getString(ObuiFolders.EXTRA_FOLDER, null));
+            applyTheme(ObuiLibrary.load(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null)), false);
         } catch (IOException e) {
             Log.w("OblivionLauncher", "Could not refresh themes", e);
         }
     }
 
-    private void applyTheme(ObuiPack pack) {
-        prefs.edit().putString(OblivionActivity.EXTRA_HUD_THEME, pack.id).apply();
+    private void applyTheme(ObuiPack pack, boolean selected) {
+        // A temporary fallback (e.g. SD card disconnected) is not a user choice.
+        if (selected) prefs.edit().putString(OblivionActivity.EXTRA_HUD_THEME, pack.id).apply();
         appearance = pack.appearance;
         appliedTheme = pack.id;
         View scroll = settingsPanel.findViewById(R.id.launcher_settings_scroll);
@@ -525,6 +528,9 @@ public class LauncherActivity extends Activity {
         folderText.setSingleLine(true);
         folderText.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         folderButton(game, R.string.launcher_select_folder, v -> chooseFolder(REQ_FOLDER));
+        spinner(game, GameText.ENCODING, "Game text encoding", GameText.ENCODINGS, 0)
+                .getLayoutParams().width = dp(context, 180);
+        plugins = new LauncherPlugins(this, game);
 
         LinearLayout saves = group(root, R.string.launcher_saves_settings, false);
         savesFolderText = text(saves, "", 14, R.color.launcher_ink);
@@ -587,11 +593,23 @@ public class LauncherActivity extends Activity {
         });
         updateJournalOptions(secondScreenToggle.isChecked());
         themeSpinner = null;
+        spinner(duo, GameText.JOURNAL, "Journal language", GameText.LANGUAGES, 0);
         if (!obuiPacks.isEmpty()) {
             String[] names = obuiPacks.stream().map(pack -> pack.name).toArray(String[]::new);
             themeSpinner = spinnerField(duo, getString(R.string.launcher_hud_theme), names);
             ObuiPack saved = ObuiPack.select(obuiPacks, prefs.getString(OblivionActivity.EXTRA_HUD_THEME, null));
             themeSpinner.setSelection(obuiPacks.indexOf(saved));
+            String extra = prefs.getString(ObuiFolders.EXTRA_FOLDER, null);
+            folderButton(duo, R.string.launcher_choose_themes, v -> chooseFolder(REQ_THEME_FOLDER));
+            if (extra != null) {
+                boolean readable = new File(extra).canRead();
+                text(duo, readable ? extra : getString(R.string.launcher_themes_missing, extra), 14,
+                        readable ? R.color.launcher_muted : R.color.launcher_error);
+                folderButton(duo, R.string.launcher_reset_themes, v -> {
+                    prefs.edit().remove(ObuiFolders.EXTRA_FOLDER).apply();
+                    refreshThemes();
+                });
+            }
             folderButton(duo, R.string.launcher_refresh_themes, v -> refreshThemes());
             themeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
                 @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -622,6 +640,7 @@ public class LauncherActivity extends Activity {
         check(graphics, "land", "Distant landscape", distant);
         check(graphics, "buildings", "Distant buildings", distant);
         check(graphics, "trees", "Distant trees", distant);
+        check(graphics, OblivionActivity.EXTRA_FRAME_STATS, "Log frame times (DuoPerf)", false);
         new GraphicsControls(quality, hdrNote, spinners, checks, () -> {
             ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
             getSystemService(ActivityManager.class).getMemoryInfo(info);
@@ -633,6 +652,8 @@ public class LauncherActivity extends Activity {
         check(controls, "touch", "Touch controls (disabled in this build: use a controller)", false);
         check(controls, "nintendo", "Nintendo button layout (A/B, X/Y swapped)", false);
         check(controls, "native_pad", "Native gamepad actions (experimental)", true);
+        spinner(controls, "pad_prompts", "Button prompts",
+                new String[]{"Automatic", "Xbox", "Nintendo", "PlayStation"}, 0);
 
         playButton = panel.findViewById(R.id.launcher_play);
         playButton.setOnClickListener(v -> play());
@@ -687,7 +708,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void chooseFolder(int request) {
-        if (preparingSaves) return;
+        if (preparingSaves || writingPlugins) return;
         if (hasStorage()) openPicker(request);
         else {
             pendingPicker = request;
@@ -702,12 +723,23 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if ((req != REQ_FOLDER && req != REQ_SAVES_FOLDER) || res != RESULT_OK
+        if ((req != REQ_FOLDER && req != REQ_SAVES_FOLDER && req != REQ_THEME_FOLDER) || res != RESULT_OK
                 || data == null || data.getData() == null) return;
         String path = treeToPath(data.getData());
         if (path == null) {
             new AlertDialog.Builder(this).setMessage(R.string.launcher_folder_type_error)
                     .setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        if (req == REQ_THEME_FOLDER) {
+            File folder = new File(path);
+            if (!folder.isDirectory() || !folder.canRead()) {
+                new AlertDialog.Builder(this).setMessage(getString(R.string.launcher_themes_missing, path))
+                        .setPositiveButton(android.R.string.ok, null).show();
+                return;
+            }
+            prefs.edit().putString(ObuiFolders.EXTRA_FOLDER, path).apply();
+            refreshThemes();
             return;
         }
         boolean saveFolder = req == REQ_SAVES_FOLDER;
@@ -752,9 +784,10 @@ public class LauncherActivity extends Activity {
             showStatus(ready ? getText(R.string.launcher_ready) : String.join("\n", problems),
                     ready ? R.color.launcher_success : R.color.launcher_error, !ready);
         }
-        playButton.setEnabled(ready && !preparingSaves);
+        plugins.update(path, ready, preparingSaves || writingPlugins);
+        playButton.setEnabled(ready && !preparingSaves && !writingPlugins);
         primaryPlayButton.setText(ready ? R.string.launcher_play : R.string.launcher_select_folder);
-        primaryPlayButton.setEnabled(!preparingSaves);
+        primaryPlayButton.setEnabled(!preparingSaves && !writingPlugins);
         appearance.styleButton(playButton, true);
         appearance.styleButton(primaryPlayButton, true);
     }
@@ -779,9 +812,6 @@ public class LauncherActivity extends Activity {
         e.putInt("render_height", selectedHeight(sel("aspect")));
         for (Map.Entry<String, Spinner> s : spinners.entrySet()) e.putInt(s.getKey(), s.getValue().getSelectedItemPosition());
         for (Map.Entry<String, CheckBox> c : checks.entrySet()) e.putBoolean(c.getKey(), c.getValue().isChecked());
-        if (themeSpinner != null && themeSpinner.getSelectedItemPosition() >= 0) {
-            e.putString(OblivionActivity.EXTRA_HUD_THEME, obuiPacks.get(themeSpinner.getSelectedItemPosition()).id);
-        }
         e.apply();
     }
 
@@ -791,6 +821,18 @@ public class LauncherActivity extends Activity {
         int index = sel("res");
         int[][] available = modes(aspect);
         return index > 0 && index < available.length ? available[index][1] : 0;
+    }
+
+    boolean beginPluginWrite() {
+        if (writingPlugins || preparingSaves || isFinishing()) return false;
+        writingPlugins = true;
+        refreshFolder();
+        return true;
+    }
+
+    void endPluginWrite() {
+        writingPlugins = false;
+        if (!isDestroyed() && !isFinishing()) refreshFolder();
     }
 
     private void play() {

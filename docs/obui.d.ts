@@ -74,6 +74,11 @@ declare namespace Obui {
     angle?: number;
   }
 
+  type Language = 'en' | 'ru' | 'de' | 'fr' | 'es' | 'it' | 'pl';
+  type GameplayAction = 'activate' | 'journal' | 'readyWeapon' | 'jump' | 'grab' | 'cast' |
+    'block' | 'attack' | 'sneak' | 'camera' | 'wait' | 'pause' | 'hotkey1' | 'hotkey2' | 'hotkey3' | 'hotkey4';
+  type ButtonSlot = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+
   interface OpenJournal {
     section: Section;
     /** Read-only player inventory alongside a native loot window. */
@@ -81,6 +86,8 @@ declare namespace Obui {
     weight?: string;
     page: Page;
     layout: Layout;
+    padLayout?: 1 | 2 | 3;
+    bindings?: Record<GameplayAction, ButtonSlot>;
     generation: number;
     selected: number;
     inspected?: number; // Detail panel, -1 when closed.
@@ -112,6 +119,7 @@ declare namespace Obui {
 interface Window {
   updateHud: (state: Obui.Hud) => void;
   updateIcon: (slot: Obui.IconSlot, source: Obui.IconSource) => void;
+  setDuoLanguage?: (language: Obui.Language) => void;
   renderDuoJournal?: (state: Obui.Journal) => void;
   /** Shared theme helper called by hud.js, never by Android directly. */
   updateJournalResources?: (values: Obui.Vitals) => void;

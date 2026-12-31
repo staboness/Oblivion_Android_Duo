@@ -61,7 +61,7 @@ public final class TestLauncher {
 
     private static void movies(Path game, Path data) throws IOException {
         Files.writeString(game.resolve("Oblivion.ini"),
-                "[General]\nsMainMenuMovie=\nsIntroSequence=\nsCustom=keep\n");
+                "[Controls]\nfMouseSensitivity=0.004300000\n[General]\nsMainMenuMovie=\nsIntroSequence=\nsCustom=keep\n");
         assert settings(game, Map.of()).contains("sMainMenuMovie=");
         Path video = Files.createDirectory(data.resolve("video"));
         Files.writeString(video.resolve("Map loop.bik"), "test");
@@ -75,6 +75,25 @@ public final class TestLauncher {
         assert lines.contains("sMainMenuMovie=") && lines.contains("sIntroSequence=Logo.bik");
         lines = settings(game, Map.of());
         assert lines.contains("sMainMenuMovie=Map loop.bik") && lines.contains("sCustom=keep");
+        assert lines.contains("fMouseSensitivity=0.004300000");
+    }
+
+    private static void themeFolders(Path game) throws IOException {
+        Path root = Files.createDirectory(game.resolve("Oblivion UI"));
+        Path card = Files.createDirectory(game.resolve("card"));
+        Files.createFile(root.resolve("default.obui"));
+        Path base = Files.createFile(root.resolve("Zeta.obui"));
+        Files.createFile(Files.createDirectory(root.resolve("sub")).resolve("theme.obui"));
+        Path other = Files.createFile(card.resolve("a.OBUI"));
+        Path custom = Files.createFile(card.resolve("default.obui"));
+        Files.createFile(card.resolve("bad.obui.tmp"));
+        assert ObuiFolders.candidates(root.toFile(), card.toString())
+                .equals(List.of(base.toFile(), other.toFile(), custom.toFile()));
+        for (String folder : new String[]{null, root.toString(), card.resolve("missing").toString()}) {
+            assert ObuiFolders.candidates(root.toFile(), folder).equals(List.of(base.toFile()));
+        }
+        assert ObuiFolders.candidates(game.resolve("missing").toFile(), card.toString())
+                .equals(List.of(other.toFile(), custom.toFile()));
     }
 
     private static void graphics(Path game) throws IOException {
@@ -101,13 +120,71 @@ public final class TestLauncher {
         assert ini.containsAll(List.of("iMultiSample=2", "bUseBlurShader=0", "bDoHighDynamicRange=0"));
     }
 
+    private static void backHold() {
+        Runnable[] task = {null};
+        long[] at = {0};
+        int[] exits = {0};
+        BackHold hold = new BackHold((r, t) -> {task[0] = r; at[0] = t;},
+                r -> {assert r == task[0]; task[0] = null;}, () -> exits[0]++);
+        hold.down(1, 100, 0);
+        Runnable stale = task[0];
+        hold.down(1, 900, 2);
+        assert at[0] == 3100;
+        hold.up(2, 1200, false);
+        assert task[0] == stale;
+        hold.up(1, 3099, false);
+        assert task[0] == null && exits[0] == 0;
+        hold.down(1, 4000, 0);
+        hold.up(1, 7100, true);
+        hold.down(1, 8000, 0);
+        hold.cancel(); // focus loss
+        hold.down(1, 9000, 3);
+        assert task[0] == null && exits[0] == 0;
+        hold.down(1, 11000, 0);
+        stale.run();
+        assert exits[0] == 0 && at[0] == 14000;
+        task[0].run();
+        hold.up(1, 14000, false);
+        task[0].run();
+        assert exits[0] == 1;
+    }
+
+    private static void saves(Path game) throws IOException {
+        Path legacy = Files.createDirectories(game.resolve("old/Saves"));
+        Path shared = Files.createDirectory(game.resolve("shared"));
+        Path custom = game.resolve("custom/saves");
+        Files.writeString(legacy.resolve("Keep.ess"), "older");
+        Files.writeString(shared.resolve("keep.ESS"), "newer");
+        Files.writeString(legacy.resolve("Import.ess"), "legacy");
+        Files.writeString(Files.createDirectory(legacy.resolve("Nested")).resolve("Other.ess"), "nested");
+        OblivionSaves.prepare(custom.toFile(), null);
+        assert Files.isDirectory(custom) && Files.notExists(custom.resolve("Import.ess"));
+        OblivionSaves.prepare(shared.toFile(), legacy.toFile());
+        assert Files.readString(shared.resolve("keep.ESS")).equals("newer");
+        assert Files.readString(shared.resolve("Nested/Other.ess")).equals("nested");
+        assert Files.readString(shared.resolve("Import.ess")).equals("legacy");
+        assert Files.readString(legacy.resolve("Import.ess")).equals("legacy");
+        Files.delete(shared.resolve("Import.ess"));
+        OblivionSaves.prepare(shared.toFile(), legacy.toFile());
+        assert Files.notExists(shared.resolve("Import.ess")) : "Do not resurrect a deleted save";
+        try {
+            OblivionSaves.prepare(shared.resolve("keep.ESS").toFile(), null);
+            throw new AssertionError("A file cannot be a save folder");
+        } catch (IOException expected) {
+            assert Files.readString(shared.resolve("keep.ESS")).equals("newer");
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         if (!TestLauncher.class.desiredAssertionStatus()) throw new IllegalStateException("Use -ea");
         Path game = Files.createDirectory(Path.of(args[0], "game"));
         Path data = Files.createDirectory(game.resolve("DATA"));
         plugins(game, data);
         movies(game, data);
+        themeFolders(game);
         graphics(game);
-        System.out.println("DLC discovery, plugin lists, movies, display modes and graphics passed");
+        backHold();
+        saves(game);
+        System.out.println("DLC, themes, INI, movies, display, graphics, save migration and system Back hold passed");
     }
 }

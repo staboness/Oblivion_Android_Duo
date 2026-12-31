@@ -1,8 +1,10 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_ui.h"
 #include "oblivion_hud_effects.h"
+#include "oblivion_hud_snapshot.h"
 #include "oblivion_hud_target.h"
 #include "oblivion_menu_input.h"
+#include "oblivion_pad_profile.h"
 #include "oblivion_prompt_layout.h"
 #include "oblivion_cheats.h"
 #include <SDL2/SDL.h>
@@ -53,13 +55,8 @@ constexpr std::array<uint32_t, 2> kHudMenuIds = {
     0x415, // BreathMenu
 };
 
-struct Snapshot {
-    // Three current/max vitals, bearing, charge pair, interaction button layout.
-    std::array<float, 10> values{};
-    std::array<float, 2> reticle{};
-    // Weapon and spell name/icon pairs, timed effects JSON, interaction verb.
-    std::array<std::string, 6> fields;
-};
+using oblivion_hud::Snapshot;
+oblivion_hud::Changes changes;
 
 std::atomic<bool> observing{false};
 std::mutex snapshot_lock;
@@ -171,6 +168,8 @@ bool read_snapshot(CPU *c, uint32_t menu, Snapshot &next) {
         next.fields[5] = oblivion_hud::action_text();
         if (!next.fields[5].empty()) {
             next.values[9] = float(oblivion_activate_layout());
+            if (oblivion_pad_native_enabled())
+                next.values[10] = float(oblivion_pad::profile().bindings.buttons[oblivion_pad::Activate]);
             oblivion_prompt::reticle_anchor(menu_tile(oblivion_hud::hud_reticle),
                                             next.reticle[0], next.reticle[1]);
         }
@@ -191,6 +190,7 @@ void update_hud(CPU *c) {
     std::lock_guard<std::mutex> lock(snapshot_lock);
     if (!observing.load(std::memory_order_relaxed)) return;
     if (!valid) {
+        if (ready) ++revision;
         ready = false;
         return;
     }
@@ -200,8 +200,8 @@ void update_hud(CPU *c) {
     }
     if (!ready || next.values != snapshot.values || next.fields != snapshot.fields ||
             next.reticle != snapshot.reticle) {
+        changes.record(++revision, snapshot, next, !ready);
         snapshot = std::move(next);
-        ++revision;
     }
     ready = true;
 }
@@ -273,6 +273,7 @@ extern "C" void oblivion_hud_setup_guest(const char *version) {
     }
     if (version && *version) title_version = std::string("Oblivion Duo v") + version;
     M32(kHudUpdateSlot) = rt_thunk(update_hud, "Oblivion HUD update");
+    oblivion_menu::install_lockpick_input();
     LOG("duo HUD: observing Oblivion's HUD update");
 }
 
@@ -301,7 +302,10 @@ void oblivion_hud_frame(CPU *c) {
             || (show_buttons && snapshot.values[9] != layout)) {
         viewport = rect;
         menu_hints = hints;
-        if (modal) snapshot.fields[5].clear();
+        if (modal && !snapshot.fields[5].empty()) {
+            snapshot.fields[5].clear();
+            changes.fields[5] = revision + 1;
+        }
         if (show_buttons) snapshot.values[9] = float(layout);
         ++revision;
     }
@@ -321,15 +325,21 @@ Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray v
     Snapshot copy;
     oblivion_menu::Hints hints;
     ViewRect rect;
-    float player_ready;
+    std::array<float, 2> flags{}; // player ready, WebView content changed
+    unsigned changed = 0;
     jlong version;
     {
         std::lock_guard<std::mutex> lock(snapshot_lock);
         if (!ready && menu_hints == oblivion_menu::Hints{}) return 0;
-        player_ready = ready ? 1.f : 0.f;
         version = revision;
         if (version == previous) return version;
-        copy = snapshot;
+        copy.values = snapshot.values;
+        copy.reticle = snapshot.reticle;
+        if (ready) {
+            flags[0] = 1.f;
+            flags[1] = previous <= 0 || changes.web > previous ? 1.f : 0.f;
+            changed = changes.copy_since(previous, snapshot, copy);
+        }
         hints = menu_hints;
         rect = viewport;
     }
@@ -338,9 +348,9 @@ Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray v
     constexpr jsize offset = copy.values.size() + hints.size();
     env->SetFloatArrayRegion(values, offset, rect.size(), rect.data());
     env->SetFloatArrayRegion(values, offset + rect.size(), copy.reticle.size(), copy.reticle.data());
-    env->SetFloatArrayRegion(values, offset + rect.size() + copy.reticle.size(), 1, &player_ready);
-    if (!player_ready) return version;
+    env->SetFloatArrayRegion(values, offset + rect.size() + copy.reticle.size(), flags.size(), flags.data());
     for (size_t i = 0; i < copy.fields.size(); ++i) {
+        if (!(changed & (1u << i))) continue;
         const std::string &text = copy.fields[i];
         jbyteArray bytes = env->NewByteArray(text.size());
         if (!bytes) return 0;

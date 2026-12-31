@@ -20,6 +20,14 @@ log.txt
 GAME/
 # Build outputs (APKs go on GitHub Releases as assets, not in git)
 *.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
+keystore.properties
+.signing/
+android/.idea/
+*.whl
 /build/
 android/.gradle/
 android/build/

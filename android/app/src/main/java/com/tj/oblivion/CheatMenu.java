@@ -41,6 +41,7 @@ final class CheatMenu {
     private final WebView web;
     private final ObuiAppearance theme;
     private final File folder;
+    private final GameText gameText;
     private final int ink, accent, muted, rule;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private LinearLayout sheet;
@@ -51,7 +52,8 @@ final class CheatMenu {
     private boolean loading, browsing, items;
     private volatile int revision;
 
-    CheatMenu(WebView web, ObuiAppearance theme, File folder) {
+    CheatMenu(WebView web, ObuiAppearance theme, File folder, GameText gameText) {
+        this.gameText = gameText;
         this.web = web;
         this.theme = theme;
         this.folder = folder;
@@ -122,7 +124,7 @@ final class CheatMenu {
         catalog = null;
         loading = true;
         worker.execute(() -> {
-            CheatCatalog index = CheatCatalog.read(folder, files.split("\n", -1));
+            CheatCatalog index = CheatCatalog.read(folder, files.split("\n", -1), gameText.charset);
             web.post(() -> {
                 if (worker.isShutdown() || !files.equals(order)) return;
                 catalog = index;

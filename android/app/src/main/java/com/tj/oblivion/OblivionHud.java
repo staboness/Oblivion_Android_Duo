@@ -23,7 +23,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import java.io.File;
-import java.nio.charset.Charset;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
@@ -31,7 +30,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 final class OblivionHud extends Presentation {
-    private static final Charset GUEST_TEXT = Charset.forName("windows-1252");
     private final ObuiPack pack;
     private final OblivionActivity owner;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -39,10 +37,14 @@ final class OblivionHud extends Presentation {
     private final ExecutorService mapsWorker = Executors.newSingleThreadExecutor();
     private final HudIconLoader icons;
     private final HudActionPrompt prompt;
-    // Vitals, heading, charge, layout, native hints with viewport and reticle, player ready.
-    private final float[] values = new float[10 + HudActionPrompt.HINTS + 1];
+    // Vitals, heading, charge, layout, Activate, native hints, viewport, reticle, player ready.
+    private static final int READY = HudActionPrompt.HEADER + HudActionPrompt.HINTS;
+    private final float[] values = new float[READY + 2];
     private final File gameFolder;
     private final byte[][] fields = new byte[6][];
+    private final byte[][] decoded = new byte[6][];
+    private final String[] strings = new String[6];
+    private boolean lastReady;
     private final String[] iconPaths = {"", ""};
     private final Runnable update = this::update;
 
@@ -92,6 +94,8 @@ final class OblivionHud extends Presentation {
 
             @Override public void onPageFinished(WebView view, String url) {
                 if (!ObuiPack.PAGE.equals(url) || view != web || pageReady) return;
+                view.evaluateJavascript("if (typeof window.setDuoLanguage === 'function') window.setDuoLanguage("
+                        + JSONObject.quote(owner.gameText().language) + ")", null);
                 // Resolve both capabilities together. The journal must exist
                 // before startWatching configures input for this Presentation.
                 view.evaluateJavascript(
@@ -156,8 +160,14 @@ final class OblivionHud extends Presentation {
         startWatching();
     }
 
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) owner.cancelBackHold();
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (watching && journal != null && !journal.isEditing()) {
+            owner.observeBack(event);
             int code = event.getKeyCode();
             boolean pad = KeyEvent.isGamepadButton(code) || event.isFromSource(InputDevice.SOURCE_DPAD)
                     || event.isFromSource(InputDevice.SOURCE_GAMEPAD)
@@ -207,6 +217,10 @@ final class OblivionHud extends Presentation {
         super.onStop();
     }
 
+    void trimMemory(int level) {
+        icons.trimMemory(level);
+    }
+
     void closeHud() {
         started = false;
         prompt.close();
@@ -231,10 +245,12 @@ final class OblivionHud extends Presentation {
         if (journal != null) journal.poll();
         long version = readSnapshot(values, fields, revision);
         if (version != revision) {
-            revision = version;
-            boolean playerReady = version > 0 && values[values.length - 1] != 0;
+            boolean playerReady = version > 0 && values[READY] != 0;
             prompt.render(version > 0, playerReady ? text(5) : "", values);
-            render(playerReady);
+            if (revision < 0 || playerReady != lastReady || (playerReady && values[READY + 1] != 0))
+                render(playerReady);
+            revision = version;
+            lastReady = playerReady;
         }
         ui.postDelayed(update, 100);
     }
@@ -263,7 +279,11 @@ final class OblivionHud extends Presentation {
     }
 
     private String text(int index) {
-        return new String(fields[index], GUEST_TEXT);
+        if (fields[index] != decoded[index]) {
+            strings[index] = new String(fields[index], owner.gameText().charset);
+            decoded[index] = fields[index];
+        }
+        return strings[index];
     }
 
     private void requestIcon(int slot, String path) {

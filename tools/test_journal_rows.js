@@ -38,6 +38,9 @@ test('stock journal rows render columns, icons, charge, inspection and empty pag
     Image: function () { return element(); }
   };
   const script = path.join(__dirname, '../android/app/src/main/obui/common/journal-rows.js');
+  context.document.documentElement = {};
+  context.document.querySelectorAll = () => [];
+  vm.runInNewContext(fs.readFileSync(path.join(path.dirname(script), 'language.js'), 'utf8'), context);
   vm.runInNewContext(fs.readFileSync(script, 'utf8'), context);
   const view = context.window.createDuoJournalRows({
     button: (label, op, arg) => { const e = element(); e.textContent = label; e.addEventListener('click', () => commands.push([op,arg])); return e; }, texture: value => value, cleanText: value => (value || '').trim(), send: (op,arg) => commands.push([op,arg])
@@ -79,4 +82,13 @@ test('stock journal rows render columns, icons, charge, inspection and empty pag
   assert.equal(detail.hidden, true);
   view.render({ section: 1, page: 1, rows: [sword], truncated: true }, -1);
   assert.match(rows.children.at(-1).textContent, /List limit reached/);
+  context.window.setDuoLanguage('ru');
+  const title = 'Клинок хранителя забытой крепости';
+  view.render({ section: 1, page: 2, rows: [{ ...sword, name: title }], inspected: 0 }, -1);
+  assert.match(JSON.stringify(columns.children), /Урон/);
+  assert.match(JSON.stringify(rows.children), /Заряд 3 \/ 5/);
+  assert.ok(JSON.stringify(rows.children).includes(title));
+  assert.match(JSON.stringify(detail.children), /Выбросить/);
+  detail.children[0].children[0].event('click');
+  assert.deepEqual(commands.pop(), [8,0]);
 });

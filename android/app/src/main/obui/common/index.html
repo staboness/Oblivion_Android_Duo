@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="hud.css">
   <link rel="stylesheet" href="journal.css">
   <link rel="stylesheet" href="theme.css">
+  <script src="language.js" defer></script>
   <script src="hud-effects.js" defer></script>
   <script src="hud.js" defer></script>
   <script src="journal-map-markers.js" defer></script>
@@ -36,7 +37,7 @@
                 <path d="M16 28C13 23 3 19 3 11a7 7 0 0 1 13-3 7 7 0 0 1 13 3c0 8-10 12-13 17Z"/>
                 <path d="M8 16c-6-9 5-13 6-6 0 4-6 4-4 0M24 16c6-9-5-13-6-6 0 4 6 4 4 0M16 15l2 3-2 5-2-5Z"/>
               </svg>
-              <span>Health</span><output></output>
+              <span data-caption="Health">Health</span><output></output>
             </div>
             <div class="meter"><div class="meter-fill"></div></div>
           </div>
@@ -46,7 +47,7 @@
                 <path d="M16 1l3 10 7-5-5 7 10 3-10 3 5 7-7-5-3 10-3-10-7 5 5-7-10-3 10-3-5-7 7 5Z"/>
                 <path d="M16 8l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
               </svg>
-              <span>Magicka</span><output></output>
+              <span data-caption="Magicka">Magicka</span><output></output>
             </div>
             <div class="meter"><div class="meter-fill"></div></div>
           </div>
@@ -56,7 +57,7 @@
                 <path d="M3 26C3 20 8 13 16 11c6-2 10-3 14-7-1 6-4 9-8 11l5-1c-2 4-6 6-10 6l4 1c-3 3-7 4-12 3l-5 4Z"/>
                 <path d="M3 28C9 16 16 18 24 11M9 21l8 1M14 18l7-1"/>
               </svg>
-              <span>Fatigue</span><output></output>
+              <span data-caption="Fatigue">Fatigue</span><output></output>
             </div>
             <div class="meter"><div class="meter-fill"></div></div>
           </div>
@@ -74,26 +75,26 @@
                 <output aria-label="Weapon charge"></output>
               </span>
             </span>
-            <div class="item-label"><span>Weapon</span><strong></strong></div>
+            <div class="item-label"><span data-caption="Weapon">Weapon</span><strong></strong></div>
           </div>
           <div class="item">
             <span class="icon">
               <span class="symbol" aria-hidden="true">✦</span>
               <img alt="" hidden>
             </span>
-            <div class="item-label"><span>Spell</span><strong></strong></div>
+            <div class="item-label"><span data-caption="Spell">Spell</span><strong></strong></div>
           </div>
         </section>
       </div>
     </div>
     <section id="duo-journal" class="book-page" aria-label="Character journal" hidden>
       <header class="journal-resources" aria-label="Player resources">
-        <span class="health">Health <output>—</output></span>
-        <span class="magicka">Magicka <output>—</output></span>
-        <span class="fatigue">Fatigue <output>—</output></span>
+        <span class="health" data-caption="Health">Health <output>—</output></span>
+        <span class="magicka" data-caption="Magicka">Magicka <output>—</output></span>
+        <span class="fatigue" data-caption="Fatigue">Fatigue <output>—</output></span>
         <button id="journal-cheats" type="button" aria-label="Arcane Tools">
           <i class="journal-arcane-icon" aria-hidden="true"></i>
-          <strong>Arcane Tools</strong>
+          <strong data-caption="Arcane Tools">Arcane Tools</strong>
         </button>
       </header>
       <nav id="journal-sections" aria-label="Journal sections" class="journal-sections"></nav>

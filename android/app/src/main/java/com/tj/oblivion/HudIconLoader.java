@@ -40,12 +40,21 @@ final class HudIconLoader {
     };
     private final Object localMapLock = new Object();
     private int localMapRevision;
-    private byte[] localMapPng;
+    private volatile byte[] localMapPng;
     private File textures;
     private Map<String, BsaEntry> archiveIndex;
 
     HudIconLoader(File gameFolder) {
         data = findChild(gameFolder, "Data");
+    }
+
+    void trimMemory(int level) {
+        // Do not wait on a worker encoding a map while the UI is under pressure.
+        if (level < android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return;
+        largeTextures.evictAll();
+        localMapPng = null;
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) cache.evictAll();
+        else cache.trimToSize(cache.maxSize() / 2);
     }
 
     String load(String path) {
@@ -60,7 +69,12 @@ final class HudIconLoader {
         if (cached == null) cached = largeTextures.get(key);
         if (cached != null) return cached;
         // A visible row and its prefetch may race. Only decode that path once.
-        FutureTask<byte[]> task = loading.computeIfAbsent(key, k -> new FutureTask<>(() -> decode(k)));
+        FutureTask<byte[]> task = loading.computeIfAbsent(key, k -> new FutureTask<>(() -> {
+            // A worker might have finished after the initial cache lookup.
+            byte[] recent = cache.get(k);
+            if (recent == null) recent = largeTextures.get(k);
+            return recent == null ? decode(k) : recent;
+        }));
         task.run();
         try {
             return task.get();
@@ -96,7 +110,8 @@ final class HudIconLoader {
 
     byte[] loadLocalMap(int revision, IntFunction<int[]> read) {
         synchronized (localMapLock) {
-            if (localMapRevision == revision && localMapPng != null) return localMapPng;
+            byte[] cached = localMapPng;
+            if (localMapRevision == revision && cached != null) return cached;
             int[] pixels = read.apply(revision);
             byte[] png = pixels == null ? null : encodePng(pixels);
             if (png != null) {

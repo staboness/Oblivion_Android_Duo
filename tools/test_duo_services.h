@@ -1,6 +1,26 @@
 #pragma once
 // Guest fixtures shared with test_duo_hud.cpp. Only fake tiles and button
 // events are used: no game actions or saves on a connected device.
+static ShimFn lock_update;
+extern "C" uint32_t rt_thunk(ShimFn fn, const char *) {
+    assert(!lock_update);
+    lock_update = fn;
+    return 0xF1000000;
+}
+
+// Sample during the native update, after the PC cursor has been refreshed.
+// The game may only advance one band per update when the pick is down.
+extern "C" void rt_call(CPU *c, uint32_t fn) {
+    assert(fn == oblivion_menu::Lockpick::native_update);
+    auto menu = c->r[1], panel = M32(menu+0x28);
+    auto canvas = oblivion_prompt::Canvas::current();
+    float local = MF32(manager+0x20) + canvas.w*.5f - number(panel,x);
+    int band = std::clamp(int(5*local/number(panel,width)),0,4);
+    int pin = M32(menu+0x160);
+    if (!MF32(menu+0x14C) && !MF32(menu+0x158))
+        M32(menu+0x160) = pin + (band > pin) - (band < pin);
+}
+
 namespace {
 using namespace oblivion_menu;
 constexpr uint16_t aKey=0x1000, bKey=0x2000, xKey=0x4000, yKey=0x8000, lb=0x100, rb=0x200;
@@ -142,9 +162,19 @@ static void test_barter() {
     str(v+8, "Nein");
     M32(0xB38D00) = M32(v+8);
     assert(!input(aKey) && frame(&cpu)[2] && clicks == n+1); // held A
+    auto first = frame(&cpu);
+    auto second = push(2);
+    assert(second[1] > first[1]);
+    expect_click(aKey, no);
+    push(1);
+    expect_click(aKey, yes);
+    expect_click(aKey | bKey, no); // Cancel takes precedence, consume both buttons
     expect_click(bKey, no);
     M32(0xB38D00) = 0;
     assert(!frame(&cpu)[2]); // never infer 'cancel' from button position
+    auto before = clicks;
+    push(bKey);
+    assert(clicks == before);
     responses.clear();
     M32(manager+0xE4) = 0;
     input(0);
@@ -350,8 +380,42 @@ static void test_wheel() {
     }
 }
 
+static void test_dialogue_transition() {
+    trait(menu_tile(title), visible, 1);
+    M32(manager+0xE0) = 0;
+    input(0);
+    frame(&cpu);
+    auto r = root(dialogue);
+    auto first = item(r, "dialog_topics_scroll_pane");
+    M32(manager+0xE0) = dialogue;
+    auto before = hover_events;
+    navigation = 0;
+    for (unsigned t = 0; t < 1200; t += 50) {
+        M32(manager+0x88) = 0; // the greeting clears keyboard focus
+        input(0, t, 27000);    // still walking when the dialogue opened
+        assert(frame(&cpu)[0] && hide_cursor());
+    }
+    assert(hover_events == before && !navigation);
+    expect_click(aKey, first);
+    push(2);
+    assert(navigation == 2 && hover_events == before+1);
+    oblivion_menu_pointer_event();
+    assert(frame(&cpu) == Hints{} && !hide_cursor());
+    M32(manager+0xE0) = 0;
+    input(0);
+    for (int i=0; i<10; ++i) assert(frame(&cpu) == Hints{} && hide_cursor());
+    oblivion_menu_pointer_event();
+    assert(!hide_cursor());
+}
+
 static void test_lockpick() {
     trait(menu_tile(title), visible, 1); // clear the earlier title-screen fixture
+    install_lockpick_input();
+    assert(!lock_update); // unknown layout
+    M32(Lockpick::update_slot) = Lockpick::native_update;
+    install_lockpick_input();
+    install_lockpick_input();
+    assert(lock_update);
     for (auto menu : {dialogue, container, lockpick}) {
         M32(manager+0xE0) = 0;
         input(0);
@@ -370,13 +434,14 @@ static void test_lockpick() {
         M32(m) = 0xA6C73C;
         M32(0xA6C73C+8) = 0x5B0A00;
         M32(m+0x160) = 2;
-        M32(m+0x98+2*0x28) = 416;
-        auto panel = child(r, "lockpick_background", 1, left, 70);
+        int centers[] = {313,365,416,467,518};
+        for (int i=0; i<5; ++i) M32(m+0x98+i*0x28) = centers[i];
+        auto panel = M32(m+0x28) = child(r, "lockpick_background", 1, left, 70);
         trait(panel, width, 853);
         trait(panel, height, 821);
         auto exit = child(r, "lockpick_exit", 2, left+680, 740);
         auto attempt = child(r, "lockpick_auto_attempt", 5, left+290, 740);
-        auto saved = MF32(manager+0x20);
+        auto saved = MF32(manager+0x20) = 20;
         auto h = frame(&cpu);
         assert(std::abs(h[0]*canvas.w-left-416)<.01f && h[1]>0 && h[2]>h[4] && h[4]>0);
         auto n = flicks;
@@ -386,17 +451,59 @@ static void test_lockpick() {
         frame(&cpu);
         assert(flicks == n+1);
         input(0);
+        auto tick = [&](unsigned expected) {
+            MF32(manager+0x20) = saved;
+            MF32(manager+0x28) = -12;
+            MF32(m+0x148) = centers[M32(m+0x160)];
+            cpu.r[1] = m;
+            lock_update(&cpu);
+            assert(M32(m+0x160) == expected);
+            assert(MF32(manager+0x20) == saved && MF32(manager+0x28) == -12);
+            auto hints = frame(&cpu);
+            assert(std::abs(hints[0]*canvas.w-left-centers[expected]) < .01f);
+            assert(hints[2] && hints[4] && hide_cursor());
+        };
         OblivionPad pad{};
-        pad.lx = 25000;
+        pad.rx = 25000;
+        pad.ry = -30000;
         oblivion_filter_menu_input(&pad, 860);
-        frame(&cpu);
-        assert(!pad.lx && MF32(manager+0x20) > 160);
+        assert(!pad.rx && !pad.ry && frame(&cpu) == h);
+        tick(2);
+        MF32(m+0x158) = 1; // queued move during lift
         push(4);
-        assert(std::abs(MF32(manager+0x20)) < .01f);
+        tick(2);
+        MF32(m+0x158) = 0;
+        tick(1);
+        push(4);
+        tick(0);
+        push(4);
+        tick(0);
+        for (int i=1; i<=4; ++i) {
+            push(8);
+            tick(i);
+        }
+        for (int step : {-1,1}) {
+            for (int i=1; i<=4; ++i) {
+                pad.lx = step*25000;
+                pad.rx = 8000; // right stick must not steal control
+                oblivion_filter_menu_input(&pad, 900+i*50);
+                assert(!pad.lx && !pad.rx);
+                frame(&cpu);
+                tick(step < 0 ? 4-i : i);
+                input(0);
+            }
+        }
         expect_click(aKey, panel);
         assert(click_slot == 2);
         expect_click(xKey, attempt);
         assert(click_slot == 2);
+        // A genuine pointer event still releases the native cursor. Resume
+        // with the D-pad from the pin under the pointer.
+        oblivion_menu_pointer_event();
+        assert(frame(&cpu) == Hints{} && !hide_cursor());
+        M32(m+0x160) = 2;
+        push(8);
+        tick(3);
         M32(m+0x160) = ~0u;
         auto before = clicks;
         assert(!push(aKey)[0] && clicks == before);
@@ -427,6 +534,7 @@ static void test_services() {
     test_workshops();
     test_secondary_services();
     test_wheel();
+    test_dialogue_transition();
     test_lockpick();
     for (auto mode : {journal_policy::Mode::Live, journal_policy::Mode::LiveNoNative, journal_policy::Mode::Off}) {
         mode_now = mode;
