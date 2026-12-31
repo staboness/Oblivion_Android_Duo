@@ -4,20 +4,22 @@
 
 The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
-## [Download 0.1.61 Beta 1 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/v0.1.61-beta.1)
+## [Download 0.1.61 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.1.61)
 
-Choose **Oblivion-Duo-0.1.61-beta.1-arm64-v8a.apk** under Assets. You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
+Download [Oblivion-Duo-0.1.61.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.1.61/Oblivion-Duo-0.1.61.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
+
+Already using the public build? Install the new APK over it to keep your preferences.
 
 The public **Oblivion Duo** app (`com.staboness.oblivionduo`) installs alongside **Oblivion** development builds. On first launch grant storage access, choose your game folder and check your save folder. Each app has its own launcher preferences. If you select the same folders, both apps can write the same saves, game configuration and plugin list. Back up your files and run only one copy at a time.
 
-### What's in this beta
+### What's in this release
 
 - **Three display modes.** Use the live journal, the paused journal with a character preview, or the native single-screen interface. The launcher detects the lower display and remembers resolution and aspect ratio for the main display.
 - **Controller support.** In paused Duo mode, navigate dialogue, shops, containers, books, crafting, persuasion and locks. Change gameplay bindings in **Options → Controls**. Choose automatic or manual Xbox, Nintendo and PlayStation button labels.
 - **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls.
 - **Files and themes.** Review active plugins and dependencies, select an extra OBUI folder, and choose from seven journal languages. Game text encoding is a separate setting.
 
-Earlier builds were play-tested on a Retroid Pocket Duo. The signed beta passed host regression checks and an installation check on that device. Gameplay on this exact APK is pending. See the [changelog](CHANGELOG.md) and [test results](docs/DEVICE_TEST_PLAN.md).
+Earlier builds were play-tested on a Retroid Pocket Duo. The current release passed the host checks and retains the public package ID and signing certificate. Gameplay on this exact APK is pending. See the [changelog](CHANGELOG.md) and [test results](docs/DEVICE_TEST_PLAN.md).
 
 [Build from source](#build-from-source) · [Create an OBUI theme](docs/OBUI.md) · [OBUI types](docs/obui.d.ts) · [Licence](LICENSE.md)
 
@@ -39,7 +41,7 @@ Use an **arm64 Android device with Android 9 or later and Vulkan 1.1**. The seco
 2. Open Oblivion Duo, grant the requested storage access and choose **Select folder**. Pick the folder containing `Oblivion.exe`. The launcher checks the executable and required files before enabling **Play**.
 3. On a dual-screen device, use the lower display for settings and press **Play** on the main display. On a single screen, use **Settings** beside the play button.
 4. To keep the original in-game HUD and journal, turn off **Display → Use second screen**. With Duo enabled, choose **Duo Settings → Theme**. The game falls back to its original interface if no secondary display is available.
-5. The default save folder is `/sdcard/OblivionSaves`. Put your `.ess` files directly there or choose **Saved games → Choose saves folder** before launching. Back up saves before testing a beta build.
+5. The default save folder is `/sdcard/OblivionSaves`. Put your `.ess` files directly there or choose **Saved games → Choose saves folder** before launching. Back up your saves before updating.
 
 **Executable compatibility:** the current APK is validated against the Steam 1.2.0.416 build. GOG and retail executables have not yet been verified; the launcher rejects unknown hashes rather than risking a crash. See [Duo architecture and binary comparison](docs/DUO_ARCHITECTURE.md).
 
@@ -150,7 +152,7 @@ sh gradlew :app:assembleDebug
 
 The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. After changing only the UI, rerun the Gradle step. Use `-Pdual=true` for a separate install with package ID `com.tj.oblivion.dual`. The in-app display switch works in both builds.
 
-For the public package configuration, run `sh gradlew :app:assembleRelease :app:lintRelease -PduoBeta=true` from `android/`. The output is unsigned. Use a private release key outside Git to sign your own builds. To verify an official APK, put Android SDK Build Tools 36.0.0 on PATH and run `python3 tools/check_beta.py /path/to/file.apk 0.1.61-beta.1` from the repository root. This checks the public Duo certificate, version, permissions, native libraries and both bundled themes against this checkout.
+For the public package configuration, run `sh gradlew :app:assembleRelease :app:lintRelease -PduoRelease=true` from `android/`. The output is unsigned. Use a private release key outside Git to sign your own builds. To verify an official APK, put Android SDK Build Tools 36.0.0 on PATH and run `python3 tools/check_release.py /path/to/file.apk 0.1.61` from the repository root. This checks the public Duo certificate, version, permissions, native libraries and both bundled themes against this checkout.
 
 On Windows, run `build_windows.bat "C:\Games\Oblivion"` from the repository root with `ANDROID_HOME` set. The script downloads a local JDK 17 if needed and writes `Oblivion-debug.apk` at the root.
 

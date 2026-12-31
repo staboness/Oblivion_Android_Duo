@@ -271,7 +271,7 @@ extern "C" void oblivion_hud_setup_guest(const char *version) {
         LOG("duo HUD: unrecognized Oblivion layout");
         return;
     }
-    if (version && *version) title_version = std::string("Oblivion Duo v") + version;
+    if (version && *version) title_version = std::string("Oblivion Duo ") + version;
     M32(kHudUpdateSlot) = rt_thunk(update_hud, "Oblivion HUD update");
     oblivion_menu::install_lockpick_input();
     LOG("duo HUD: observing Oblivion's HUD update");

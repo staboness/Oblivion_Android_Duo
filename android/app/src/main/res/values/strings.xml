@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="launcher_title">Oblivion Duo</string>
-    <string name="launcher_version">v%1$s</string>
+    <string name="launcher_version">%1$s</string>
     <string name="launcher_credits">Credits</string>
     <string name="launcher_credit_details">Toby Tomkinson\nOriginal Android port\n\nstaboness\nDual screen compatibility &amp; design</string>
     <string name="launcher_game_files">Game files</string>

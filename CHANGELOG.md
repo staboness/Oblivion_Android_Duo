@@ -1,8 +1,10 @@
 # Oblivion Duo changelog
 
-## [0.1.61 Beta 1](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/v0.1.61-beta.1) · 2026-12-31
+## [0.1.61](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.1.61) · 2026-12-31
 
-First public beta of the independent Duo fork by staboness, based on Toby Tomkinson's Android port. The public package is `com.staboness.oblivionduo`. It can coexist with the development app. Choose the game and save folders on first launch.
+First release of the independent Duo fork by staboness, based on Toby Tomkinson's Android port. The public package is `com.staboness.oblivionduo`. It can coexist with the development app. Choose the game and save folders on first launch.
+
+Build 63 uses the plain **0.1.61** version in Android, the launcher and the game menu. It updates the previous public installation in place. Gameplay is unchanged.
 
 ### Included in the first public build
 

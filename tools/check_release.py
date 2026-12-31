@@ -56,6 +56,8 @@ def main():
     parser.add_argument('apk', type=Path)
     parser.add_argument('version', help='Expected Android versionName')
     args = parser.parse_args()
+    check(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', args.version), 'Expected a plain release version')
+    check(args.apk.name == f'Oblivion-Duo-{args.version}.apk', 'Unexpected release filename')
     cert = subprocess.check_output(['apksigner', 'verify', '--print-certs', args.apk], text=True)
     check(re.findall(r'certificate SHA-256 digest: (\w+)', cert) == [SIGNER], 'Wrong release certificate')
     subprocess.run(['zipalign', '-c', '-P', '16', '4', args.apk], check=True)
@@ -72,6 +74,10 @@ def main():
         libs = {n for n in apk.namelist() if n.startswith('lib/')}
         check(libs == {'lib/arm64-v8a/' + n for n in LIBS}, 'Review native libraries')
         main_lib = apk.read('lib/arm64-v8a/libmain.so')
+        check(b'Oblivion Duo v' not in main_lib, 'Unexpected version prefix in title screen')
+        resources = apk.read('resources.arsc')
+        for encoding in ('utf-8', 'utf-16le'):
+            check('v%1$s'.encode(encoding) not in resources, 'Unexpected version prefix in launcher')
         for marker in (b'DuoPerf', b'gamepad.cfg', b'fMouseSensitivity', b'bindings', b'padLayout'):
             check(marker in main_lib, f'Missing {marker!r} in native runtime')
         for notice in ('LICENSE.md', 'HIDAPI.txt', 'SDL2.txt', 'dxvk-native.txt', 'Android-NDK.txt'):

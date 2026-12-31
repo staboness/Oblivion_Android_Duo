@@ -2,9 +2,9 @@
 
 Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox controller style), 1920×1080 main display and 1280×960 secondary display. First test: 2026-12-29. The owner confirmed the lower journal and its controller navigation work. Saves can be loaded and created.
 
-## Duo 0.1.61 Beta 1 — 2026-12-31
+## Duo 0.1.61 — 2026-12-31
 
-The debug update from 0.1.60 to 0.1.61 preserved all seven save files, 19 sampled launcher preferences, Plugins.txt, Oblivion.ini and gamepad.cfg. The public ARM64 build was installed alongside it. The SHA-256 of the installed base.apk matched the signed release artifact. The launcher resolved correctly. The public app was left stopped for the owner.
+The debug update from 0.1.60 to 0.1.61 preserved all seven save files, 19 sampled launcher preferences, Plugins.txt, Oblivion.ini and gamepad.cfg. The initial public ARM64 build (code 62) was installed alongside it. Its installed base.apk matched the signed artifact. Build 63 keeps the same package and certificate, with a higher Android version code and a plain 0.1.61 label in the launcher and main menu. The installed and new signing certificates match. The Java, JavaScript and native HUD tests passed again. Installation of build 63 over build 62 remains a device check.
 
 | Test | Result | Scope |
 | --- | --- | --- |

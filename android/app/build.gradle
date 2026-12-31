@@ -3,23 +3,22 @@ apply plugin: 'com.android.application'
 // -Pdual=true gives the same app a separate package so both installs can coexist.
 def dual = project.hasProperty('dual') && project.property('dual') == 'true'
 // Public Duo builds have their own update channel and are signed outside Gradle.
-def duoBeta = project.findProperty('duoBeta') == 'true'
-if (dual && duoBeta) throw new GradleException('Choose either -Pdual or -PduoBeta')
+def duoRelease = project.findProperty('duoRelease') == 'true'
+if (dual && duoRelease) throw new GradleException('Choose either -Pdual or -PduoRelease')
 
 android {
     namespace "com.tj.oblivion"
     compileSdkVersion 34
     ndkVersion = project.findProperty('ndkVersion') ?: '29.0.14206865'
     defaultConfig {
-        applicationId duoBeta ? "com.staboness.oblivionduo" : (dual ? "com.tj.oblivion.dual" : "com.tj.oblivion")
-        resValue "string", "app_name", duoBeta ? "Oblivion Duo" : (dual ? "Oblivion Dual" : "Oblivion")
+        applicationId duoRelease ? "com.staboness.oblivionduo" : (dual ? "com.tj.oblivion.dual" : "com.tj.oblivion")
+        resValue "string", "app_name", duoRelease ? "Oblivion Duo" : (dual ? "Oblivion Dual" : "Oblivion")
         buildConfigField "boolean", "DUAL", dual ? "true" : "false"
         minSdkVersion 28
         targetSdkVersion 29  // legacy storage: plain file access with the normal storage prompt
-        versionCode 62
+        versionCode 63
         versionName "0.1.61"
         if (dual) versionNameSuffix "-dual"
-        if (duoBeta) versionNameSuffix "-beta.1"
         externalNativeBuild {
             cmake {
                 arguments "-DANDROID_STL=c++_shared", "-DANDROID_PLATFORM=android-28"
@@ -37,7 +36,7 @@ android {
         release {
             minifyEnabled false
             externalNativeBuild { cmake { arguments "-DCMAKE_BUILD_TYPE=Release" } }
-            if (!duoBeta) signingConfig signingConfigs.debug
+            if (!duoRelease) signingConfig signingConfigs.debug
         }
     }
     externalNativeBuild {
