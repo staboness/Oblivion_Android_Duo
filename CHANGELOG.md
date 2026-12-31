@@ -1,5 +1,18 @@
 # Oblivion Duo changelog
 
+## [0.2](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.2) · 2026-12-31
+
+Android ARM64, version code 64. Install over the public package to retain settings.
+
+- **Journal focus.** Character, Magic and quests now use the same glass highlight as Inventory in both bundled themes.
+- **Quest entries.** The icon sits above a full-width title, date and description. Long entries wrap horizontally. Select an entry in **Active Quest** to open **Current Quests**, then select a quest there to track it.
+- **World Map.** Unnamed objectives remain visible, even on crowded maps. They stay separate from location clusters and cannot trigger fast travel.
+- **Load and Save.** The controller no longer sends repeated hover events when the preview clears focus. Holding a direction while entering the menu waits for a neutral input.
+- **Language.** One selector controls journal captions and text decoding. **Automatic** checks the installed game first, then the device language. The original game files supply the actual translation.
+- **Plugins.** A separate section unlocks when game files are ready. Drag enabled files by their handles or use left and right on the controller. Apply checks masters and dependencies and backs up the existing list. The game sees the new load order without changing file dates on storage.
+
+[Device checks and outstanding gameplay tests](docs/DEVICE_TEST_PLAN.md)
+
 ## [0.1.61](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.1.61) · 2026-12-31
 
 First release of the independent Duo fork by staboness, based on Toby Tomkinson's Android port. The public package is `com.staboness.oblivionduo`. It can coexist with the development app. Choose the game and save folders on first launch.

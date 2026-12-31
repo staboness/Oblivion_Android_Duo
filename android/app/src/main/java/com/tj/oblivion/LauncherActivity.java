@@ -193,7 +193,7 @@ public class LauncherActivity extends Activity {
         return super.dispatchTouchEvent(event);
     }
 
-    private static int dp(Context context, int value) {
+    static int dp(Context context, int value) {
         return Math.round(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics()));
     }
@@ -226,7 +226,7 @@ public class LauncherActivity extends Activity {
         return body;
     }
 
-    private void setGroupExpanded(Button heading, LinearLayout body, int title, boolean expanded) {
+    void setGroupExpanded(Button heading, LinearLayout body, int title, boolean expanded) {
         heading.setText(getString(expanded ? R.string.launcher_group_open : R.string.launcher_group_closed, getText(title)));
         if (Build.VERSION.SDK_INT >= 30) {
             heading.setContentDescription(getText(title));
@@ -528,9 +528,7 @@ public class LauncherActivity extends Activity {
         folderText.setSingleLine(true);
         folderText.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         folderButton(game, R.string.launcher_select_folder, v -> chooseFolder(REQ_FOLDER));
-        spinner(game, GameText.ENCODING, "Game text encoding", GameText.ENCODINGS, 0)
-                .getLayoutParams().width = dp(context, 180);
-        plugins = new LauncherPlugins(this, game);
+        plugins = new LauncherPlugins(this, group(root, R.string.launcher_plugins, false), appearance);
 
         LinearLayout saves = group(root, R.string.launcher_saves_settings, false);
         savesFolderText = text(saves, "", 14, R.color.launcher_ink);
@@ -593,7 +591,11 @@ public class LauncherActivity extends Activity {
         });
         updateJournalOptions(secondScreenToggle.isChecked());
         themeSpinner = null;
-        spinner(duo, GameText.JOURNAL, "Journal language", GameText.LANGUAGES, 0);
+        // The old first entry was also the implicit default. Keep other explicit choices.
+        int legacy = prefs.getInt("journal_language", 0);
+        int language = legacy > 0 && legacy + 1 < GameText.LANGUAGES.length ? legacy + 1 : 0;
+        spinner(duo, GameText.LANGUAGE, "Language", GameText.LANGUAGES, language)
+                .getLayoutParams().width = dp(context, 168);
         if (!obuiPacks.isEmpty()) {
             String[] names = obuiPacks.stream().map(pack -> pack.name).toArray(String[]::new);
             themeSpinner = spinnerField(duo, getString(R.string.launcher_hud_theme), names);
@@ -851,7 +853,7 @@ public class LauncherActivity extends Activity {
         new Thread(() -> {
             Exception failure = null;
             try {
-                launch.prepareSaves();
+                launch.prepareFiles();
             } catch (IOException | SecurityException e) {
                 failure = e;
             }

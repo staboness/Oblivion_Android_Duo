@@ -27,16 +27,22 @@ inline const Submenu *submenu(uint32_t top) {
     return nullptr;
 }
 
-inline uint32_t initial_focus(uint32_t root, const Submenu &page) {
+inline bool save_list(uint32_t top) {
+    const auto *page = submenu(top);
+    return page && page->list;
+}
+
+inline uint32_t initial_focus(uint32_t root, const Submenu &page, uint32_t preferred = 0) {
     using namespace oblivion_ui;
     auto tile = find_tile(root, page.initial);
     if (!visible_in(tile, root)) return 0;
     if (!page.list) return tile;
     uint32_t first = 0;
     children(tile, [&](uint32_t row) {
-        if (value(row, list_index) && visible_in(row, root) && number(row, target, 2) != 1
-                && number(row, list_clip) != 2
-                && (!first || number(row, list_index) < number(first, list_index))) first = row;
+        if (!value(row, list_index) || !visible_in(row, root) || number(row, target, 2) == 1
+                || number(row, list_clip) == 2) return false;
+        if (row == preferred) { first = row; return true; }
+        if (!first || number(row, list_index) < number(first, list_index)) first = row;
         return false;
     });
     return first;

@@ -296,11 +296,15 @@ SHIM(SystemTimeToTzSpecificLocalTime) {
     RET(1, 3);
 }
 SHIM(GetFileTime) {
-    /* (h, creation, access, write): handle -> fd is private to kernel32.c,
-     * so report "now" for all three. */
+    /* Preserve the original fallback except for Duo-managed plugin files. */
     struct timeval tv;
     gettimeofday(&tv, NULL);
-    uint64_t ft = ((uint64_t)tv.tv_sec + 11644473600ull) * 10000000ull;
+    time_t seconds = tv.tv_sec;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    extern time_t oblivion_handle_time(uint32_t, time_t);
+    seconds = oblivion_handle_time(ARG(0), seconds);
+#endif
+    uint64_t ft = ((uint64_t)seconds + 11644473600ull) * 10000000ull;
     for (int i = 1; i <= 3; i++)
         if (ARG(i)) { M32(ARG(i)) = (uint32_t)ft; M32(ARG(i) + 4) = (uint32_t)(ft >> 32); }
     RET(1, 4);

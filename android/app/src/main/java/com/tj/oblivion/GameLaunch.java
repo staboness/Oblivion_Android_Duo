@@ -47,8 +47,7 @@ final class GameLaunch {
 
         Intent intent = new Intent(context, OblivionActivity.class);
         intent.putExtra("game", folder);
-        intent.putExtra(GameText.ENCODING, prefs.getInt(GameText.ENCODING, 0));
-        intent.putExtra(GameText.JOURNAL, prefs.getInt(GameText.JOURNAL, 0));
+        intent.putExtra(GameText.LANGUAGE, prefs.getInt(GameText.LANGUAGE, 0));
         intent.putExtra(OblivionActivity.EXTRA_FRAME_STATS, prefs.getBoolean(OblivionActivity.EXTRA_FRAME_STATS, false));
         // A stale emulator preference must not take over a physical controller.
         intent.putExtra(OblivionActivity.EXTRA_EMULATOR_INPUT,
@@ -63,7 +62,12 @@ final class GameLaunch {
         return new GameLaunch(intent, destination, legacy);
     }
 
-    void prepareSaves() throws IOException {
+    void prepareFiles() throws IOException {
+        File game = new File(intent.getStringExtra("game"));
+        int language = GameText.resolve(intent.getIntExtra(GameText.LANGUAGE, 0), game, java.util.Locale.getDefault());
+        intent.putExtra(GameText.LANGUAGE, language);
+        String[] order = PluginSelection.appliedOrder(game);
+        if (order != null) intent.putExtra(PluginSelection.EXTRA_ORDER, order);
         OblivionSaves.prepare(destination, legacySaves);
     }
 }

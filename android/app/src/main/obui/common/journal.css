@@ -290,6 +290,7 @@ html:not(:lang(en)) .journal-sections button span:last-child {
 }
 .journal-row img { width: clamp(24px, 5.6vw, 32px); aspect-ratio: 1; object-fit: contain; flex: none; }
 .journal-row-title { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.journal-row:not(.journal-row-columns):not(.journal-quest) > small { max-width: 52%; overflow-wrap: anywhere; }
 .journal-row small { color: var(--muted); white-space: pre-line; font-size: .8em; text-align: right; }
 .journal-item-count { margin-inline-start: .45em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .journal-row .journal-equipped { display: block; text-align: left; font-style: italic; color: var(--accent); }
@@ -301,13 +302,36 @@ html:not(:lang(en)) .journal-sections button span:last-child {
 .journal-columns span { color: var(--muted); font-size: clamp(8px, 1.8vw, 11px); text-align: right; white-space: nowrap; overflow-wrap: normal; }
 .journal-columns span:first-child { text-align: left; }
 .journal-row-columns > small { font-variant-numeric: tabular-nums; white-space: normal; }
-#duo-journal .focused:not(.journal-item):not([aria-current="true"]):not(.inspected) { outline: 1px dashed var(--accent); outline-offset: -2px; }
+#duo-journal .journal-quest {
+  flex-direction: column;
+  align-items: stretch;
+  gap: .28em;
+  padding: .5em .8em;
+  overflow-wrap: anywhere;
+}
+.journal-quest > .journal-item-icon { align-self: center; }
+.journal-quest .journal-row-title {
+  flex: none;
+  flex-wrap: wrap;
+  gap: .15em .5em;
+  color: var(--heading);
+  font-weight: bold;
+}
+.journal-quest .journal-row-title > small {
+  font-style: italic;
+  font-weight: normal;
+  text-align: left;
+}
+.journal-quest .journal-row-title > small:last-child { margin-inline-start: auto; }
+.journal-quest .journal-row-title > .journal-tracked { color: var(--accent); }
+.journal-quest-text { white-space: pre-line; font-size: .92em; line-height: 1.32; }
+#duo-journal .focused:not(.journal-row):not([aria-current="true"]):not(.inspected) { outline: 1px dashed var(--accent); outline-offset: -2px; }
 /* A fixed meniscus and a soft inner reflection. No filter on the text,
    no layout shift, and the equipped diamond keeps its own layer. */
-#duo-journal .journal-row.journal-item:is(.focused, :focus-visible) {
+#duo-journal .journal-row:is(.focused, :focus-visible) {
   outline: none;
 }
-.journal-item:is(.focused, :focus-visible)::after {
+.journal-row:is(.focused, :focus-visible)::after {
   content: "";
   position: absolute;
   inset: 1px 2px;
@@ -364,6 +388,18 @@ html:not(:lang(en)) .journal-sections button span:last-child {
   min-height: 24px; width: 24px; padding: 0; background: transparent; border-color: transparent;
 }
 #duo-journal .map-marker.player { z-index: 1; }
+#duo-journal button.map-marker.objective {
+  transform: translate(-50%, -50%) scale(var(--pin-scale, 1)) translateY(-42%);
+  z-index: 2;
+  filter: drop-shadow(0 1px 1px #32180b) drop-shadow(0 0 2px #fff5d5);
+}
+#duo-journal .map-marker.objective.fallback::before {
+  content: "";
+  width: 10px; height: 10px;
+  transform: rotate(45deg);
+  border: 2px solid #fff5d5;
+  background: #972e18;
+}
 #duo-journal .map-marker > :is(img, canvas) { width: 22px; height: 22px; object-fit: contain; pointer-events: none; }
 .journal-map-label { position: absolute; top: 5px; left: 7px; color: var(--ink); background: var(--paper); padding: 4px 7px; border-radius: 8px; }
 .journal-map-label:empty { display: none; }

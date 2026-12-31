@@ -97,7 +97,7 @@ Android polls roughly every 100 ms and sends changed snapshots. Do not assume on
 
 ### `window.setDuoLanguage(language)` (optional)
 
-Since 0.1.61 the host calls this once after the page loads, before live data arrives. Supported values are `en`, `ru`, `de`, `fr`, `es`, `it` and `pl`. Use a fallback for other values. Stock packages keep static UI captions in `language.js`. Game strings arrive decoded with the selected PC code page. Render player names and mod text as text. Older themes that omit this callback continue to work.
+Since 0.1.61 the host calls this once after the page loads, before live data arrives. Supported values are `en`, `ru`, `de`, `fr`, `es`, `it` and `pl`. Use a fallback for other values. Stock packages keep static UI captions in `language.js`. In 0.2 the launcher resolves Automatic from the game files, falling back to the device language and then English. The same choice controls PC text decoding and stock captions. Render player names and mod text as text. Older themes that omit this callback continue to work.
 
 ### `window.updateHud(state)`
 
@@ -217,8 +217,12 @@ All rows have `name`, `detail` and `icon` strings. They can be empty. Game text 
 | `kind`, `statusIcon` | Optional native item category and inventory status texture path. |
 | `count`, `condition`, `armor`, `damage`, `weight`, `value` | Inventory strings. A field can be absent when it does not apply to the item. |
 | `power`, `duration`, `magicka` | Magic magnitude, duration and cost as display strings. They can include units, percentages or `Varies`. |
+| `tracked`, `questDate` | Since 0.2, the tracked entry in Current Quests has `tracked: true`. Quest dates also remain at the start of `detail` for older themes. Render the date only once. |
+| `objective` | True for a quest destination. Keep the marker separate from location clusters and above ordinary icons. A goal cannot trigger fast travel. |
 | `x`, `y`, `player` | Normalised marker position from the map's top left, in the range 0–1, and an optional true flag for the player. |
 | `crop`, `tint`, `angle` | Optional texture crop origin `[left, top]` in pixels, colour `[r, g, b]` from 0 to 255 and rotation in radians. A cropped marker uses a 32 × 32 sprite. |
+
+Selecting a history entry in Active Quest opens Current Quests. Activating a current quest delegates tracking to the game. Completed entries are read-only. Keep the original indices even if your theme filters rows.
 
 ## Commands
 

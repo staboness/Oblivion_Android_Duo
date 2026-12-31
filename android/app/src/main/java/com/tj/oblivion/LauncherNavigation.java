@@ -128,7 +128,9 @@ final class LauncherNavigation {
             highlight(targets.contains(play) ? play : targets.get(0));
             if (confirm) return true;
         }
-        if (confirm) {
+        if ((left || right) && selected instanceof PluginHandle) {
+            ((PluginHandle) selected).step(step);
+        } else if (confirm) {
             if (selected instanceof Spinner) open((Spinner) selected);
             else selected.performClick();
         } else if ((left || right) && selected instanceof Spinner) {

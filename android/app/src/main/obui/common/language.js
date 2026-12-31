@@ -32,6 +32,7 @@
     'Local Map': ['Местность', 'Umgebung', 'Carte locale', 'Mapa local', 'Zona', 'Okolica'],
     'World Map': ['Мир', 'Weltkarte', 'Monde', 'Mundo', 'Mondo', 'Świat'],
     'Active Quest': ['Цель', 'Aktive Quest', 'Quête active', 'Misión activa', 'Attiva', 'Cel'],
+    'Quest target': ['Цель задания', 'Questziel', 'Objectif de quête', 'Objetivo de misión', 'Obiettivo missione', 'Cel zadania'],
     'Current Quests': ['Задания', 'Offene Quests', 'En cours', 'En curso', 'In corso', 'Zadania'],
     'Completed': ['Завершены', 'Erledigt', 'Terminées', 'Completadas', 'Completate', 'Ukończone'],
     'Armor': ['Броня', 'Schutz', 'Armure', 'Armad.', 'Armatura', 'Pancerz'],

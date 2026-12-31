@@ -13,7 +13,7 @@ const pin = (x, y) => ({ x, y, crop: [0, 0] });
 
 test('overlapping ordinary map pins form a group, protected pins stay visible', () => {
   const pins = [pin(.5,.5), pin(.51,.51), pin(.52,.52), { ...pin(.501,.501), player: true },
-    { x: .502, y: .502 }, pin(.9,.9)];
+    { x: .502, y: .502 }, pin(.9,.9), { ...pin(.501, .501), objective: true }];
   const groups = cluster(pins, 1000, 1000, 1, 2, -1);
   assert.equal(groups.size, 1);
   assert.deepEqual(Array.from(groups.get(0)), [0, 1]);
@@ -62,4 +62,10 @@ test('moving the player and selecting a row reuse existing pin nodes and images'
   assert.equal(old.style.left, '35%');
   assert.equal(image.style.transform, 'rotate(1.5707963267948966rad)');
   assert.equal(host.children[1].attributes['aria-current'], 'true');
+  controller.update({rows: [{ x: .25, y: .41, objective: true, name: 'Quest target', icon: 'goal.dds' }]});
+  assert.match(old.className, /objective/);
+  assert.equal(old.style.top, '41%');
+  assert.equal(image.src, 'goal.dds');
+  controller.update(first);
+  assert.doesNotMatch(old.className, /objective/);
 });

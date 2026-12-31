@@ -336,10 +336,12 @@ bool list_rows(CPU *cpu, const MenuState &state, std::vector<Row> &rows, uint32_
         row.name = string(entry, user + 1, 230);
         if (row.name.empty() || row.name == "Item Name" || row.name == "xxx") return false;
         if (quests) {
-            row.detail = string(entry, user + 2, 180);
-            append_text(row.detail, string(entry, user + 3));
+            append_text(row.quest_date, string(entry, user + 2, 180));
+            row.detail = row.quest_date;
+            append_text(row.detail, string(entry, user + 3, 4096));
             row.icon = string(entry, user + 4, 320);
-            row.action = tile_id(entry) == 51 ? 1 : 0;
+            row.tracked = state.page == 4 && number(entry, user + 6) == 2;
+            row.action = state.page == 3 || (state.page == 4 && tile_id(entry) == 51);
         } else {
             if (number(entry, user + 8, 2) == 1) return false;
             row.icon = string(entry, user + 6, 320);

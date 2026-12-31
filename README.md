@@ -4,9 +4,9 @@
 
 The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
-## [Download 0.1.61 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.1.61)
+## [Download 0.2 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.2)
 
-Download [Oblivion-Duo-0.1.61.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.1.61/Oblivion-Duo-0.1.61.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
+Download [Oblivion-Duo-0.2.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.2/Oblivion-Duo-0.2.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
 
 Already using the public build? Install the new APK over it to keep your preferences.
 
@@ -16,10 +16,10 @@ The public **Oblivion Duo** app (`com.staboness.oblivionduo`) installs alongside
 
 - **Three display modes.** Use the live journal, the paused journal with a character preview, or the native single-screen interface. The launcher detects the lower display and remembers resolution and aspect ratio for the main display.
 - **Controller support.** In paused Duo mode, navigate dialogue, shops, containers, books, crafting, persuasion and locks. Change gameplay bindings in **Options → Controls**. Choose automatic or manual Xbox, Nintendo and PlayStation button labels.
-- **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls.
-- **Files and themes.** Review active plugins and dependencies, select an extra OBUI folder, and choose from seven journal languages. Game text encoding is a separate setting.
+- **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls. Character, Magic, Inventory and quest lists use a shared glass highlight.
+- **Files and themes.** Reorder active plugins, check dependencies, select an extra OBUI folder and choose Automatic or one of seven journal languages.
 
-Earlier builds were play-tested on a Retroid Pocket Duo. The current release passed the host checks and retains the public package ID and signing certificate. Gameplay on this exact APK is pending. See the [changelog](CHANGELOG.md) and [test results](docs/DEVICE_TEST_PLAN.md).
+The 0.2 update was installed on a Retroid Pocket Duo. The APK, save files and configuration checks passed. Gameplay checks on this build are pending. See the [changelog](CHANGELOG.md) and [test results](docs/DEVICE_TEST_PLAN.md).
 
 [Build from source](#build-from-source) · [Create an OBUI theme](docs/OBUI.md) · [OBUI types](docs/obui.d.ts) · [Licence](LICENSE.md)
 
@@ -51,10 +51,10 @@ When the active plugin list is missing, the launcher creates `port/save/Document
 
 ### Plugins, themes and language
 
-- **Game files → Manage plugins** previews the active list. Tick the desired ESM/ESP files and choose **Apply plugins**. Closing without applying discards the draft. The editor checks TES4 headers, required masters and official DLC archives. It preserves the relative order of existing entries. An existing list gets a separate `Plugins-*.bak` in the same folder before replacement. The editor leaves mod timestamps and save files alone. Keep a separate save when changing mods. A valid header does not guarantee that a mod works in game.
+- **Plugins** opens once **Game files** points to a valid installation. Check ESM/ESP files to enable them. Drag an enabled file by its handle, or highlight that handle with a controller and press left to move up or right to move down. Oblivion.esm stays first. Masters and dependencies must precede the files that use them.
+- Choose **Apply plugins** to save. Closing the section discards unapplied changes. Duo checks headers and official DLC archives and backs up an existing list as `Plugins-*.bak` before replacing it. The game sees the chosen order on the next launch through virtual file dates. Files on storage retain their timestamps. An existing list stays under its original manager until you apply changes. Keep a separate save before changing mods.
 - **Duo Settings → Choose extra theme folder** includes an additional directory on internal storage or an SD card. The standard folder and packaged themes remain available. **Use standard folders only** forgets the extra path. Neither operation deletes files.
-- **Duo Settings → Journal language** changes the main HUD and journal captions in both stock themes. English is the default. Russian, German, French, Spanish, Italian and Polish are available. Other themes can opt in via the [OBUI API](docs/OBUI.md).
-- **Game files → Game text encoding** controls how the second display decodes names, journal text and the item catalogue. Match the installed files. Choose Western for Windows-1252, Cyrillic for Windows-1251 or Central Europe for Windows-1250. This does not install a translation.
+- **Duo Settings → Language** controls stock HUD and journal captions and how Duo reads text from your PC files. **Automatic** checks Oblivion.esm, tries the device language and falls back to English. Choose English, Русский, Deutsch, Français, Español, Italiano or Polski to override it. Use the language of your installed files. Duo does not download translations or replace voice files. See the [OBUI API](docs/OBUI.md) for custom themes.
 
 ## Controls
 
@@ -72,6 +72,8 @@ Hold the **Android system Back key** for three seconds to exit the game. Save fi
 | L3 / R3 | Toggle sneak / change camera |
 | D-pad | Hotkeys 1–4 |
 | Back / Start | Wait / pause |
+
+In **Map & Quests**, select a history entry in **Active Quest** to open **Current Quests**. Choose an ongoing quest there to track it. **World Map** shows the destination when the game supplies one. Quest arrows remain separate from clusters of travel locations.
 
 In **With pause** mode, use **A** to interact or continue a quest notification. During looting, **X** takes everything when available and **B** exits. Scroll and tap the lower inventory to inspect your belongings. The upper screen handles transfers. In lockpicking, moving the right stick keeps controller prompts visible.
 
@@ -116,8 +118,9 @@ Run the HUD and journal regression tests from the repository root with Node.js a
 ```sh
 node --test tools/test_*.js
 sh tools/test_launcher.sh  # JDK 17 and Android SDK Platform 34
+cc -std=c11 -Iruntime tools/test_plugin_order.c runtime/oblivion_plugin_order.c -o /tmp/test-plugin-order && /tmp/test-plugin-order
 c++ -std=c++17 -D__ANDROID__ -DGAME_OBLIVION -Iruntime tools/test_duo_hud.cpp \
-  runtime/oblivion_hud_effects.cpp runtime/oblivion_menu_input.cpp runtime/oblivion_loot.cpp \
+  runtime/oblivion_hud_effects.cpp runtime/oblivion_menu_input.cpp runtime/oblivion_loot.cpp runtime/oblivion_journal_map.cpp \
   -o /tmp/test-duo-hud && /tmp/test-duo-hud
 ```
 
@@ -152,7 +155,7 @@ sh gradlew :app:assembleDebug
 
 The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. After changing only the UI, rerun the Gradle step. Use `-Pdual=true` for a separate install with package ID `com.tj.oblivion.dual`. The in-app display switch works in both builds.
 
-For the public package configuration, run `sh gradlew :app:assembleRelease :app:lintRelease -PduoRelease=true` from `android/`. The output is unsigned. Use a private release key outside Git to sign your own builds. To verify an official APK, put Android SDK Build Tools 36.0.0 on PATH and run `python3 tools/check_release.py /path/to/file.apk 0.1.61` from the repository root. This checks the public Duo certificate, version, permissions, native libraries and both bundled themes against this checkout.
+For the public package configuration, run `sh gradlew :app:assembleRelease :app:lintRelease -PduoRelease=true` from `android/`. The output is unsigned. Use a private release key outside Git to sign your own builds. To verify an official APK, put Android SDK Build Tools 36.0.0 on PATH and run `python3 tools/check_release.py /path/to/file.apk 0.2` from the repository root. This checks the public Duo certificate, version, permissions, native libraries and both bundled themes against this checkout.
 
 On Windows, run `build_windows.bat "C:\Games\Oblivion"` from the repository root with `ANDROID_HOME` set. The script downloads a local JDK 17 if needed and writes `Oblivion-debug.apk` at the root.
 

@@ -1,5 +1,6 @@
 package com.tj.oblivion;
 
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -8,124 +9,175 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.Objects;
 
-/** Lazy editor inside Game files. Reading the list never activates anything. */
+/** Independent, lazy Plugins section. A stale folder scan cannot replace a newer draft. */
 final class LauncherPlugins {
     private final LauncherActivity owner;
     private final Button toggle;
     private final LinearLayout body;
+    private final ObuiAppearance appearance;
     private File game;
-    private boolean loading;
+    private int revision;
+    private Editor editor;
 
-    LauncherPlugins(LauncherActivity owner, LinearLayout group) {
+    LauncherPlugins(LauncherActivity owner, LinearLayout body, ObuiAppearance appearance) {
+        this.appearance = appearance;
         this.owner = owner;
-        toggle = owner.folderButton(group, R.string.launcher_plugins, v -> {
-            if (loading || game == null) return;
-            if (bodyVisible()) clear();
+        this.body = body;
+        toggle = ((View) body.getParent()).findViewById(R.id.launcher_group_title);
+        close();
+        toggle.setOnClickListener(v -> {
+            if (game == null) return;
+            if (body.getVisibility() == View.VISIBLE) close();
             else load();
         });
-        body = new LinearLayout(group.getContext());
-        body.setOrientation(LinearLayout.VERTICAL);
-        group.addView(body);
     }
 
     void update(String path, boolean ready, boolean busy) {
         File selected = ready ? new File(path) : null;
-        if (!java.util.Objects.equals(selected, game)) {
-            clear();
+        if (!Objects.equals(selected, game)) {
+            close();
             game = selected;
         }
-        toggle.setVisibility(ready ? View.VISIBLE : View.GONE);
-        toggle.setEnabled(!busy && !loading);
+        toggle.setEnabled(ready && !busy);
+        toggle.setAlpha(ready ? 1f : .45f);
         body.setEnabled(!busy);
+        if (editor != null) editor.enable(!busy);
     }
 
-    private boolean bodyVisible() { return body.getChildCount() != 0; }
-
-    private void clear() {
-        toggle.setText(R.string.launcher_plugins);
+    private void close() {
+        ++revision;
+        editor = null;
         body.removeAllViews();
+        owner.setGroupExpanded(toggle, body, R.string.launcher_plugins, false);
     }
 
     private void load() {
         File folder = game;
-        loading = true;
-        toggle.setEnabled(false);
-        toggle.setText(R.string.launcher_plugins_loading);
+        int request = ++revision;
+        owner.setGroupExpanded(toggle, body, R.string.launcher_plugins, true);
+        owner.text(body, owner.getText(R.string.launcher_plugins_loading), 14, R.color.launcher_muted);
         new Thread(() -> {
             try {
                 PluginSelection selection = new PluginSelection(folder);
-                owner.runOnUiThread(() -> loaded(folder, selection, null));
+                owner.runOnUiThread(() -> loaded(request, selection, null));
             } catch (IOException | SecurityException e) {
-                owner.runOnUiThread(() -> loaded(folder, null, e.getMessage()));
+                owner.runOnUiThread(() -> loaded(request, null, e.getMessage()));
             }
         }, "duo-plugin-scan").start();
     }
 
-    private void loaded(File folder, PluginSelection selection, String error) {
-        loading = false;
-        if (!toggle.isAttachedToWindow()) return;
-        toggle.setEnabled(true);
-        if (!folder.equals(game)) { clear(); return; }
-        toggle.setText(R.string.launcher_plugins_hide);
+    private void loaded(int request, PluginSelection selection, String error) {
+        if (request != revision || !body.isAttachedToWindow()) return;
+        body.removeAllViews();
         if (selection == null) {
             owner.text(body, error, 14, R.color.launcher_error);
             return;
         }
-        owner.text(body, owner.getText(R.string.launcher_plugins_help), 14, R.color.launcher_muted);
-        Set<String> enabled = PluginSelection.names();
-        enabled.addAll(selection.initial);
-        List<CheckBox> boxes = new ArrayList<>();
-        for (PluginSelection.Entry item : selection.entries.values()) {
-            String label = item.name;
-            if (item.error != null) label += "\n" + item.error;
-            else if (!item.masters.isEmpty()) label += "\n" + owner.getString(
-                    R.string.launcher_plugins_requires, String.join(", ", item.masters));
-            CheckBox box = owner.checkbox(body, label);
-            box.setChecked(enabled.contains(item.name));
-            box.setEnabled(!item.name.equalsIgnoreCase(PluginSelection.BASE) && (item.error == null || box.isChecked()));
-            boxes.add(box);
-        }
-        TextView status = owner.text(body, "", 14, R.color.launcher_accent);
-        Button apply = owner.folderButton(body, R.string.launcher_plugins_apply, v -> {});
-        apply.setEnabled(false);
-        int index = 0;
-        for (String name : selection.entries.keySet()) {
-            boxes.get(index++).setOnCheckedChangeListener((box, checked) -> {
-                if (checked) enabled.add(name); else enabled.remove(name);
-                apply.setEnabled(!enabled.equals(selection.initial));
-                status.setText(enabled.equals(selection.initial) ? "" : owner.getText(R.string.launcher_plugins_pending));
-            });
-        }
-        apply.setOnClickListener(v -> {
-            if (!body.isEnabled() || !folder.equals(game) || !owner.beginPluginWrite()) return;
-            Set<String> draft = PluginSelection.names();
-            draft.addAll(enabled);
-            apply.setEnabled(false);
-            status.setText(R.string.launcher_plugins_writing);
-            new Thread(() -> {
-                String failure = null;
-                try {
-                    selection.save(draft);
-                } catch (IOException | SecurityException e) {
-                    failure = owner.getString(R.string.launcher_plugins_error, e.getMessage());
-                }
-                String message = failure;
-                owner.runOnUiThread(() -> {
-                    owner.endPluginWrite();
-                    if (!apply.isAttachedToWindow()) return;
-                    if (message == null) {
-                        clear();
-                        owner.text(body, owner.getText(R.string.launcher_plugins_saved), 14, R.color.launcher_success);
-                        toggle.setText(R.string.launcher_plugins_hide);
-                    } else {
-                        status.setText(message);
-                        apply.setEnabled(!enabled.equals(selection.initial));
+        editor = new Editor(selection);
+        editor.enable(body.isEnabled());
+    }
+
+    private final class Editor {
+        final PluginSelection selection;
+        final PluginDraft draft;
+        final Map<String, LinearLayout> items = new LinkedHashMap<>();
+        final LinearLayout rows = new LinearLayout(body.getContext());
+        final TextView status;
+        final Button apply;
+
+        Editor(PluginSelection selection) {
+            this.selection = selection;
+            draft = new PluginDraft(selection);
+            owner.text(body, owner.getText(R.string.launcher_plugins_help), 14, R.color.launcher_muted);
+            status = owner.text(body, "", 14, R.color.launcher_accent);
+            apply = owner.folderButton(body, R.string.launcher_plugins_apply, v -> save());
+            rows.setOrientation(LinearLayout.VERTICAL);
+            body.addView(rows);
+            for (PluginSelection.Entry item : selection.entries.values()) {
+                String name = item.name;
+                String label = name;
+                if (item.error != null) label += "\n" + item.error;
+                else if (!item.masters.isEmpty()) label += "\n" + owner.getString(
+                        R.string.launcher_plugins_requires, String.join(", ", item.masters));
+                LinearLayout row = new LinearLayout(body.getContext());
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                android.graphics.drawable.StateListDrawable background = new android.graphics.drawable.StateListDrawable();
+                background.addState(new int[]{android.R.attr.state_activated}, appearance.surface(row.getContext()));
+                row.setBackground(background);
+                CheckBox box = owner.checkbox(row, label);
+                box.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                box.setOnClickListener(v -> {
+                    draft.enable(name, box.isChecked());
+                    arrange(row);
+                });
+                PluginHandle handle = new PluginHandle(rows, row, name, to -> {
+                    if (!body.isEnabled() || editor != this) return;
+                    if (draft.move(name, to)) arrange(row);
+                    else {
+                        status.setText(R.string.launcher_plugins_locked);
+                        row.announceForAccessibility(status.getText());
                     }
                 });
+                handle.setTextColor(toggle.getTextColors());
+                items.put(name, row);
+            }
+            arrange(null);
+        }
+
+        void enable(boolean enabled) {
+            apply.setEnabled(enabled && draft.changed());
+            for (String name : items.keySet()) {
+                LinearLayout row = items.get(name);
+                boolean active = draft.order.contains(name);
+                boolean base = name.equalsIgnoreCase(PluginSelection.BASE);
+                CheckBox box = (CheckBox) row.getChildAt(0);
+                box.setChecked(active);
+                box.setEnabled(enabled && !base && (active || selection.entries.get(name).error == null));
+                View handle = row.getChildAt(1);
+                handle.setVisibility(active && !base ? View.VISIBLE : View.GONE);
+                handle.setEnabled(enabled);
+            }
+        }
+
+        void arrange(LinearLayout moved) {
+            rows.removeAllViews();
+            for (String name : draft.order) rows.addView(items.get(name));
+            for (LinearLayout row : items.values()) if (row.getParent() == null) rows.addView(row);
+            enable(body.isEnabled());
+            status.setText(draft.changed() ? owner.getText(R.string.launcher_plugins_pending) : "");
+            if (moved != null) moved.post(() -> moved.requestRectangleOnScreen(
+                    new android.graphics.Rect(0, 0, moved.getWidth(), moved.getHeight())));
+        }
+
+        void save() {
+            if (editor != this || !body.isEnabled() || !owner.beginPluginWrite()) return;
+            List<String> next = new ArrayList<>(draft.order);
+            status.setText(R.string.launcher_plugins_writing);
+            new Thread(() -> {
+                String error = null;
+                try {
+                    selection.save(next);
+                } catch (IOException | SecurityException e) {
+                    error = owner.getString(R.string.launcher_plugins_error, e.getMessage());
+                }
+                String failure = error;
+                owner.runOnUiThread(() -> {
+                    owner.endPluginWrite();
+                    if (editor != this || !body.isAttachedToWindow()) return;
+                    if (failure != null) {
+                        status.setText(failure);
+                        return;
+                    }
+                    editor = null;
+                    body.removeAllViews();
+                    owner.text(body, owner.getText(R.string.launcher_plugins_saved), 14, R.color.launcher_success);
+                });
             }, "duo-plugin-save").start();
-        });
+        }
     }
 }

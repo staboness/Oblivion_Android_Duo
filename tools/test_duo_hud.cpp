@@ -1,10 +1,11 @@
 // Standalone guest-memory fixtures. No APK, device, save or game assets required.
-// clang++ -std=c++17 -D__ANDROID__ -DGAME_OBLIVION -Iruntime tools/test_duo_hud.cpp runtime/oblivion_{hud_effects,menu_input,loot}.cpp -o /tmp/test-duo-hud && /tmp/test-duo-hud
+// clang++ -std=c++17 -D__ANDROID__ -DGAME_OBLIVION -Iruntime tools/test_duo_hud.cpp runtime/oblivion_{hud_effects,menu_input,loot,journal_map}.cpp -o /tmp/test-duo-hud && /tmp/test-duo-hud
 #include "oblivion_hud_effects.h"
 #include "oblivion_hud_snapshot.h"
 #include "oblivion_frame_stats.h"
 #include "oblivion_hud_target.h"
 #include "oblivion_journal_policy.h"
+#include "oblivion_journal_map.h"
 #include "oblivion_loot.h"
 #include "oblivion_menu_input.h"
 #include "oblivion_prompt_layout.h"
@@ -112,6 +113,61 @@ static uint16_t input(uint16_t buttons, uint32_t now = 100, int ly = 0) {
     pad.ly = ly;
     oblivion_filter_menu_input(&pad, now);
     return pad.buttons;
+}
+
+uint32_t oblivion_journal_local_map(uint32_t, uint32_t) { return 0; }
+uint32_t oblivion_journal_cached_map(uint32_t) { return 0; }
+
+static void test_objectives() {
+    using namespace oblivion_journal;
+    MenuState state{};
+    state.section = Map;
+    state.page = 2;
+    state.menu = alloc();
+    state.root = alloc();
+    auto image = M32(state.menu + 0x58) = alloc();
+    trait(image, width, 2048);
+    trait(image, height, 1024);
+    // Children are prepended. Place two nameless objectives *after* the
+    // normal location cap, alongside a custom waypoint and the player.
+    auto pin = [&](int type, bool waypoint = false) {
+        auto tile = child(image, "map_world_icon", 43, 0, 0);
+        trait(tile, user + 1, 512);
+        trait(tile, user + 2, 768);
+        trait(tile, user + 5, type);
+        trait(tile, user + 6, 2);
+        trait(tile, user + 11, type == 99 && !waypoint ? 2 : 1);
+        trait(tile, user + 12, waypoint ? 2 : 1);
+        return tile;
+    };
+    auto goal = pin(99);
+    auto other = pin(99);
+    auto waypoint = pin(99, true);
+    auto player = pin(98);
+    for (int i = 0; i < 260; ++i) {
+        auto tile = pin(4, true);
+        trait(tile, user + 4, 0);
+        auto v = value(tile, user + 4);
+        M8(v+0x1A) = 0;
+        str(v+8, "Location");
+    }
+    for (auto mode : {journal_policy::Mode::Paused, journal_policy::Mode::Live}) {
+        mode_now = mode;
+        std::vector<Row> rows;
+        map_rows(state, rows);
+        assert(rows.size() == 256 && rows[252].tile == player && rows[252].player);
+        assert(rows[253].tile == waypoint && !rows[253].objective);
+        assert(rows[254].tile == other && rows[254].objective);
+        const auto &last = rows.back();
+        assert(last.tile == goal && last.objective && !last.action && !last.atlas);
+        assert(last.x == .25f && last.y == .75f && !last.icon.empty() && !last.name.empty());
+    }
+    trait(goal, user, 1);
+    trait(other, user, 1);
+    std::vector<Row> rows;
+    map_rows(state, rows);
+    for (const auto &row : rows) assert(!row.objective);
+    mode_now = journal_policy::Mode::Paused;
 }
 
 static void test_target() {
@@ -551,8 +607,36 @@ static void test_menu() {
     trait(slot, list_index, 0);
     input(0);
     assert(frame(&cpu)[0] && M32(manager+0x88) == slot);
+    auto hovered = hover_events;
+    for (int i = 0; i < 180; ++i) {
+        M32(manager+0x88) = 0;
+        assert(frame(&cpu)[0] && hover_events == hovered);
+    }
     press(0x1000);
     assert(navigation == 9);
+    top = 0x40F;
+    auto saveMenu = root(top);
+    child(saveMenu, "save_button_return", 1, 510, 750);
+    auto saves = child(saveMenu, "save_list_pane", 9, 530, 330);
+    input(2, 200);
+    frame(&cpu);
+    auto firstSave = child(saves, "SAVES", 12, 150, 100);
+    trait(firstSave, list_index, 0);
+    auto second = child(saves, "SAVES", 12, 150, 160);
+    trait(second, list_index, 1);
+    assert(frame(&cpu)[0] && M32(manager+0x88) == firstSave);
+    hovered = hover_events;
+    navigation = 0;
+    M32(manager+0x88) = second;
+    frame(&cpu);
+    for (int i = 0; i < 180; ++i) {
+        M32(manager+0x88) = 0;
+        input(2, 700 + 16 * i);
+        assert(frame(&cpu)[0] && hover_events == hovered && !navigation);
+    }
+    input(0);
+    press(1);
+    assert(navigation == 1 && M32(manager+0x88) == second);
     connected = false;
     assert(frame(&cpu) == Hints{} && !hide_cursor());
     connected = true;
@@ -595,6 +679,7 @@ int main() {
     test_buffs();
     test_menu();
     test_services();
+    test_objectives();
     std::remove(oblivion_pad::profile_path().c_str());
     rmdir(g_save_dir);
     puts("Duo HUD, timed benefits and native menu controls passed");

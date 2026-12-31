@@ -96,6 +96,10 @@ void publish(CPU *cpu, const MenuState &state) {
         if (rows[i].tile != targets[i].tile || rows[i].name != targets[i].name) { replaced = true; break; }
     }
     if (replaced) { ++target_generation; selected = inspected = focus_row = -1; selected_tooltip.clear(); }
+    if (state.section == Map && state.page == 4 && focus_row < 0) {
+        for (size_t i = 0; i < rows.size(); ++i)
+            if (rows[i].tracked) { focus_row = static_cast<int>(i); break; }
+    }
     targets = std::move(rows);
     std::string json = "{\"section\":" + std::to_string(state.section) + ",\"page\":" + std::to_string(state.page)
             + ",\"layout\":" + std::to_string(layout) + ",\"modal\":" + std::to_string(state.modal)
@@ -140,6 +144,11 @@ void publish(CPU *cpu, const MenuState &state) {
                     + ",\"max\":" + std::to_string(static_cast<int>(row.charge.maximum)) + '}';
         }
         if (row.player) json += ",\"player\":true";
+        if (row.objective) json += ",\"objective\":true";
+        if (row.tracked) json += ",\"tracked\":true";
+        if (state.section == Map && state.page >= 3) {
+            json += ",\"questDate\":"; quote(json, row.quest_date);
+        }
         if (row.marker) {
             json += ",\"x\":" + std::to_string(row.x) + ",\"y\":" + std::to_string(row.y);
             if (row.atlas) json += ",\"crop\":[" + std::to_string(row.crop_left) + ',' + std::to_string(row.crop_top) + ']';
@@ -222,7 +231,14 @@ void select_row(CPU *cpu, const MenuState &state, int row, int generation, bool 
     if (activate) {
         selected = row;
         clear_inspection();
-        if (target.action) call_tile(cpu, state.menu, target.tile, 3);
+        if (state.section == Map && state.page == 3 && target.action) {
+            // History entries belong to one quest. Open the list without
+            // passing the history index to the native quest selector.
+            set_page(cpu, state, 4);
+        } else if (target.action) {
+            // Only the engine can change the active quest and its objectives.
+            call_tile(cpu, state.menu, target.tile, 3);
+        }
         return;
     }
     if (state.section == Inventory || state.section == Magic || state.section == Map) {
@@ -741,7 +757,10 @@ void oblivion_journal_frame(CPU *cpu) {
             execute(cpu, state, command);
             // The engine may recreate the root as part of a native action.
             state = live_menu(manager, live_section);
-            if (state) publish(cpu, state);
+            if (state) {
+                if (state.section == Map) live_pages[Map] = state.page;
+                publish(cpu, state);
+            }
             break;
         }
     }

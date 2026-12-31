@@ -30,10 +30,13 @@
     <string name="launcher_journal_paused_help">Tab opens the lower journal and pauses the game. The original journal shortcut is required in this mode.</string>
     <string name="launcher_refresh_themes">Reload themes</string>
     <string name="launcher_choose_themes">Choose extra theme folder</string>
-    <string name="launcher_plugins">Manage plugins</string>
+    <string name="launcher_plugins">Plugins</string>
     <string name="launcher_plugins_loading">Reading plugins…</string>
-    <string name="launcher_plugins_hide">Close plugin list</string>
-    <string name="launcher_plugins_help">Changes apply on next launch. Keep a separate save before disabling mods. The game determines load order.</string>
+    <string name="launcher_plugins_help">Drag a handle to change load order, or use ← → on a selected handle. Masters load first.</string>
+    <string name="launcher_plugins_reorder">Move %1$s</string>
+    <string name="launcher_plugins_up">Move up</string>
+    <string name="launcher_plugins_down">Move down</string>
+    <string name="launcher_plugins_locked">Keep masters and required plugins above their dependents.</string>
     <string name="launcher_plugins_requires">Requires %1$s</string>
     <string name="launcher_plugins_apply">Apply plugins</string>
     <string name="launcher_plugins_pending">Close without applying to discard your changes.</string>

@@ -1,6 +1,7 @@
 /* KERNEL32 shims: threads, TLS, sync objects, files, heap, time, locale. */
 #define _GNU_SOURCE
 #include "game.h"
+#include "oblivion_plugin_order.h"
 #include "rt.h"
 #include <ctype.h>
 #include <dirent.h>
@@ -633,6 +634,19 @@ char g_last_cache_miss[64]; /* newest missing CachedShaders file: the shader abo
  * file position (all reads use pread). */
 typedef struct { int fd; char path[1024]; int shared; off_t pos; } GFile;
 
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+static time_t reported_time(const char *path, time_t original) {
+    return oblivion_plugin_time(g_game_dir, path, original);
+}
+
+time_t oblivion_handle_time(uint32_t handle, time_t original) {
+    GFile *f = h_get(handle, H_FILE);
+    return f ? reported_time(f->path, original) : original;
+}
+#else
+#define reported_time(path, original) (original)
+#endif
+
 /* Read-only BSA archives are opened once and the fd is shared by every
  * handle: the game opens "Skyrim - Sounds.bsa" again for every sound it plays,
  * and each open on Android's shared storage is a round trip to the FUSE
@@ -1039,9 +1053,10 @@ SHIM(GetFileAttributesExA) {
         RET(0, 3);
     }
     M32(out) = attrs_of(&st);
-    unix_to_filetime(st.st_mtime, out + 4);
-    unix_to_filetime(st.st_mtime, out + 12);
-    unix_to_filetime(st.st_mtime, out + 20);
+    time_t reported = reported_time(host, st.st_mtime);
+    unix_to_filetime(reported, out + 4);
+    unix_to_filetime(reported, out + 12);
+    unix_to_filetime(reported, out + 20);
     M32(out + 28) = (uint32_t)((uint64_t)st.st_size >> 32);
     M32(out + 32) = (uint32_t)st.st_size;
     RET(1, 3);
@@ -1079,9 +1094,10 @@ static int find_next(GFind *g, uint32_t out) {
         if (stat(full, &st)) continue;
         memset(MEM + out, 0, 320);
         M32(out) = attrs_of(&st);
-        unix_to_filetime(st.st_mtime, out + 4);
-        unix_to_filetime(st.st_mtime, out + 12);
-        unix_to_filetime(st.st_mtime, out + 20);
+        time_t reported = reported_time(full, st.st_mtime);
+        unix_to_filetime(reported, out + 4);
+        unix_to_filetime(reported, out + 12);
+        unix_to_filetime(reported, out + 20);
         M32(out + 28) = (uint32_t)((uint64_t)st.st_size >> 32);
         M32(out + 32) = (uint32_t)st.st_size;
         snprintf((char *)MEM + out + 44, 260, "%s", de->d_name);
@@ -1987,7 +2003,7 @@ SHIM(GetFileInformationByHandle) {
     uint32_t o = ARG(1);
     memset(MEM + o, 0, 52);
     M32(o) = attrs_of(&st);
-    uint64_t ft = ((uint64_t)st.st_mtime + 11644473600ull) * 10000000ull;
+    uint64_t ft = ((uint64_t)reported_time(f->path, st.st_mtime) + 11644473600ull) * 10000000ull;
     for (int k = 0; k < 3; k++) { M32(o + 4 + 8 * k) = (uint32_t)ft; M32(o + 8 + 8 * k) = (uint32_t)(ft >> 32); }
     M32(o + 28) = 0x4C454731u;  /* volume serial */
     M32(o + 32) = (uint32_t)((uint64_t)st.st_size >> 32);

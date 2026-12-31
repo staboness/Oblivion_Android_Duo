@@ -72,6 +72,11 @@ public class OblivionActivity extends SDLActivity {
         if (saves == null) saves = OblivionSaves.directory().getPath();
         List<String> args = new java.util.ArrayList<>();
         java.util.Collections.addAll(args, game, "--saves-dir", saves, "--duo-version", BuildConfig.VERSION_NAME);
+        String[] order = getIntent().getStringArrayExtra(PluginSelection.EXTRA_ORDER);
+        if (order != null) for (String name : order) {
+            args.add("--duo-plugin");
+            args.add(name);
+        }
         if (getIntent().getBooleanExtra(EXTRA_EMULATOR_INPUT, false)) args.add("--emulator-input");
         if (getIntent().getBooleanExtra(EXTRA_FRAME_STATS, false)) args.add("--duo-frame-stats");
         return args.toArray(new String[0]);
@@ -84,8 +89,7 @@ public class OblivionActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        gameText = new GameText(getIntent().getIntExtra(GameText.ENCODING, 0),
-                getIntent().getIntExtra(GameText.JOURNAL, 0));
+        gameText = new GameText(getIntent().getIntExtra(GameText.LANGUAGE, 1));
         saveLastExit();
         super.onCreate(savedInstanceState);
     }

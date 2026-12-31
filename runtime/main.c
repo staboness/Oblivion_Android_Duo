@@ -3,6 +3,7 @@
  * directory at runtime; nothing from it is embedded in the build. */
 #define _GNU_SOURCE
 #include "game.h"
+#include "oblivion_plugin_order.h"
 #include "rt.h"
 #include "rt_table.h"
 #include <stdarg.h>
@@ -484,6 +485,7 @@ int main(int argc, char **argv) {
     int emulator_input = 0;
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
     const char *duo_version = "";
+    oblivion_order_reset();
 #endif
 #ifdef __ANDROID__
     for (int i = 2; i < argc; ++i) {
@@ -493,6 +495,8 @@ int main(int argc, char **argv) {
             snprintf(g_oblivion_saves_dir, sizeof g_oblivion_saves_dir, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--duo-version") && i + 1 < argc)
             duo_version = argv[++i];
+        else if (!strcmp(argv[i], "--duo-plugin") && i + 1 < argc)
+            oblivion_order_add(argv[++i]);
         else if (!strcmp(argv[i], "--duo-frame-stats")) {
             extern void oblivion_enable_frame_stats(void);
             oblivion_enable_frame_stats();

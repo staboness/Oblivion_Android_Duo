@@ -2,6 +2,24 @@
 
 Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox controller style), 1920×1080 main display and 1280×960 secondary display. First test: 2026-12-29. The owner confirmed the lower journal and its controller navigation work. Saves can be loaded and created.
 
+## Duo 0.2 — 2026-12-31
+
+The release build uses version code 64. The signed APK updated build 62 on a Retroid Pocket Duo without starting the game. The installed APK matched the signed file. The save directory and the checked Plugins.txt, Oblivion.ini and gamepad.cfg matched their pre-install hashes.
+
+**Passed before publication**
+
+- Gradle release assembly, Android lint (0 errors, 79 warnings), release signing, alignment, package and permission checks, native libraries and both bundled OBUI packages.
+- Eleven JavaScript tests. Browser fixtures checked the stock journal with sample text and a substitute icon at 576 × 432 in Parchment and 420 × 340 in Dark Parchment. Titles, date and body fit horizontally and the focus outline was replaced in the list rows.
+- Java fixtures verified automatic detection for seven languages, explicit overrides, launcher settings, saves and DLC. A read-only sample from the installed base master was recognized as English. Plugin tests covered reorder-only changes, required masters, stale edits, backups and unchanged timestamps.
+- Native fixtures verified Load and Save focus over 180 idle frames each, held input, confirmation and navigation. In both paused and live map fixtures, two unnamed targets survived 260 ordinary locations and disappeared when hidden. The plugin file-time tests covered unmanaged paths. Additional checks covered memory boundaries, INI persistence, controller switching and disconnects.
+
+**Still to check during gameplay**
+
+- [ ] Enter Load and Save, wait for the preview and listen for repeated page sounds. Move once, confirm, then cancel.
+- [ ] In both Duo modes, check Character, Magic and the three quest pages. Select a current quest with a target, switch quests, zoom and pan the world map, then try a quest without a target.
+- [ ] Confirm language selection after restarting. Try a localized PC installation and verify names, spells and quest text.
+- [ ] Check the locked Plugins section with no game folder. Test touch and controller reorder, cancel, then apply on a separate mod setup. Verify in-game override precedence and check existing saves with the original load order.
+
 ## Duo 0.1.61 — 2026-12-31
 
 The debug update from 0.1.60 to 0.1.61 preserved all seven save files, 19 sampled launcher preferences, Plugins.txt, Oblivion.ini and gamepad.cfg. The initial public ARM64 build (code 62) was installed alongside it. Its installed base.apk matched the signed artifact. Build 63 keeps the same package and certificate, with a higher Android version code and a plain 0.1.61 label in the launcher and main menu. The installed and new signing certificates match. The Java, JavaScript and native HUD tests passed again. Installation of build 63 over build 62 remains a device check.

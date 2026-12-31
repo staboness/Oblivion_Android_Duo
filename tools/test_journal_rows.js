@@ -80,6 +80,29 @@ test('stock journal rows render columns, icons, charge, inspection and empty pag
   view.render({ section: 3, page: 3, rows: [], selected: -1 }, 0);
   assert.equal(rows.children[0].textContent, 'No entries');
   assert.equal(detail.hidden, true);
+  for (const [section, page] of [[0, 2], [1, 1], [2, 1], [2, 5], [3, 3], [3, 4], [3, 5]]) {
+    const entry = { name: section === 3 ? 'Tutorial' : 'Strength', icon: 'icon.dds', questDate: 'Date', detail: 'Date\nOne\nTwo\nThree' };
+    const data = { section, page, rows: [entry, entry], focus: 0 };
+    view.render(data, -1);
+    const first = rows.children[0];
+    assert.match(first.className, /\bjournal-row\b/);
+    assert.equal(first.classList.contains('focused'), true);
+    view.render({ ...data, focus: 1 }, 0);
+    assert.equal(first.classList.contains('focused'), false);
+    assert.equal(rows.children[1].classList.contains('focused'), true);
+    if (section !== 3) continue;
+    assert.equal(first.classList.contains('journal-quest'), true);
+    assert.equal(first.children[0].className, 'journal-item-icon');
+    assert.equal(first.children[1].children[0].textContent, 'Tutorial');
+    assert.equal(first.children[1].children[1].textContent, 'Date');
+    assert.equal(first.children[2].textContent, 'One\nTwo\nThree');
+    first.event('click');
+    assert.deepEqual(commands.pop(), [3, 0]);
+  }
+  const css = fs.readFileSync(path.join(path.dirname(script), 'journal.css'), 'utf8');
+  assert.match(css, /\.journal-row:is\(\.focused, :focus-visible\)::after\s*\{[^}]*--glass-rim/);
+  assert.match(css, /\.journal-quest\s*\{[^}]*flex-direction: column/);
+  assert.doesNotMatch(css, /\.journal-item:is\(\.focused/);
   view.render({ section: 1, page: 1, rows: [sword], truncated: true }, -1);
   assert.match(rows.children.at(-1).textContent, /List limit reached/);
   context.window.setDuoLanguage('ru');

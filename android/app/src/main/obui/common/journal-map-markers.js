@@ -7,7 +7,7 @@ window.duoMapClusters = (markers, width, height, scale, selected, focused) => {
   if (scale >= 4.99 || !width || !height) return groups;
   for (let index = 0; index < markers.length; ++index) {
     const pin = markers[index];
-    if (pin.player || !pin.crop || index === selected || index === focused) continue;
+    if (pin.player || pin.objective || !pin.crop || index === selected || index === focused) continue;
     const px = pin.x * width * scale, py = pin.y * height * scale;
     const gx = Math.floor(px / radius), gy = Math.floor(py / radius);
     let representative = -1;
@@ -85,6 +85,8 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
     pin.dataset.marker = index;
     const image = new Image();
     image.alt = '';
+    image.onerror = () => { image.hidden = true; pin.classList.toggle('fallback', true); };
+    image.onload = () => { image.hidden = false; pin.classList.toggle('fallback', false); };
     image.draggable = false;
     const badge = document.createElement('span');
     badge.className = 'map-cluster-count';
@@ -108,7 +110,8 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
     rows.forEach((marker, index) => {
       const entry = pins[index] || (pins[index] = createPin(index));
       const { pin, image } = entry;
-      pin.className = 'map-marker' + (marker.player ? ' player' : '') + (index === state.focus ? ' focused' : '');
+      pin.className = 'map-marker' + (marker.player ? ' player' : '') +
+        (marker.objective ? ' objective' : '') + (index === state.focus ? ' focused' : '');
       pin.style.left = (marker.x * 100) + '%';
       pin.style.top = (marker.y * 100) + '%';
       pin.disabled = !!state.modal;
@@ -129,6 +132,7 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
           image.hidden = false;
         }
       }
+      if (marker.objective && image.hidden) pin.classList.toggle('fallback', true);
     });
   }
 
@@ -138,7 +142,8 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
     groups.forEach(indices => indices.slice(1).forEach(i => hidden.add(i)));
     pins.forEach(({ pin, badge }, index) => {
       const count = groups.get(index)?.length || 0;
-      const name = state.rows[index].name;
+      const marker = state.rows[index];
+      const name = marker.objective && window.duoText ? window.duoText(marker.name) : marker.name;
       pin.classList.toggle('cluster-hidden', hidden.has(index));
       badge.hidden = count === 0;
       badge.textContent = count || '';

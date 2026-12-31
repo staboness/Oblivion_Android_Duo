@@ -126,7 +126,8 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
               icon.append(stolen);
             }
           }
-          title.append(icon);
+          if (state.section === 3) line.append(icon);
+          else title.append(icon);
         }
         const label = document.createElement('span');
         label.textContent = cleanText(value.name);
@@ -166,6 +167,28 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
             accessible.push(`${t(fullName || caption)} ${cell.textContent}`);
           }
           line.setAttribute('aria-label', accessible.filter(Boolean).join(', '));
+        } else if (state.section === 3) {
+          // A quest entry is prose. Keep its title and date above the text,
+          // even when the detail pane narrows the available column.
+          line.classList.add('journal-quest');
+          if (value.tracked) {
+            const active = document.createElement('small');
+            active.className = 'journal-tracked';
+            active.textContent = t('Active Quest');
+            title.append(active);
+          }
+          let text = cleanText(value.detail);
+          const stamp = cleanText(value.questDate);
+          if (stamp) {
+            const date = document.createElement('small');
+            date.textContent = stamp;
+            title.append(date);
+            if (text.startsWith(stamp)) text = text.slice(stamp.length).trim();
+          }
+          const description = document.createElement('span');
+          description.className = 'journal-quest-text';
+          description.textContent = text;
+          if (description.textContent) line.append(description);
         } else {
           const info = document.createElement('small');
           const summary = cleanText(value.detail).split('\n').slice(0, 3).join('\n');

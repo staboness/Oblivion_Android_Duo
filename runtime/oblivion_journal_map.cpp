@@ -40,14 +40,26 @@ MapImage map_rows(const MenuState &state, std::vector<Row> &rows) {
     map.title = string(state.root, user + 1, 200);
     map.width = std::clamp(number(image, world ? width : user, 1024), 1.f, 16384.f);
     map.height = std::clamp(number(image, world ? height : user + 1, 1024), 1.f, 16384.f);
+    // The engine can append the player and direction arrows after hundreds
+    // of discovered places. Never spend the pin budget before reaching them.
+    constexpr size_t limit = 256;
+    std::vector<Row> arrows;
     children(icons, [&](uint32_t entry) {
         int tag = tile_id(entry);
         if (tag != (world ? 43 : 49)) return false;
-        Row row;
         float kind = number(entry, user + 5);
+        if (number(entry, user, 2) == 1 || (kind < 90 && rows.size() >= limit)) return false;
+        Row row;
         row.player = kind == 98;
+        // The stock template tints type 99 using user11 for quest arrows
+        // and user12 for the custom waypoint. Neither needs a place name.
+        row.objective = kind == 99 && number(entry, user + 11,
+                number(entry, user + 6, 1) == 1 ? 2 : 1) == 2 && number(entry, user + 12) != 2;
         row.name = row.player ? "You are here" : string(entry, user + 4, 180);
-        if (row.name.empty() || number(entry, user, 2) == 1) return false;
+        if (row.name.empty() || row.name == "xxxx") {
+            if (kind != 99) return false;
+            row.name = row.objective ? "Quest target" : "Map marker";
+        }
         row.icon = string(entry, filename, 320);
         row.atlas = kind < 90;
         // The stock XML computes the filename from numeric traits on marker tiles.
@@ -70,11 +82,13 @@ MapImage map_rows(const MenuState &state, std::vector<Row> &rows) {
         row.x = std::clamp(number(entry, user + 1, number(entry, x)) / map.width, 0.0f, 1.0f);
         row.y = std::clamp(number(entry, user + 2, number(entry, y)) / map.height, 0.0f, 1.0f);
         row.tile = entry;
-        row.action = world && !row.player && number(entry, target) == 2 && number(entry, user + 6) == 2;
+        row.action = world && row.atlas && number(entry, target) == 2 && number(entry, user + 6) == 2;
         row.marker = true;
-        rows.push_back(std::move(row));
-        return rows.size() >= 256;
+        (row.atlas ? rows : arrows).push_back(std::move(row));
+        return arrows.size() >= limit;
     });
+    if (rows.size() + arrows.size() > limit) rows.resize(limit - arrows.size());
+    for (auto &arrow : arrows) rows.push_back(std::move(arrow));
     return map;
 }
 

@@ -65,7 +65,11 @@ declare namespace Obui {
     power?: string;
     duration?: string;
     magicka?: string;
+    // Quest log, available since 0.2. The date is also retained in detail.
+    questDate?: string;
+    tracked?: true;
     // Map markers only.
+    objective?: true;
     player?: true;
     x?: number;
     y?: number;

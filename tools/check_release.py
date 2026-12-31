@@ -56,7 +56,7 @@ def main():
     parser.add_argument('apk', type=Path)
     parser.add_argument('version', help='Expected Android versionName')
     args = parser.parse_args()
-    check(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', args.version), 'Expected a plain release version')
+    check(re.fullmatch(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?', args.version), 'Expected a plain release version')
     check(args.apk.name == f'Oblivion-Duo-{args.version}.apk', 'Unexpected release filename')
     cert = subprocess.check_output(['apksigner', 'verify', '--print-certs', args.apk], text=True)
     check(re.findall(r'certificate SHA-256 digest: (\w+)', cert) == [SIGNER], 'Wrong release certificate')

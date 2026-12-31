@@ -30,6 +30,7 @@ uint32_t pointer_root, last_root, repeat_at, last_direction;
 bool hidden;
 bool hide_world_arrow, wait_for_neutral;
 uint32_t selection_root, selected_row;
+uint32_t save_root, save_row;
 
 uint32_t top_menu() {
     uint32_t manager = M32(interface_manager);
@@ -81,7 +82,13 @@ Controls controls(uint32_t top) {
         result.root = root;
         result.native_focus = result.navigate = true;
         result.buttons[0] = focus_in(root);
-        if (!result.buttons[0]) result.initial = initial_focus(root, *page);
+        if (!result.buttons[0]) {
+            if (page->list && save_root == root) {
+                // Preview refresh may clear native mouseover. Keep drawing
+                // the hint, but don't play the hover sound again every frame.
+                result.buttons[0] = initial_focus(root, *page, save_row);
+            } else result.initial = initial_focus(root, *page);
+        }
     } else if (top == title || top == pause || top == message_menu || top == options) {
         uint32_t root = menu_tile(top);
         result.list = choices(top, root);
@@ -152,7 +159,7 @@ extern "C" void oblivion_filter_menu_input(OblivionPad *pad, uint32_t now) {
     uint32_t dir = direction(*pad);
     if (last_root != root) {
         last_root = root;
-        wait_for_neutral = top == dialogue && dir != 0;
+        wait_for_neutral = (top == dialogue || save_list(top)) && dir != 0;
         last_direction = dir; // opening the window while walking is not a selection
         repeat_at = now + 380;
     }
@@ -251,6 +258,7 @@ Hints frame(CPU *cpu) {
         hide_world_arrow = wait_for_neutral = false;
         previous = consumed = last_direction = last_root = pointer_root = 0;
         editor.root = selection_root = 0;
+        save_root = save_row = 0;
         pending = {};
         return {};
     }
@@ -290,6 +298,9 @@ Hints frame(CPU *cpu) {
             selected_row = ui.list.select(ui.buttons[0], step);
         } else if (request.navigation) {
             uint32_t manager = M32(interface_manager);
+            if (save_list(top) && !focus_in(ui.root) && ui.buttons[Accept] &&
+                    (!request.tile || request.tile == ui.buttons[Accept]))
+                focus_tile(cpu, ui.buttons[Accept]);
             if (ui.navigate && (!request.tile || request.tile == M32(manager + 0x88))) {
                 if (top == dialogue && ui.buttons[Accept] && !focus_in(ui.root))
                     focus_tile(cpu, ui.buttons[Accept]);
@@ -316,12 +327,18 @@ Hints frame(CPU *cpu) {
     else pick = {};
     if (ui.wheel.tile && pointer_root != ui.root) wheel_cursor.aim(ui.wheel.x, ui.wheel.y);
     else wheel_cursor.release(pointer_root != 0);
+    if (!save_list(top) || !ui.root || pointer_root == ui.root) save_root = save_row = 0;
     if (!ui.root) { pointer_root = 0; return {}; }
     hidden = pointer_root != ui.root;
     if (editor.root) return editor.hints();
     if (hidden && ui.initial && focus_in(ui.root) != ui.initial) {
+        if (save_list(top)) { save_root = ui.root; save_row = ui.initial; }
         focus_tile(cpu, ui.initial);
         ui = controls(top_menu());
+    }
+    if (hidden && save_list(top) && ui.buttons[Accept]) {
+        save_root = ui.root;
+        save_row = ui.buttons[Accept];
     }
     return hidden || (!service(top) && !ui.list.count && !ui.native_focus) ? anchors(ui) : Hints{};
 }

@@ -33,6 +33,8 @@ struct Row {
     std::array<int, 3> color{255, 255, 255};
     int crop_left = 0, crop_top = 0;
     bool marker = false, atlas = false, equipped = false, player = false, stolen = false;
+    bool tracked = false, objective = false;
+    std::string quest_date;
 };
 
 struct MapImage {
