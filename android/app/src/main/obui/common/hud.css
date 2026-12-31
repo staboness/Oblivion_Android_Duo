@@ -135,6 +135,18 @@ output { font-variant-numeric: tabular-nums; color: var(--value); }
                      58% 50%, 54% 75%, 50% 100%, 46% 75%, 42% 50%);
 }
 .compass-marker { top: 9%; }
+.compass-goal {
+  position: absolute;
+  bottom: -1px;
+  width: clamp(10px, 2.8dvh, 17px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  background: var(--quest-goal, var(--accent));
+  clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+  pointer-events: none;
+}
+.compass-goal.behind-left { transform: translateX(-50%) rotate(-90deg); }
+.compass-goal.behind-right { transform: translateX(-50%) rotate(90deg); }
 .compass-marker::before, .vitals::before {
   content: "";
   position: absolute;

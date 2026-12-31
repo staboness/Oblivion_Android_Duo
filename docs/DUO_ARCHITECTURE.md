@@ -2,6 +2,12 @@
 
 The port runs the recompiled x86 game on the native guest thread. Duo is an optional presentation of its journal and HUD, not the owner of the game's state.
 
+## Controller and display ownership in 0.3
+
+The activity owns one HudFeed for the primary prompts. Attaching or removing a Presentation only changes where the journal and HUD render. The menu filter consumes handled buttons through release. A native journal uses the game’s section and page actions. When the lower journal owns input, its SDL commands take precedence.
+
+A lower map selection can claim the next native travel prompt. The bridge checks the menu stack and dialog identity before delegating an answer. JournalConfirmation renders in the existing display window. Live maps keep a complete snapshot for old themes and send a motion packet only when the rest of the snapshot is identical and the consumer has seen the corresponding full map.
+
 ## Boundaries
 
 | Module | Responsibility |
@@ -31,7 +37,7 @@ The port runs the recompiled x86 game on the native guest thread. Duo is an opti
 | OBUI `journal-map.js`, `journal-map-markers.js` | Artwork, viewport and gestures; independently managed map pins, shared sprite cache and zoom-dependent clusters. |
 | OBUI `hud.js`, `hud-effects.js`, theme CSS | HUD presentation and theme tokens. |
 
-Guest addresses, tile handles and engine calls must remain on the guest thread. JNI readers obtain immutable published data or revisioned bitmap snapshots. Commands carry a snapshot generation; WebView code never directly dereferences an engine address. Live and paused mode use the same snapshot interface. When dual screen is disabled, the native game UI is unchanged.
+Guest addresses, tile handles and engine calls must remain on the guest thread. JNI readers obtain immutable published data or revisioned bitmap snapshots. Commands carry a snapshot generation; WebView code never directly dereferences an engine address. Live and paused mode use the same snapshot interface. With one screen the game retains its own HUD and journal. The gamepad overlay remains available.
 
 Custom packages implement the public callbacks in [OBUI.md](OBUI.md); the new stock script files are implementation details, not a new OBUI API requirement.
 
@@ -39,7 +45,7 @@ Custom packages implement the public callbacks in [OBUI.md](OBUI.md); the new st
 
 The launcher writes the native pad enable bit and the optional glyph family to `controller.cfg`. A one-field file still means automatic glyphs. The gameplay profile in `gamepad.cfg` stores a version, the vertical multiplier, dead zone, invert flag, run threshold and a permutation of sixteen controller slots. The editor works on a copy. Failed writes leave the editor open. The original five-value format migrates the vertical-to-horizontal ratio. The PC setting `Controls/fMouseSensitivity` stays authoritative. The 0–100 slider maps to 0.0005–0.0100 and leaves an untouched value unrounded. Navigation inside menus uses fixed bindings.
 
-The HUD has separate revisions for six text fields and for WebView content. A reticle or menu-only change can repaint Android prompts without rebuilding the lower HUD. Consumers that skip samples still receive fields newer than their last read. A new player restores every field. `GameText` decodes displayed text independently of the selected journal translation. Plugin identities and internal editor IDs keep their original interpretation.
+The HUD has separate revisions for seven text fields and for WebView content. A reticle or menu-only change can repaint Android prompts without rebuilding the lower HUD. Consumers that skip samples still receive fields newer than their last read. A new player restores every field. `GameText` decodes displayed text independently of the selected journal translation. Plugin identities and internal editor IDs keep their original interpretation.
 
 `LauncherPlugins` scans only on demand. `PluginSelection` reads bounded TES4 headers and MAST dependencies, checks required official BSA headers and writes an enabled list only after Apply. It rejects missing masters, cycles and stale drafts. Existing lists receive a backup before atomic replacement. Other mod managers may rely on file times, so the editor preserves them. The game's loaded file list remains the source of form ID slots for Arcane Tools.
 

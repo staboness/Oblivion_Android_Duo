@@ -104,6 +104,12 @@ final class LauncherNavigation {
         boolean left = key == KeyEvent.KEYCODE_DPAD_LEFT, right = key == KeyEvent.KEYCODE_DPAD_RIGHT;
         int step = left || key == KeyEvent.KEYCODE_DPAD_UP ? -1
                 : right || key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
+        LauncherTabs tabs = settings.isShown() ? (LauncherTabs) settings.getTag(R.id.launcher_tabs) : null;
+        if (tabs != null && choices == null &&
+                (key == KeyEvent.KEYCODE_BUTTON_L1 || key == KeyEvent.KEYCODE_BUTTON_R1)) {
+            highlight(tabs.step(key == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1));
+            return true;
+        }
         if (!confirm && !back && step == 0) return false;
         if (choices != null) {
             Spinner spinner = (Spinner) selected;
@@ -119,6 +125,14 @@ final class LauncherNavigation {
         if (home.isShown()) collect(home);
         if (settings.isShown()) collect(settings);
         if (targets.isEmpty()) return false;
+        if (tabs != null && tabs.active() != null) {
+            // The tab strip is one stop in the vertical traversal.
+            targets.removeIf(view -> tabs.isTab(view) && view != tabs.active());
+            if ((left || right) && tabs.isTab(selected)) {
+                highlight(tabs.step(step));
+                return true;
+            }
+        }
         if (back) {
             if (!targets.contains(play) || selected == null || selected == play) return false;
             highlight(play);

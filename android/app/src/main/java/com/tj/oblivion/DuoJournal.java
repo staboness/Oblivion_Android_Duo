@@ -1,21 +1,12 @@
 package com.tj.oblivion;
 
-import android.graphics.Typeface;
 import android.net.Uri;
-import android.text.Html;
 import android.util.Log;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
 import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.util.function.Consumer;
@@ -40,13 +31,11 @@ final class DuoJournal {
     private int prefetchedMapRevision;
     private int prefetchedGeneration = -1;
     private final long[] revision = {-1};
-    private FrameLayout upper;
-    private LinearLayout actions;
-    private LinearLayout confirmation;
+    private JournalConfirmation confirmation;
     private WebMessagePort port;
     private final DuoJournalMode mode;
     private final boolean disableNative;
-    private boolean running;
+    private boolean running, incrementalMap;
     private boolean active;
     private boolean blocked;
     private boolean loot;
@@ -91,6 +80,8 @@ final class DuoJournal {
         });
         web.postWebMessage(new WebMessage("oblivion-duo-journal", new WebMessagePort[]{pair[1]}), ORIGIN);
         running = true;
+        web.evaluateJavascript("typeof window.updateDuoMapPlayer === 'function'",
+                supported -> incrementalMap = "true".equals(supported));
         enable(true, mode == DuoJournalMode.PAUSED, disableNative);
     }
 
@@ -109,10 +100,14 @@ final class DuoJournal {
     void poll() {
         if (!running) return;
         cheats.poll();
-        byte[] bytes = read(revision, revision[0]);
+        byte[] bytes = read(revision, revision[0], incrementalMap);
         if (bytes == null) return;
         try {
             JSONObject state = new JSONObject(new String(bytes, owner.gameText().charset));
+            if (state.has("movePlayer")) {
+                web.evaluateJavascript("window.updateDuoMapPlayer(" + state + ")", null);
+                return;
+            }
             active = state.has("section");
             loot = state.optBoolean("loot");
             blocked = state.optInt("modal") != 0;
@@ -160,81 +155,37 @@ final class DuoJournal {
             removeConfirmation();
             return;
         }
-        int layout = Math.max(0, Math.min(CONFIRM.length - 1, state.optInt("layout")));
+        boolean travel = state.optBoolean("travel");
+        int layout = Math.max(0, Math.min(CONFIRM.length - 1,
+                state.optInt(travel ? "padLayout" : "layout")));
         String title = state.optString("prompt");
         int amount = state.optInt("amount");
         int generation = state.optInt("generation");
-        String signature = modal + ":" + layout + ":" + generation + ":" + title + ":" + amount + ":" + answers;
+        String signature = travel + ":" + modal + ":" + layout + ":" + generation + ":" + title + ":" + amount + ":" + answers;
         if (signature.equals(currentConfirmation)) return;
         removeConfirmation();
-        upper = owner.findViewById(android.R.id.content);
-        if (upper == null) return;
+        FrameLayout host = travel ? (FrameLayout) web.getParent() : owner.findViewById(android.R.id.content);
+        if (host == null) return;
         currentConfirmation = signature;
-        confirmation = new LinearLayout(owner);
-        confirmation.setOrientation(LinearLayout.VERTICAL);
-        confirmation.setPadding(dp(10), dp(6), dp(10), dp(6));
-        confirmation.setGravity(Gravity.CENTER_HORIZONTAL);
-        confirmation.setBackground(appearance.surface(owner));
-        TextView prompt = new TextView(owner);
-        prompt.setText(Html.fromHtml(title, Html.FROM_HTML_MODE_COMPACT).toString().trim());
-        prompt.setTypeface(Typeface.SERIF);
-        prompt.setTextColor(appearance.color(owner, R.color.launcher_ink));
-        prompt.setGravity(Gravity.CENTER);
-        prompt.setMaxWidth(dp(540));
-        confirmation.addView(prompt);
-        actions = new LinearLayout(owner);
-        actions.setGravity(Gravity.CENTER);
-        HorizontalScrollView actionScroll = new HorizontalScrollView(owner);
-        actionScroll.setHorizontalScrollBarEnabled(false);
-        actionScroll.addView(actions);
-        confirmation.addView(actionScroll);
-
+        confirmation = new JournalConfirmation(host, appearance, travel, title);
         if (modal == 0x3F8) {
-            addButton("−", () -> request(QUANTITY, -1, generation, true));
-            TextView quantity = new TextView(owner);
-            quantity.setText(Integer.toString(amount));
-            quantity.setTextColor(appearance.color(owner, R.color.launcher_ink));
-            quantity.setPadding(dp(8), 0, dp(8), 0);
-            actions.addView(quantity);
-            addButton("+", () -> request(QUANTITY, 1, generation, true));
+            confirmation.button("−", () -> request(QUANTITY, -1, generation, true));
+            confirmation.quantity(amount);
+            confirmation.button("+", () -> request(QUANTITY, 1, generation, true));
         }
         for (int i = 0; i < answers.length(); ++i) {
             int index = i;
             String legend = i == 0 ? CONFIRM[layout] : i == answers.length() - 1 ? BACK[layout] : "";
             String label = answers.optString(i);
-            if (label.isEmpty()) label = i == 0 ? "OK" : "Cancel";
-            addButton(withLegend(legend, label), () -> request(ANSWER, index, generation, true));
+            if (label.isEmpty()) label = travel ? (i == 0 ? "Yes" : "No") : (i == 0 ? "OK" : "Cancel");
+            confirmation.button(withLegend(legend, label), () -> request(ANSWER, index, generation, true));
         }
-
-        FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        placement.setMargins(dp(20), 0, dp(20), dp(18));
-        upper.addView(confirmation, placement);
     }
 
     private void removeConfirmation() {
-        if (upper != null && confirmation != null) upper.removeView(confirmation);
-        actions = null;
+        if (confirmation != null) confirmation.close();
         confirmation = null;
-        upper = null;
         currentConfirmation = "";
-    }
-
-    private void addButton(String label, Runnable onClick) {
-        Button button = new Button(owner);
-        button.setText(label);
-        appearance.styleButton(button, false);
-        button.setTypeface(Typeface.SERIF);
-        button.setAllCaps(false);
-        button.setOnClickListener(v -> onClick.run());
-        LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        placement.setMargins(dp(4), dp(4), dp(4), 0);
-        actions.addView(button, placement);
-    }
-
-    private int dp(int value) {
-        return Math.round(owner.getResources().getDisplayMetrics().density * value);
     }
 
     private static String withLegend(String legend, String label) {
@@ -266,6 +217,6 @@ final class DuoJournal {
 
     private static native void enable(boolean active, boolean pausedMode, boolean disableNative);
     private static native void request(int operation, int value, int generation, boolean touch);
-    private static native byte[] read(long[] revision, long previous);
+    private static native byte[] read(long[] revision, long previous, boolean incremental);
     private static native int[] readLocalMap(int revision);
 }

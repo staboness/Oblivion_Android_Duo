@@ -2,16 +2,16 @@
 #include "oblivion_menu_input.h"
 #include "oblivion_menu_anchors.h"
 #include "oblivion_pad_editor.h"
-#include "oblivion_journal_policy.h"
 #include "oblivion_pad.h"
 
 extern "C" int oblivion_journal_owns_pad(void);
+void oblivion_close_native_journal();
 
 namespace {
 using namespace oblivion_ui;
 using namespace oblivion_menu;
 using namespace oblivion_journal;
-constexpr uint32_t generic = 0x3F3;
+constexpr uint32_t generic = 0x3F3, native_tab = 1;
 constexpr uint16_t confirm = 0x1000, back = 0x2000, secondary = 0x4000;
 constexpr uint16_t keys[SlotCount] = {confirm, back, secondary, 0x0100, 0x0200, 0x8000};
 constexpr uint16_t actions = 0xF300;
@@ -42,7 +42,7 @@ uint32_t top_menu() {
 
 void update_lockpick(CPU *cpu) {
     MenuCursor cursor;
-    if (pick.panel && journal_policy::paused() && input_oblivion_pad_connected() &&
+    if (pick.panel && input_oblivion_pad_connected() &&
             top_menu() == lockpick) {
         auto root = menu_tile(lockpick);
         if (pointer_root != root && Lockpick::supported(root) && menu_object(root) == cpu->r[1])
@@ -55,6 +55,17 @@ void update_lockpick(CPU *cpu) {
 // A single lookup defines both what we can click and which glyphs we draw.
 Controls controls(uint32_t top) {
     Controls result;
+    if (top == native_tab) {
+        auto page = current_menu();
+        if (!page || page.modal) return {};
+        result.root = page.root;
+        result.native_focus = result.navigate = true;
+        result.buttons[Accept] = focus_in(page.root);
+        // These are journal actions, not clickable menu tiles. Validate the
+        // current page again before invoking them on the guest thread.
+        for (auto slot : {Cancel, LeftShoulder, RightShoulder}) result.buttons[slot] = page.root;
+        return result;
+    }
     if (service(top)) return service_controls(top, wheel_direction);
     if (top == generic) {
         auto root = menu_tile(top);
@@ -123,28 +134,35 @@ uint32_t direction(const OblivionPad &pad) {
 // Pointer ownership belongs to the current native menu only. Lower-screen
 // WebView touches never enter the primary SDL mouse stream.
 extern "C" void oblivion_menu_pointer_event(void) {
-    if (journal_policy::paused() && !editor.root) {
+    if (!editor.root) {
         auto top = top_menu();
-        pointer_root = menu_tile(top);
+        pointer_root = top == native_tab ? current_menu().root : menu_tile(top);
         if (!top) hide_world_arrow = false;
     }
 }
 
 extern "C" void oblivion_filter_menu_input(OblivionPad *pad, uint32_t now) {
-    if (!journal_policy::paused()) return;
     uint16_t buttons = oblivion_pad::pressed(*pad), down = buttons & ~previous;
     previous = buttons;
     consumed &= buttons;
+    // The lower journal consumes SDL events. Retain ownership until release
+    // even if its answer closes the dialogue before the next game poll.
+    if (oblivion_journal_owns_pad()) {
+        consumed |= buttons;
+        pending = {};
+        *pad = {};
+        return;
+    }
     pad->buttons &= ~consumed;
     if (consumed & oblivion_pad::bits[oblivion_pad::LT]) pad->lt = 0;
     if (consumed & oblivion_pad::bits[oblivion_pad::RT]) pad->rt = 0;
     uint32_t top = top_menu();
     if (top != title && top != pause && top != options && top != wait_menu && !submenu(top)
-            && !service(top) && top != generic && top != message_menu) {
+            && !service(top) && top != generic && top != message_menu && top != native_tab) {
         last_direction = last_root = pointer_root = 0;
         return;
     }
-    uint32_t root = menu_tile(top);
+    uint32_t root = top == native_tab ? current_menu().root : menu_tile(top);
     // The native lock hides the mouse over its pins. Keep controller
     // prompts there instead of silently switching to an invisible pointer.
     bool picking = top == lockpick && Lockpick::supported(root);
@@ -239,7 +257,7 @@ void install_lockpick_input() {
 bool hide_cursor() {
     // The first native cull precedes Present, where we normally sample
     // controls. Do not wait for buttons or even a populated menu tree.
-    if (!journal_policy::paused() || !input_oblivion_pad_connected() || M8(0xB33415)) return false;
+    if (!input_oblivion_pad_connected() || M8(0xB33415)) return false;
     auto top = Stack::read(M32(interface_manager)).top;
     if (top == dialogue || top == container || top == lockpick) {
         return !pointer_root || pointer_root != menu_tile(top);
@@ -251,7 +269,7 @@ bool hide_cursor() {
 
 Hints frame(CPU *cpu) {
     hidden = false;
-    if (!journal_policy::paused() || !input_oblivion_pad_connected()) {
+    if (!input_oblivion_pad_connected()) {
         wheel_cursor.release();
         wheel_direction = 1;
         pick = {};
@@ -282,7 +300,19 @@ Hints frame(CPU *cpu) {
     pending = {};
     if (request.root && request.root == ui.root) {
         // Never carry a queued click into a different menu or a changed stack.
-        if (editor.root) {
+        if (top == native_tab && (request.slot == Cancel || request.slot == LeftShoulder ||
+                request.slot == RightShoulder || request.navigation == 3 || request.navigation == 4)) {
+            const auto page = current_menu();
+            if (page && page.root == request.root && !page.modal) {
+                if (request.slot == Cancel) oblivion_close_native_journal();
+                else if (request.navigation) {
+                    set_page(cpu, page, (page.page + (request.navigation == 4 ? 3 : 0)) % 5 + 1);
+                } else {
+                    int section = (page.section + (request.slot == LeftShoulder ? 3 : 1)) % 4;
+                    call(cpu, show_section[section], 0);
+                }
+            }
+        } else if (editor.root) {
             if (request.navigation) editor.navigate(request.navigation);
             else if (editor.press(request.slot)) call_tile(cpu, menu_object(ui.root), ui.gamepad, 3);
         } else if (ui.gamepad && request.slot == 0 && request.tile == ui.gamepad &&
@@ -339,6 +369,20 @@ Hints frame(CPU *cpu) {
     if (hidden && save_list(top) && ui.buttons[Accept]) {
         save_root = ui.root;
         save_row = ui.buttons[Accept];
+    }
+    if (hidden && top == native_tab) {
+        // Keep the stock page and its native row focus, including on one screen.
+        auto hints = anchors(ui);
+        auto [w, h] = oblivion_prompt::Canvas::current();
+        if (w && h) {
+            float margin = .06f * h / w;
+            hints[hint_index(LeftShoulder)] = margin;
+            hints[hint_index(RightShoulder)] = 1 - margin;
+            hints[hint_index(LeftShoulder)+1] = hints[hint_index(RightShoulder)+1] = .05f;
+            hints[hint_index(Cancel)] = 1 - margin;
+            hints[hint_index(Cancel)+1] = .945f;
+        }
+        return hints;
     }
     return hidden || (!service(top) && !ui.list.count && !ui.native_focus) ? anchors(ui) : Hints{};
 }

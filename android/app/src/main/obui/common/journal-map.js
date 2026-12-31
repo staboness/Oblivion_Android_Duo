@@ -202,6 +202,7 @@ window.createDuoJournalMap = ({ texture, cleanText, send }) => {
   });
   return {
     render(next) { state = next; drawMap(); },
+    movePlayer(delta) { markers.movePlayer(delta); },
     preload(revision) { getMapImage('/journal-local/' + revision, false); },
     resetView() { scale = 1; offsetX = 0; offsetY = 0; },
     updateBearing(bearing) { markers.updateBearing(bearing); }

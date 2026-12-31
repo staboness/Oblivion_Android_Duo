@@ -8,7 +8,7 @@
     <string name="launcher_folder_help">Choose the folder containing your PC copy of Oblivion.</string>
     <string name="launcher_select_folder">Select folder</string>
     <string name="launcher_folder_type_error">Choose a folder on internal storage or an SD card.</string>
-    <string name="launcher_saves_settings">Saved games</string>
+    <string name="launcher_saves_settings">Saves</string>
     <string name="launcher_choose_saves">Choose saves folder</string>
     <string name="launcher_reset_saves">Use default folder</string>
     <string name="launcher_ready">Ready to play</string>
@@ -21,7 +21,7 @@
     <string name="launcher_display_single">Single-screen mode</string>
     <string name="launcher_display_detected">Second screen detected</string>
     <string name="launcher_display_missing">Waiting for a second screen</string>
-    <string name="launcher_duo_settings">Duo Settings</string>
+    <string name="launcher_duo_settings">Duo</string>
     <string name="launcher_journal_mode">Journal mode</string>
     <string name="launcher_journal_live">Without pause</string>
     <string name="launcher_journal_paused">With pause</string>
@@ -30,7 +30,7 @@
     <string name="launcher_journal_paused_help">Tab opens the lower journal and pauses the game. The original journal shortcut is required in this mode.</string>
     <string name="launcher_refresh_themes">Reload themes</string>
     <string name="launcher_choose_themes">Choose extra theme folder</string>
-    <string name="launcher_plugins">Plugins</string>
+    <string name="launcher_plugins">Mods</string>
     <string name="launcher_plugins_loading">Reading plugins…</string>
     <string name="launcher_plugins_help">Drag a handle to change load order, or use ← → on a selected handle. Masters load first.</string>
     <string name="launcher_plugins_reorder">Move %1$s</string>
@@ -38,8 +38,9 @@
     <string name="launcher_plugins_down">Move down</string>
     <string name="launcher_plugins_locked">Keep masters and required plugins above their dependents.</string>
     <string name="launcher_plugins_requires">Requires %1$s</string>
-    <string name="launcher_plugins_apply">Apply plugins</string>
-    <string name="launcher_plugins_pending">Close without applying to discard your changes.</string>
+    <string name="launcher_plugins_apply">Apply load order</string>
+    <string name="launcher_plugins_pending">Unapplied changes. Apply to use this order on the next launch.</string>
+    <string name="launcher_plugins_discard">Discard changes</string>
     <string name="launcher_plugins_writing">Saving…</string>
     <string name="launcher_plugins_error">Could not save. %1$s</string>
     <string name="launcher_plugins_saved">Plugins saved for next launch.</string>
@@ -52,8 +53,4 @@
     <string name="launcher_play">Play</string>
     <string name="launcher_settings">Settings</string>
     <string name="launcher_back">Back</string>
-    <string name="launcher_group_open">▾  %1$s</string>
-    <string name="launcher_group_closed">▸  %1$s</string>
-    <string name="launcher_expanded">Expanded</string>
-    <string name="launcher_collapsed">Collapsed</string>
 </resources>

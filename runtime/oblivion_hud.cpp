@@ -1,10 +1,12 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_ui.h"
 #include "oblivion_hud_effects.h"
+#include "oblivion_hud_compass.h"
 #include "oblivion_hud_snapshot.h"
 #include "oblivion_hud_target.h"
 #include "oblivion_menu_input.h"
 #include "oblivion_pad_profile.h"
+#include "oblivion_pad.h"
 #include "oblivion_prompt_layout.h"
 #include "oblivion_cheats.h"
 #include <SDL2/SDL.h>
@@ -25,6 +27,7 @@ int oblivion_activate_layout();
 bool oblivion_journal_open();
 bool oblivion_journal_paused();
 bool oblivion_journal_hides_ui();
+bool oblivion_live_travel_visible();
 bool oblivion_journal_hide(uint32_t menu);
 void oblivion_journal_frame(CPU *c);
 
@@ -165,6 +168,9 @@ bool read_snapshot(CPU *c, uint32_t menu, Snapshot &next) {
     read_equipment(c, menu, player, process, next);
     if (oblivion_journal_paused()) {
         next.fields[4] = oblivion_hud::positive_effects(player);
+        next.fields[6] = oblivion_hud::quest_bearings(M32(menu + kCompassTile));
+    }
+    if (oblivion_journal_paused() || input_oblivion_pad_connected()) {
         next.fields[5] = oblivion_hud::action_text();
         if (!next.fields[5].empty()) {
             next.values[9] = float(oblivion_activate_layout());
@@ -212,7 +218,7 @@ void update_hud(CPU *c) {
 extern "C" void __wrap_f_70E0A0(CPU *c) {
     uint32_t scene = M32(interface_scene);
     uint32_t active_scene = M32(c->r[4] + 8);
-    if (!oblivion_journal_paused() || !observing.load(std::memory_order_relaxed) || !scene) {
+    if (!observing.load(std::memory_order_relaxed) || !scene) {
         __real_f_70E0A0(c);
         return;
     }
@@ -238,7 +244,10 @@ extern "C" void __wrap_f_70E0A0(CPU *c) {
         hidden_nodes[hidden_count++] = node;
     };
 
-    if (active_scene == scene) for (uint32_t menu_id : kHudMenuIds) hide_tile(menu_tile(menu_id));
+    if (active_scene == scene && oblivion_journal_paused()) {
+        for (uint32_t menu_id : kHudMenuIds) hide_tile(menu_tile(menu_id));
+    }
+    if (active_scene == scene && oblivion_live_travel_visible()) hide_tile(menu_tile(0x3E9));
     bool journal = active_scene == scene && oblivion_journal_hides_ui();
     if (journal) for (uint32_t menu = first_menu; menu <= 0x41B; ++menu) {
         if (oblivion_journal_hide(menu)) hide_tile(menu_tile(menu));
@@ -284,11 +293,10 @@ void oblivion_hud_frame(CPU *c) {
     bool main = in_main_menu();
     update_title_version(c, main);
     if (!observing.load(std::memory_order_relaxed)) return;
-    bool modal = oblivion_journal_paused() && !oblivion_hud::world_input();
+    bool modal = !oblivion_hud::world_input();
     // Sample on the render thread, using the same fitted rectangle as Present.
     ViewRect rect{};
-    if (oblivion_journal_paused())
-        bridge_view_rect(&rect[0], &rect[1], &rect[2], &rect[3]);
+    bridge_view_rect(&rect[0], &rect[1], &rect[2], &rect[3]);
     std::lock_guard<std::mutex> lock(snapshot_lock);
     if (main && ready) {
         ready = false;

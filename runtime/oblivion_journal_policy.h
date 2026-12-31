@@ -1,7 +1,7 @@
 #pragma once
 
 // A session has exactly one effective mode. Off means the original game
-// owns all input and rendering (including when the second display is lost).
+// owns the journal. Native controller support is independent of this mode.
 namespace journal_policy {
 enum class Mode { Off, Live, LiveNoNative, Paused };
 

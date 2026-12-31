@@ -1,5 +1,17 @@
 # Oblivion Duo changelog
 
+## [0.3](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.3) · 2026-12-31
+
+Android ARM64, version code 65. Install over the public 0.2 package to keep launcher settings.
+
+- **Controllers in every mode.** Single screen, live Duo and paused Duo share interaction prompts and menu controls. A press handled by a menu stays there until release. In the native journal, use LB/RB for sections and B to close.
+- **Quest compass.** The lower HUD uses the game's active quest directions. Markers at the edges tell you which way to turn.
+- **Fast travel.** Choose a location on the lower world map and answer in the center of that display by touch or controller. The game supplies the destination, question, answers and travel restrictions.
+- **Live maps.** Player-only updates move the arrow without rebuilding location clusters or reloading the map. Older themes continue receiving complete snapshots. Frame times on hardware still need checking.
+- **Launcher.** Switch between Game files, Saves, Display, Duo, Graphics, Controls and Mods by touch or with LB/RB. Mods unlocks once the game folder passes validation. Drag handles or use left/right to reorder enabled files. Apply or discard changes explicitly.
+
+[Device checks and outstanding gameplay tests](docs/DEVICE_TEST_PLAN.md)
+
 ## [0.2](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.2) · 2026-12-31
 
 Android ARM64, version code 64. Install over the public package to retain settings.

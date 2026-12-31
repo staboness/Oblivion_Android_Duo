@@ -29,10 +29,32 @@ const compassTicks = Array.from({ length: 16 }, (_, index) => {
   return tick;
 });
 
-function renderCompass(bearing) {
+// Match the 180-degree ribbon. Goals behind the player become edge arrows.
+const goalPins = [];
+function renderGoals(bearing, goals) {
+  let count = 0;
+  for (const goal of goals || []) {
+    if (!Number.isFinite(goal)) continue;
+    const delta = (goal - bearing + 540) % 360 - 180;
+    let pin = goalPins[count++];
+    if (!pin) {
+      pin = document.createElement('i');
+      pin.setAttribute('aria-hidden', 'true');
+      compass.appendChild(pin);
+      goalPins.push(pin);
+    }
+    pin.hidden = false;
+    pin.className = 'compass-goal' + (delta < -90 ? ' behind-left' : delta > 90 ? ' behind-right' : '');
+    pin.style.left = Math.max(2, Math.min(98, 50 + delta / 2)) + '%';
+  }
+  for (; count < goalPins.length; ++count) goalPins[count].hidden = true;
+}
+
+function renderCompass(bearing, goals) {
   const available = Number.isFinite(bearing) && bearing >= 0;
   compass.setAttribute('aria-label', available ? `Bearing ${Math.round(bearing) % 360} degrees` : 'Compass unavailable');
   compassTrack.hidden = !available;
+  renderGoals(bearing, available ? goals : null);
   if (!available) return;
   compassTicks.forEach((tick, index) => {
     const offset = (index * 22.5 - bearing + 540) % 360 - 180;
@@ -49,7 +71,7 @@ window.updateHud = state => {
 
   const { values } = state;
   window.updateJournalResources?.(values);
-  renderCompass(values[6]);
+  renderCompass(values[6], state.questBearings);
   vitals.forEach((vital, index) => {
     const current = values[index * 2];
     const maximum = values[index * 2 + 1];

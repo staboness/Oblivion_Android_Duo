@@ -92,12 +92,6 @@ final class ObuiAppearance {
         return layers;
     }
 
-    Drawable group(Context context) {
-        GradientDrawable box = rounded(context, token(context, "icon-paper", R.color.launcher_paper));
-        box.setStroke(dp(context, 2), token(context, "rule", R.color.launcher_rule));
-        return box;
-    }
-
     Drawable surface(Context context) {
         GradientDrawable box = rounded(context, paper(context));
         box.setStroke(dp(context, 1), token(context, "rule", R.color.launcher_rule));

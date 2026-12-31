@@ -2,7 +2,34 @@
 
 Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox controller style), 1920×1080 main display and 1280×960 secondary display. First test: 2026-12-29. The owner confirmed the lower journal and its controller navigation work. Saves can be loaded and created.
 
+## Duo 0.3 — 2026-12-31
+
+Installed code 65 over public code 64 on Retroid Pocket Duo. The installed APK matches the signed release. Seven saves, Oblivion.ini, Plugins.txt and gamepad.cfg matched their pre-update hashes. No game session was launched.
+
+**Automated checks**
+
+- Release build, signature, 16 KB alignment, package checks and both OBUI archives passed. Android lint reported 0 errors and 78 warnings.
+- All 12 JavaScript tests passed. A map fixture performed 180 consecutive player changes without rewriting a location or recomputing clusters. Compass markers were checked around north, behind the player and after clearing the objective.
+- C++ fixtures with ASan and UBSan covered simulated inputs in every mode, native journal section and page shortcuts, held buttons, travel prompt lifetime, stale map snapshots and timed benefits. Java and C checks covered the launcher, saves, DLC, load order, INI persistence, guest allocations and virtual controller changes.
+- The local Android emulator stopped during startup. The physical display layout and frame pacing are still unverified.
+
+**Check on the handheld**
+
+- [ ] Open every launcher tab by touch and LB/RB. Check the focus ring and scrolling with the D-pad. Try both displays and 4:3 and 16:9.
+- [ ] Before picking a game, check that Mods is disabled. With a valid installation, reorder two optional files by touch and controller, discard once and apply once. Verify the order after relaunch.
+- [ ] In single-screen, live and paused modes, check reticle actions, dialogue, trading, loot, books, locks and the pause menu. Hold A/B across a transition. A single press should cause one action. Check the native journal when enabled.
+- [ ] Follow a marked objective, turn through north, go through a door, change quests and clear the target. Compare long quest histories against the native journal.
+- [ ] In both Duo modes, choose a discovered city on the lower map. Cancel and accept once each by touch and by controller. Only the lower screen should show the centered question. Try a blocked route and an unrelated native dialogue.
+- [ ] Walk and run on both live maps, turn, zoom, cross a cell boundary and return. Check moving markers, fog, pan position, and frame-time spikes with DuoPerf. Repeat with a legacy theme.
+- [ ] Check an existing save, manual save, autosave, sounds and language after updating.
+
+**Later work**
+
+Profile the game separately from map and WebView time. Measure CPU, GPU, frame-time percentiles, memory and temperature before changing renderer settings. Evaluate optional Vulkan drivers separately, with compatibility checks and a return to the system driver. No driver is bundled by this update.
+
 ## Duo 0.2 — 2026-12-31
+
+Confirmed on the handheld before 0.3. Glass selection across sections, quiet Load and Save menus, lockpicking and the red Steal action all work. Quest layout looks correct. Compare a long active quest and a completed quest against the original journal for missing stages or text.
 
 The release build uses version code 64. The signed APK updated build 62 on a Retroid Pocket Duo without starting the game. The installed APK matched the signed file. The save directory and the checked Plugins.txt, Oblivion.ini and gamepad.cfg matched their pre-install hashes.
 
@@ -15,8 +42,8 @@ The release build uses version code 64. The signed APK updated build 62 on a Ret
 
 **Still to check during gameplay**
 
-- [ ] Enter Load and Save, wait for the preview and listen for repeated page sounds. Move once, confirm, then cancel.
-- [ ] In both Duo modes, check Character, Magic and the three quest pages. Select a current quest with a target, switch quests, zoom and pan the world map, then try a quest without a target.
+- [x] Load and Save no longer repeat the page sound.
+- [ ] In both Duo modes, select a current quest with a target, switch quests, zoom and pan the world map, then try a quest without a target.
 - [ ] Confirm language selection after restarting. Try a localized PC installation and verify names, spells and quest text.
 - [ ] Check the locked Plugins section with no game folder. Test touch and controller reorder, cancel, then apply on a separate mod setup. Verify in-game override precedence and check existing saves with the original load order.
 

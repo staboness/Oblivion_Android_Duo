@@ -46,6 +46,14 @@ struct MapImage {
 MenuState current_menu(bool include_fade = false);
 int tile_id(uint32_t tile);
 void call_tile(CPU *cpu, uint32_t menu, uint32_t tile, unsigned slot, int explicit_id = -1);
+
+inline void set_page(CPU *cpu, const MenuState &state, int page) {
+    if (page < 1 || page > 5 || page == state.page) return;
+    auto name = std::string(tabs[state.section]) + std::to_string(page);
+    auto target = oblivion_ui::find_tile(state.root, name.c_str());
+    if (target) call_tile(cpu, state.menu, target, 3, page);
+}
+
 std::string flatten_text(uint32_t tile);
 std::string effect_card();
 std::string item_kind(uint32_t form);

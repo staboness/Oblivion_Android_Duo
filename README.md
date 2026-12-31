@@ -4,9 +4,9 @@
 
 The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
-## [Download 0.2 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.2)
+## [Download 0.3 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.3)
 
-Download [Oblivion-Duo-0.2.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.2/Oblivion-Duo-0.2.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
+Download [Oblivion-Duo-0.3.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.3/Oblivion-Duo-0.3.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
 
 Already using the public build? Install the new APK over it to keep your preferences.
 
@@ -15,23 +15,23 @@ The public **Oblivion Duo** app (`com.staboness.oblivionduo`) installs alongside
 ### What's in this release
 
 - **Three display modes.** Use the live journal, the paused journal with a character preview, or the native single-screen interface. The launcher detects the lower display and remembers resolution and aspect ratio for the main display.
-- **Controller support.** In paused Duo mode, navigate dialogue, shops, containers, books, crafting, persuasion and locks. Change gameplay bindings in **Options → Controls**. Choose automatic or manual Xbox, Nintendo and PlayStation button labels.
+- **Controller support.** With one or two screens, navigate dialogue, shops, containers, books, crafting, persuasion and locks. Change gameplay bindings in **Options → Controls**. Choose automatic or manual Xbox, Nintendo and PlayStation button labels.
 - **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls. Character, Magic, Inventory and quest lists use a shared glass highlight.
 - **Files and themes.** Reorder active plugins, check dependencies, select an extra OBUI folder and choose Automatic or one of seven journal languages.
 
-The 0.2 update was installed on a Retroid Pocket Duo. The APK, save files and configuration checks passed. Gameplay checks on this build are pending. See the [changelog](CHANGELOG.md) and [test results](docs/DEVICE_TEST_PLAN.md).
+Version **0.3** adds controller support in every mode, launcher tabs, quest directions, lower-screen travel confirmation and incremental map updates. See the [changelog](CHANGELOG.md) and [device checklist](docs/DEVICE_TEST_PLAN.md).
 
 [Build from source](#build-from-source) · [Create an OBUI theme](docs/OBUI.md) · [OBUI types](docs/obui.d.ts) · [Licence](LICENSE.md)
 
 ## Two screens in play
 
 - **Without pause** — the main display keeps the original game HUD. Character, Inventory, Magic and Map & Quests stay open below. Tap to change pages, pinch to zoom and drag to pan the map.
-- **With pause** — the lower HUD gives way to the journal when you press the journal button. The upper display shows your character. In the world, reticle prompts include actions such as Loot and Steal.
-- **Actions** — tap an item or spell to use or select it. When the game asks for confirmation or a quantity, answer on the main screen.
+- **With pause** — the lower HUD gives way to the journal when you press the journal button. The upper display shows your character. In the world, the lower compass points toward active quest objectives and indicates which way to turn when they are behind you.
+- **Actions** — tap an item or spell to use or select it. Confirm lower-map travel in the center of the lower display by touch or with A/B. Item quantities and other native dialogs stay on the main display.
 - **Weapon charge** — enchanted weapon rows in the inventory show remaining charge.
 - **Arcane Tools** — tap **Arcane Tools** on the lower display. Toggle God Mode or NoClip (TCL), restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
 - **Catalog** — search active ESM and ESP records by display name, editor ID, plugin or Form ID. New content appears when the game loads the plugin. A file in Data alone does not activate a mod.
-- **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Updated untouched examples are also exported to `Oblivion UI/Starter kits/<app version>/`; existing files are never overwritten. Give your copy a unique manifest ID and filename, then tap **Duo Settings → Reload themes**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
+- **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Updated untouched examples are also exported to `Oblivion UI/Starter kits/<app version>/`; existing files are never overwritten. Give your copy a unique manifest ID and filename, then tap **Duo → Reload themes**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
 
 ## Set up the game
 
@@ -39,9 +39,9 @@ Use an **arm64 Android device with Android 9 or later and Vulkan 1.1**. The seco
 
 1. Copy your own **2006 PC edition, version 1.2.0.416**, to a writable folder on the device. Oblivion Remastered uses a different game executable. Keep the full `Data/` directory, including `Data/Oblivion.esm`. Place both 32-bit DLLs, `binkw32.dll` and `d3dx9_27.dll`, beside `Oblivion.exe` at the top level.
 2. Open Oblivion Duo, grant the requested storage access and choose **Select folder**. Pick the folder containing `Oblivion.exe`. The launcher checks the executable and required files before enabling **Play**.
-3. On a dual-screen device, use the lower display for settings and press **Play** on the main display. On a single screen, use **Settings** beside the play button.
-4. To keep the original in-game HUD and journal, turn off **Display → Use second screen**. With Duo enabled, choose **Duo Settings → Theme**. The game falls back to its original interface if no secondary display is available.
-5. The default save folder is `/sdcard/OblivionSaves`. Put your `.ess` files directly there or choose **Saved games → Choose saves folder** before launching. Back up your saves before updating.
+3. Settings use seven tabs across the top. Tap a tab or press LB/RB to switch. Use the D-pad to move through the open page. On a dual-screen device, use the lower display for settings and press **Play** on the main display. On a single screen, use **Settings** beside the play button.
+4. To keep the original in-game HUD and journal, turn off **Display → Use second screen**. With Duo enabled, choose **Duo → Theme**. The game falls back to its original interface if no secondary display is available.
+5. The default save folder is `/sdcard/OblivionSaves`. Put your `.ess` files directly there or choose **Saves → Choose saves folder** before launching. Back up your saves before updating.
 
 **Executable compatibility:** the current APK is validated against the Steam 1.2.0.416 build. GOG and retail executables have not yet been verified; the launcher rejects unknown hashes rather than risking a crash. See [Duo architecture and binary comparison](docs/DUO_ARCHITECTURE.md).
 
@@ -49,14 +49,16 @@ The APK includes the native runtime and statically recompiled code. Game data, t
 
 When the active plugin list is missing, the launcher creates `port/save/Documents/Oblivion/Plugins.txt` for installed official DLC with the required archives. Existing lists are preserved. **Animated main menu** is independent of **Skip startup videos**.
 
-### Plugins, themes and language
+### Mods, themes and language
 
-- **Plugins** opens once **Game files** points to a valid installation. Check ESM/ESP files to enable them. Drag an enabled file by its handle, or highlight that handle with a controller and press left to move up or right to move down. Oblivion.esm stays first. Masters and dependencies must precede the files that use them.
-- Choose **Apply plugins** to save. Closing the section discards unapplied changes. Duo checks headers and official DLC archives and backs up an existing list as `Plugins-*.bak` before replacing it. The game sees the chosen order on the next launch through virtual file dates. Files on storage retain their timestamps. An existing list stays under its original manager until you apply changes. Keep a separate save before changing mods.
-- **Duo Settings → Choose extra theme folder** includes an additional directory on internal storage or an SD card. The standard folder and packaged themes remain available. **Use standard folders only** forgets the extra path. Neither operation deletes files.
-- **Duo Settings → Language** controls stock HUD and journal captions and how Duo reads text from your PC files. **Automatic** checks Oblivion.esm, tries the device language and falls back to English. Choose English, Русский, Deutsch, Français, Español, Italiano or Polski to override it. Use the language of your installed files. Duo does not download translations or replace voice files. See the [OBUI API](docs/OBUI.md) for custom themes.
+- **Mods** opens once **Game files** points to a valid installation. Check ESM/ESP files to enable them. Drag an enabled file by its handle, or highlight that handle with a controller and press left to move up or right to move down. Oblivion.esm stays first. Masters and dependencies must precede the files that use them.
+- Choose **Apply load order** to save or **Discard changes** to reload the saved order. Duo checks headers and official DLC archives and backs up an existing list as `Plugins-*.bak` before replacing it. The game sees the chosen order on the next launch through virtual file dates. Files on storage retain their timestamps. An existing list stays under its original manager until you apply changes. Keep a separate save before changing mods.
+- **Duo → Choose extra theme folder** includes an additional directory on internal storage or an SD card. The standard folder and packaged themes remain available. **Use standard folders only** forgets the extra path. Neither operation deletes files.
+- **Duo → Language** controls stock HUD and journal captions and how Duo reads text from your PC files. **Automatic** checks Oblivion.esm, tries the device language and falls back to English. Choose English, Русский, Deutsch, Français, Español, Italiano or Polski to override it. Use the language of your installed files. Duo does not download translations or replace voice files. See the [OBUI API](docs/OBUI.md) for custom themes.
 
 ## Controls
+
+Controller actions and button hints work independently of the second display. In the native journal, LB/RB change sections, left/right switch pages and B closes the journal. In the live journal, the controller stays with the game while you use the lower touchscreen. A lower fast-travel prompt temporarily takes the controller until you answer.
 
 The table uses Xbox defaults. The last active controller takes over. **Controls → Button prompts** in the launcher chooses Automatic, Xbox, Nintendo or PlayStation glyphs. The separate Nintendo toggle swaps A/B and X/Y.
 
@@ -75,15 +77,15 @@ Hold the **Android system Back key** for three seconds to exit the game. Save fi
 
 In **Map & Quests**, select a history entry in **Active Quest** to open **Current Quests**. Choose an ongoing quest there to track it. **World Map** shows the destination when the game supplies one. Quest arrows remain separate from clusters of travel locations.
 
-In **With pause** mode, use **A** to interact or continue a quest notification. During looting, **X** takes everything when available and **B** exits. Scroll and tap the lower inventory to inspect your belongings. The upper screen handles transfers. In lockpicking, moving the right stick keeps controller prompts visible.
+In all three modes, use **A** to interact or continue a quest notification. During looting, **X** takes everything when available and **B** exits. In paused Duo mode, scroll and tap the lower inventory to inspect your belongings. The upper screen handles transfers. In lockpicking, moving the right stick keeps controller prompts visible.
 
-In **With pause**, open **Options → Controls** with native gamepad actions enabled.
+In any display mode, open **Options → Controls** with native gamepad actions enabled.
 
 - Adjust with the D-pad or left stick. The main sensitivity slider uses the PC game's Mouse Sensitivity setting. Vertical speed is relative. On a settings row, **A** saves, **B** cancels and **X** opens PC controls.
 - Choose **Button mapping**, select a gameplay action, tap **A**, release it and press a new button. Occupied buttons swap actions. Wait five seconds to cancel capture. **Y** saves, **X** restores defaults in the draft and **B** returns to the previous page. Press **B** again to discard the draft. Menu navigation stays fixed. The game stores bindings and stick settings in `port/save/gamepad.cfg`.
 - In Wait or Sleep use left/right to adjust hours, **A** to confirm and **B** to cancel.
 
-### Upper-screen controls in With pause
+### Main display controls in all modes
 
 Use the D-pad or left stick to move focus. The table uses Xbox names. The prompts follow the current controller layout.
 
@@ -102,12 +104,12 @@ Use the D-pad or left stick to move focus. The table uses Xbox names. The prompt
 
 ### Journal mode
 
-Choose a mode in **Duo Settings → Journal mode**.
+Choose a mode in **Duo → Journal mode**.
 
 - **Without pause** (default): the lower journal stays open during gameplay, with the original HUD on the primary display. Native dialogs and pause menus temporarily prevent journal actions. Enable **Disable native journal** to suppress the game's journal hotkey (including its controller binding and F1–F4 shortcuts).
 - **With pause**: Tab opens the lower journal and displays the character preview on the primary display. The native journal shortcut is required and its disable option is unavailable.
 
-Both options are unavailable when the second screen is disabled; the original single-screen game remains unchanged. The settings take effect on the next game launch.
+Turning off the second screen keeps the original HUD and journal with controller support. The settings take effect on the next game launch.
 
 The launcher automatically enables keyboard and mouse controls on Android emulators using ranchu or goldfish. Tab opens the journal unless its shortcut is disabled. E jumps, C casts and F8 releases or captures the mouse so you can reach the lower display.
 

@@ -62,6 +62,19 @@ test('moving the player and selecting a row reuse existing pin nodes and images'
   assert.equal(old.style.left, '35%');
   assert.equal(image.style.transform, 'rotate(1.5707963267948966rad)');
   assert.equal(host.children[1].attributes['aria-current'], 'true');
+  // A motion-only packet must never invalidate a location node or cluster.
+  Object.freeze(host.children[1].style);
+  const oldClusters = context.window.duoMapClusters;
+  context.window.duoMapClusters = () => { throw Error('reclustered on player movement'); };
+  for (let frame = 0; frame < 180; ++frame) {
+    controller.movePlayer({ movePlayer: 0, x: .35 + frame / 1000, y: .5, angle: 0 });
+    controller.layout(1000, 1000, 1);
+  }
+  controller.movePlayer({ movePlayer: 1, x: 0, y: 0 });
+  assert.equal(host.children[1].style.left, '80%');
+  assert.equal(old.style.top, '50%');
+  assert.equal(host.children[0].children[0], image);
+  context.window.duoMapClusters = oldClusters;
   controller.update({rows: [{ x: .25, y: .41, objective: true, name: 'Quest target', icon: 'goal.dds' }]});
   assert.match(old.className, /objective/);
   assert.equal(old.style.top, '41%');

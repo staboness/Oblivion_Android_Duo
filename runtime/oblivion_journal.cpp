@@ -5,6 +5,8 @@
 #include "oblivion_cheats.h"
 #include "oblivion_journal_data.h"
 #include "oblivion_menu_stack.h"
+#include "oblivion_travel.h"
+#include "oblivion_map_motion.h"
 #include "oblivion_loot.h"
 #include "oblivion_journal_map.h"
 #include <SDL2/SDL.h>
@@ -26,6 +28,8 @@ extern "C" int input_oblivion_pad_id(void);
 int oblivion_activate_layout();
 void oblivion_journal_release_render_target();
 
+void oblivion_close_native_journal() { platform_queue_key(SDL_SCANCODE_TAB); }
+
 namespace {
 enum Action { SectionAction = 1, PageAction, SelectRow, InspectRow, Close, Rotate, Answer, DropRow, Quantity };
 enum Layout { Keyboard, Xbox, Switch, PlayStation, Touch };
@@ -41,6 +45,7 @@ std::mutex shared;
 std::deque<Command> commands;
 std::string published;
 jlong published_revision = 0;
+MapMotion published_motion;
 
 // The guest thread alone accesses tiles, row handles and preview transforms.
 std::vector<Row> targets;
@@ -54,6 +59,12 @@ uint32_t sampled_at = 0;
 int layout = Keyboard, focus_row = -1;
 float preview_angle = 0;
 bool was_open = false;
+TravelPrompt travel;
+
+bool travel_dialog(uint32_t manager) {
+    return travel.pending && travel.observe(SDL_GetTicks(), oblivion_menu::Stack::read(manager),
+                                             menu_tile(message_menu));
+}
 
 void prepare_selection(const MenuState &state) {
     const uint32_t next_loot = state.loot ? state.root : 0;
@@ -75,6 +86,7 @@ void prepare_selection(const MenuState &state) {
 void publish(CPU *cpu, const MenuState &state) {
     if (!state) {
         std::lock_guard<std::mutex> lock(shared);
+        published_motion = {};
         if (!published.empty() && published != "{}") { published = "{}"; ++published_revision; }
         return;
     }
@@ -104,6 +116,8 @@ void publish(CPU *cpu, const MenuState &state) {
     std::string json = "{\"section\":" + std::to_string(state.section) + ",\"page\":" + std::to_string(state.page)
             + ",\"layout\":" + std::to_string(layout) + ",\"modal\":" + std::to_string(state.modal)
             + ",\"generation\":" + std::to_string(target_generation) + ",\"selected\":" + std::to_string(selected);
+    if (state.modal == message_menu && state.section == Map && state.page == 2 && travel_dialog(state.manager))
+        json += ",\"travel\":true";
     if (oblivion_pad_native_enabled()) {
         static oblivion_pad::Bindings last;
         static std::string bindings;
@@ -117,6 +131,7 @@ void publish(CPU *cpu, const MenuState &state) {
     }
     json += ",\"padLayout\":" + std::to_string(oblivion_activate_layout())
             + ",\"inspected\":" + std::to_string(inspected) + ",\"focus\":" + std::to_string(focus_row) + ",\"rows\":[";
+    MapMotion motion;
     bool first = true;
     for (const Row &row : targets) {
         if (!first) json += ',';
@@ -150,12 +165,17 @@ void publish(CPU *cpu, const MenuState &state) {
             json += ",\"questDate\":"; quote(json, row.quest_date);
         }
         if (row.marker) {
+            if (row.player && !state.modal && !journal_policy::paused()) {
+                motion.index = &row - targets.data();
+                motion.start = json.size() + 1;
+            }
             json += ",\"x\":" + std::to_string(row.x) + ",\"y\":" + std::to_string(row.y);
             if (row.atlas) json += ",\"crop\":[" + std::to_string(row.crop_left) + ',' + std::to_string(row.crop_top) + ']';
             if (row.color != std::array<int, 3>{255, 255, 255}) {
                 json += ",\"tint\":[" + std::to_string(row.color[0]) + ',' + std::to_string(row.color[1]) + ',' + std::to_string(row.color[2]) + ']';
             }
-            if (row.angle != 0) json += ",\"angle\":" + std::to_string(row.angle);
+            if (row.angle != 0 || row.player) json += ",\"angle\":" + std::to_string(row.angle);
+            if (row.player && motion.start) motion.end = json.size();
         }
         json += '}';
     }
@@ -195,16 +215,11 @@ void publish(CPU *cpu, const MenuState &state) {
     json += "]}";
     std::lock_guard<std::mutex> lock(shared);
     if (journal_policy::active() && json != published) {
+        motion.compare(published_motion, published, json, published_revision + 1);
+        published_motion = std::move(motion);
         published = std::move(json);
         ++published_revision;
     }
-}
-
-void set_page(CPU *cpu, const MenuState &state, int page) {
-    if (page < 1 || page > 5 || page == state.page) return;
-    auto name = std::string(tabs[state.section]) + std::to_string(page);
-    auto target = find_tile(state.root, name.c_str());
-    call_tile(cpu, state.menu, target, 3, page);
 }
 
 bool valid_row(const MenuState &state, int row, int generation) {
@@ -236,6 +251,7 @@ void select_row(CPU *cpu, const MenuState &state, int row, int generation, bool 
             // passing the history index to the native quest selector.
             set_page(cpu, state, 4);
         } else if (target.action) {
+            if (state.section == Map && state.page == 2 && target.atlas) travel.begin(SDL_GetTicks());
             // Only the engine can change the active quest and its objectives.
             call_tile(cpu, state.menu, target.tile, 3);
         }
@@ -267,6 +283,7 @@ void drop_row(CPU *cpu, const MenuState &state, int row, int generation) {
 void answer(CPU *cpu, const MenuState &state, int button) {
     auto options = dialog_buttons(state);
     if (button < 0 || button >= static_cast<int>(options.size())) return;
+    if (state.modal == message_menu && travel.dialog && !travel.accept()) return;
     call_tile(cpu, menu_object(menu_tile(state.modal)), options[button], 3);
 }
 
@@ -290,7 +307,7 @@ void execute(CPU *cpu, const MenuState &state, const Command &command) {
     case SelectRow: select_row(cpu, state, command.arg, command.generation, true); break;
     case InspectRow: select_row(cpu, state, command.arg, command.generation, false); break;
     case DropRow: drop_row(cpu, state, command.arg, command.generation); break;
-    case Close: platform_queue_key(SDL_SCANCODE_TAB); break;
+    case Close: oblivion_close_native_journal(); break;
     case Rotate: preview_angle = std::remainder(preview_angle + command.arg * .001f, 6.2831853f); break;
     }
 }
@@ -390,6 +407,10 @@ int oblivion_activate_layout() {
 
 bool oblivion_journal_open() { return journal_policy::active() && open.load(); }
 bool oblivion_journal_paused() { return journal_policy::paused(); }
+bool oblivion_live_travel_visible() {
+    return journal_policy::active() && !journal_policy::paused() && travel.dialog && owns_controls.load()
+            && menu_tile(message_menu) == travel.dialog;
+}
 bool oblivion_journal_rendering() { return oblivion_journal_paused() && static_cast<bool>(current_menu()); }
 bool oblivion_journal_hides_ui() { return oblivion_journal_paused() && static_cast<bool>(current_menu(true)); }
 float oblivion_journal_preview_angle() { return preview_angle; }
@@ -497,11 +518,44 @@ struct LiveMenuScope {
     }
 };
 
+// In live mode the map is off the native stack. Forward only its own
+// travel prompt to the same Answer path used by the paused journal.
+bool live_travel_frame(CPU *cpu, uint32_t manager) {
+    if (!travel_dialog(manager)) return false;
+    auto state = live_menu(manager, Map);
+    if (!state || state.page != 2 || M8(0xB33415)) { travel = {}; return false; }
+    state.modal = message_menu;
+    if (dialog_buttons(state).empty()) return false;
+    open.store(true);
+    owns_controls.store(true);
+    std::deque<Command> pending;
+    {
+        std::lock_guard<std::mutex> lock(shared);
+        commands.swap(pending);
+    }
+    if (last_modal != message_menu || SDL_GetTicks() - sampled_at >= 150) {
+        publish(cpu, state);
+        sampled_at = SDL_GetTicks();
+    }
+    for (const auto &command : pending) {
+        if (command.op == Confirm || command.op == Back) execute_navigation(cpu, state, command.op);
+        else if (command.op == Answer) execute(cpu, state, command);
+        if (travel.answered) break;
+    }
+    return true;
+}
+
 void suspend_journal() {
     if (suspended) return;
     suspended = true;
     std::lock_guard<std::mutex> lock(shared);
+    published_motion = {};
     commands.clear();
+    if (last_modal == message_menu) {
+        published = "{}";
+        ++published_revision;
+        return;
+    }
     auto pos = published.find("\"modal\":0");
     if (pos != std::string::npos) {
         published.replace(pos, 9, "\"modal\":1");
@@ -536,6 +590,8 @@ void oblivion_journal_warm_map(CPU *cpu) {
     attempted_at = now;
     if (!local_selected) idle_misses = std::min(4u, idle_misses + 1);
 
+    static MapSampler local_sample;
+    if (!local_sample.due(now, MF32(player + 0x2C), MF32(player + 0x30), !cached)) return;
     LiveMenuScope scope(manager);
     MenuState state = live_menu(manager, Map);
     if (!state) {
@@ -651,6 +707,7 @@ void oblivion_journal_frame(CPU *cpu) {
     const Mode mode = journal_policy::mode();
     if (mode != previous_mode) {
         previous_mode = mode;
+        travel = {};
         loot_root = 0;
         was_open = false;
         last_section = -1;
@@ -660,14 +717,20 @@ void oblivion_journal_frame(CPU *cpu) {
         oblivion_journal_local_map(0);
         oblivion_journal_release_render_target();
     }
-    if (mode == Mode::Paused) { paused_journal_frame(cpu); return; }
-    owns_controls.store(false);
+    if (mode == Mode::Paused) {
+        if (travel.pending) travel_dialog(M32(interface_manager));
+        paused_journal_frame(cpu);
+        return;
+    }
     uint32_t manager = M32(interface_manager);
     uint32_t player = M32(0xB333C4);
     bool in_world = journal_policy::active() && guest_range(manager, 0x134)
         && guest_range(player, 0x628) && M32(player) == 0xA73A0C && M32(player+0x40)
         && number(menu_tile(0x414), visible) != 2;
+    if (in_world && live_player == player && live_section == Map && live_travel_frame(cpu, manager)) return;
+    owns_controls.store(false);
     if (!in_world) {
+        travel = {};
         open.store(false);
         if (was_open) {
             publish(cpu, {});
@@ -710,7 +773,12 @@ void oblivion_journal_frame(CPU *cpu) {
         commands.swap(pending);
     }
     uint32_t now = SDL_GetTicks();
-    if (pending.empty() && !suspended && live_root && now - sampled_at < 650) return;
+    bool periodic = pending.empty() && !suspended && live_root && !last_modal;
+    if (periodic && now - sampled_at < 650) return;
+    if (live_section == Map && live_pages[Map] <= 2) {
+        static MapSampler sample;
+        if (!sample.due(now, MF32(player + 0x2C), MF32(player + 0x30), !periodic)) return;
+    }
     suspended = false;
     LiveMenuScope scope(manager);
     MenuState state = live_menu(manager, live_section);
@@ -782,6 +850,7 @@ Java_com_tj_oblivion_DuoJournal_enable(JNIEnv *, jclass, jboolean active, jboole
     open.store(false);
     owns_controls.store(false);
     commands.clear();
+    published_motion = {};
     published.clear();
     ++published_revision;
 }
@@ -793,12 +862,13 @@ Java_com_tj_oblivion_DuoJournal_request(JNIEnv *, jclass, jint op, jint arg, jin
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_tj_oblivion_DuoJournal_read(JNIEnv *env, jclass, jlongArray version, jlong previous) {
+Java_com_tj_oblivion_DuoJournal_read(JNIEnv *env, jclass, jlongArray version, jlong previous, jboolean incremental) {
     std::lock_guard<std::mutex> lock(shared);
     if (previous == published_revision || published.empty()) return nullptr;
-    auto bytes = env->NewByteArray(published.size());
+    const auto &packet = incremental && published_motion.usable(previous) ? published_motion.delta : published;
+    auto bytes = env->NewByteArray(packet.size());
     if (!bytes) return nullptr;
-    env->SetByteArrayRegion(bytes, 0, published.size(), reinterpret_cast<const jbyte *>(published.data()));
+    env->SetByteArrayRegion(bytes, 0, packet.size(), reinterpret_cast<const jbyte *>(packet.data()));
     env->SetLongArrayRegion(version, 0, 1, &published_revision);
     return bytes;
 }

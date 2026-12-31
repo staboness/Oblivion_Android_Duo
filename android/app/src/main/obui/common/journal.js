@@ -67,6 +67,10 @@
   const mapView = window.createDuoJournalMap({ button, texture, cleanText, send });
   const rowView = window.createDuoJournalRows({ button, texture, cleanText, send });
 
+  window.updateDuoMapPlayer = delta => {
+    if (state.section === 3 && state.page <= 2 && !state.modal) mapView.movePlayer(delta);
+  };
+
   window.renderDuoJournal = next => {
     const previous = state;
     state = next;

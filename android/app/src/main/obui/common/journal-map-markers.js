@@ -40,6 +40,7 @@ window.duoMapClusters = (markers, width, height, scale, selected, focused) => {
 window.createDuoMapMarkers = ({ container, texture, activate }) => {
   const sources = new Map(), sprites = new Map();
   let pins = [], state = {}, bearing = -1, groups = new Map();
+  let player = -1, lastLayout = '';
 
   function sourceFor(path) {
     if (!sources.has(path)) {
@@ -99,19 +100,23 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
   }
 
   function updateAngle(entry, marker) {
-    const angle = marker.angle ?? (marker.player && bearing >= 0 ? bearing * Math.PI / 180 : 0);
+    const angle = marker.player && bearing >= 0 ? bearing * Math.PI / 180 : marker.angle || 0;
     entry.image.style.transform = angle ? `rotate(${angle}rad)` : '';
   }
 
   function update(next) {
     state = next;
+    lastLayout = '';
+    player = -1;
     const rows = state.rows || [];
     while (pins.length > rows.length) pins.pop().pin.remove();
     rows.forEach((marker, index) => {
+      if (marker.player) player = index;
       const entry = pins[index] || (pins[index] = createPin(index));
       const { pin, image } = entry;
       pin.className = 'map-marker' + (marker.player ? ' player' : '') +
         (marker.objective ? ' objective' : '') + (index === state.focus ? ' focused' : '');
+      pin.style.transition = '';
       pin.style.left = (marker.x * 100) + '%';
       pin.style.top = (marker.y * 100) + '%';
       pin.disabled = !!state.modal;
@@ -136,7 +141,23 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
     });
   }
 
+  // The player never participates in location clusters. Update only its
+  // existing node, without measuring the viewport or rebuilding pin sprites.
+  function movePlayer({ movePlayer: index, x, y, angle }) {
+    if (index !== player || !pins[index] || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    const entry = pins[index], marker = state.rows[index];
+    const smooth = Math.abs(marker.x - x) + Math.abs(marker.y - y) < .15;
+    entry.pin.style.transition = smooth ? 'left 620ms linear, top 620ms linear' : '';
+    if (marker.x !== x) entry.pin.style.left = (x * 100) + '%';
+    if (marker.y !== y) entry.pin.style.top = (y * 100) + '%';
+    Object.assign(marker, { x, y, angle });
+    updateAngle(entry, marker);
+  }
+
   function layout(width, height, scale) {
+    const key = [width, height, scale].join('/');
+    if (lastLayout === key) return;
+    lastLayout = key;
     groups = state.page === 2 ? window.duoMapClusters(state.rows || [], width, height, scale, state.selected, state.focus) : new Map();
     const hidden = new Set();
     groups.forEach(indices => indices.slice(1).forEach(i => hidden.add(i)));
@@ -155,10 +176,12 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
   return {
     update,
     layout,
+    movePlayer,
     cluster(index) { return groups.get(index); },
     updateBearing(value) {
+      if (bearing === value) return;
       bearing = value;
-      (state.rows || []).forEach((marker, index) => { if (marker.player && pins[index]) updateAngle(pins[index], marker); });
+      if (pins[player]) updateAngle(pins[player], state.rows[player]);
     }
   };
 };

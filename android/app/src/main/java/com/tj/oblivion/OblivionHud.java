@@ -36,17 +36,8 @@ final class OblivionHud extends Presentation {
     private final ExecutorService iconsWorker = Executors.newSingleThreadExecutor();
     private final ExecutorService mapsWorker = Executors.newSingleThreadExecutor();
     private final HudIconLoader icons;
-    private final HudActionPrompt prompt;
-    // Vitals, heading, charge, layout, Activate, native hints, viewport, reticle, player ready.
-    private static final int READY = HudActionPrompt.HEADER + HudActionPrompt.HINTS;
-    private final float[] values = new float[READY + 2];
     private final File gameFolder;
-    private final byte[][] fields = new byte[6][];
-    private final byte[][] decoded = new byte[6][];
-    private final String[] strings = new String[6];
-    private boolean lastReady;
     private final String[] iconPaths = {"", ""};
-    private final Runnable update = this::update;
 
     private FrameLayout content;
     private WebView web;
@@ -59,7 +50,6 @@ final class OblivionHud extends Presentation {
     OblivionHud(OblivionActivity owner, Display display, File gameFolder, ObuiPack pack) {
         super(owner, display, R.style.OblivionLauncherTheme);
         this.owner = owner;
-        prompt = new HudActionPrompt(owner, pack.appearance);
         icons = new HudIconLoader(gameFolder);
         this.gameFolder = gameFolder;
         this.pack = pack;
@@ -199,7 +189,6 @@ final class OblivionHud extends Presentation {
     private void startWatching() {
         if (!started || !pageReady || watching) return;
         watching = true;
-        observe(true);
         if (journal != null) {
             journal.start();
             // The launcher underneath a non-focusable Presentation otherwise
@@ -207,7 +196,6 @@ final class OblivionHud extends Presentation {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         }
-        ui.post(update);
         Log.i("OblivionHud", "Loaded OBUI theme " + pack.id);
     }
 
@@ -223,12 +211,10 @@ final class OblivionHud extends Presentation {
 
     void closeHud() {
         started = false;
-        prompt.close();
         if (journal != null) {
             journal.stop();
             journal = null;
         }
-        if (watching) observe(false);
         watching = false;
         ui.removeCallbacksAndMessages(null);
         iconsWorker.shutdownNow();
@@ -240,22 +226,17 @@ final class OblivionHud extends Presentation {
         }
     }
 
-    private void update() {
+    void update(HudFeed feed) {
         if (!watching || !pageReady) return;
         if (journal != null) journal.poll();
-        long version = readSnapshot(values, fields, revision);
-        if (version != revision) {
-            boolean playerReady = version > 0 && values[READY] != 0;
-            prompt.render(version > 0, playerReady ? text(5) : "", values);
-            if (revision < 0 || playerReady != lastReady || (playerReady && values[READY + 1] != 0))
-                render(playerReady);
-            revision = version;
-            lastReady = playerReady;
-        }
-        ui.postDelayed(update, 100);
+        if (revision == feed.webRevision) return;
+        render(feed);
+        revision = feed.webRevision;
     }
 
-    private void render(boolean ready) {
+    private void render(HudFeed feed) {
+        boolean ready = feed.ready;
+        float[] values = feed.values;
         JSONObject state = new JSONObject();
         try {
             state.put("ready", ready);
@@ -266,24 +247,17 @@ final class OblivionHud extends Presentation {
                     state.put("charge", new JSONObject().put("current", values[7]).put("max", values[8]));
                 }
                 state.put("values", metrics);
-                state.put("weapon", text(0));
-                state.put("spell", text(2));
-                if (fields[4].length != 0) state.put("effects", new JSONArray(text(4)));
+                state.put("weapon", feed.text(0));
+                state.put("spell", feed.text(2));
+                if (!feed.text(4).isEmpty()) state.put("effects", new JSONArray(feed.text(4)));
+                if (!feed.text(6).isEmpty()) state.put("questBearings", new JSONArray(feed.text(6)));
             }
         } catch (JSONException e) {
             throw new IllegalStateException("Invalid HUD snapshot", e);
         }
         web.evaluateJavascript("window.updateHud(" + state + ")", null);
-        requestIcon(0, ready ? text(1) : "");
-        requestIcon(1, ready ? text(3) : "");
-    }
-
-    private String text(int index) {
-        if (fields[index] != decoded[index]) {
-            strings[index] = new String(fields[index], owner.gameText().charset);
-            decoded[index] = fields[index];
-        }
-        return strings[index];
+        requestIcon(0, ready ? feed.text(1) : "");
+        requestIcon(1, ready ? feed.text(3) : "");
     }
 
     private void requestIcon(int slot, String path) {
@@ -305,6 +279,6 @@ final class OblivionHud extends Presentation {
         web.evaluateJavascript("window.updateIcon(" + slot + "," + JSONObject.quote(icon) + ")", null);
     }
 
-    private static native void observe(boolean active);
-    private static native long readSnapshot(float[] values, byte[][] fields, long revision);
+    static native void observe(boolean active);
+    static native long readSnapshot(float[] values, byte[][] fields, long revision);
 }

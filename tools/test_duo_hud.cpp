@@ -5,6 +5,9 @@
 #include "oblivion_frame_stats.h"
 #include "oblivion_hud_target.h"
 #include "oblivion_journal_policy.h"
+#include "oblivion_hud_compass.h"
+#include "oblivion_travel.h"
+#include "oblivion_map_motion.h"
 #include "oblivion_journal_map.h"
 #include "oblivion_loot.h"
 #include "oblivion_menu_input.h"
@@ -27,7 +30,10 @@ extern "C" void input_mouse_add(float dx, float dy) {
     assert(dx == 0 && dy < -3);
     ++flicks;
 }
-static bool connected = true;
+static bool connected = true, lower_owns_pad = false;
+static uint32_t section_call, tab_keys;
+static oblivion_journal::MenuState native_page;
+void oblivion_close_native_journal() { ++tab_keys; }
 static std::vector<uint32_t> responses;
 static CPU cpu{};
 static journal_policy::Mode mode_now = journal_policy::Mode::Paused;
@@ -37,8 +43,11 @@ Mode mode() { return mode_now; }
 }
 extern "C" int input_oblivion_pad_connected() { return connected; }
 extern "C" int oblivion_pad_native_enabled() { return 1; }
-extern "C" int oblivion_journal_owns_pad() { return 0; }
+extern "C" int oblivion_journal_owns_pad() { return lower_owns_pad; }
 extern "C" uint32_t rt_invoke(CPU *c, uint32_t function, int count, const uint32_t *args) {
+    for (auto section : oblivion_journal::show_section) {
+        if (function == section) { section_call = function; return 0; }
+    }
     assert(c->r[1] == manager);
     if (function == 0x57F9F0) {
         assert(count == 3);
@@ -58,6 +67,7 @@ extern "C" uint32_t rt_invoke(CPU *c, uint32_t function, int count, const uint32
 }
 WeaponCharge oblivion_weapon_charge(uint32_t, bool) { return {}; }
 namespace oblivion_journal {
+MenuState current_menu(bool) { return native_page; }
 std::string item_kind(uint32_t) { return {}; }
 int tile_id(uint32_t t) { return int(number(t, id, -1)); }
 std::vector<uint32_t> dialog_buttons(const MenuState &) { return responses; }
@@ -318,7 +328,7 @@ static void test_hud_changes() {
     Snapshot old, current, ui;
     current.fields[0] = "Sword";
     changes.record(1, old, current, true);
-    assert(changes.copy_since(0, current, ui) == 63 && ui.fields[0] == "Sword");
+    assert(changes.copy_since(0, current, ui) == 127 && ui.fields[0] == "Sword");
     old = current;
     current.fields[5] = "Take";
     current.values[10] = 2;
@@ -336,7 +346,7 @@ static void test_hud_changes() {
     assert(changes.web == 4 && changes.copy_since(1, current, ui) == 48);
     assert(ui.fields[5].empty() && ui.fields[0] == "Sword");
     changes.record(5, current, current, true);
-    assert(changes.copy_since(4, current, ui) == 63);
+    assert(changes.copy_since(4, current, ui) == 127);
 }
 
 static void test_buffs() {
@@ -396,6 +406,63 @@ static void test_prompt_layout() {
     }
     M32(0xB06C4C) = 1920;
     M32(0xB06C50) = 1080;
+}
+
+static void test_map_motion() {
+    using namespace oblivion_journal;
+    MapSampler sampler;
+    assert(sampler.due(10, 0, 0, true));
+    assert(!sampler.due(700, 0, 0, false));
+    assert(sampler.due(1400, 1, 0, false));
+    assert(sampler.due(4500, 1, 0, false));
+    MapMotion old;
+    old.start = 2; old.end = 7; old.index = 3; old.base = 4;
+    MapMotion next = old;
+    next.end = 8;
+    next.compare(old, "aa\"x\":1}", "aa\"x\":22}", 5);
+    assert(next.usable(4) && !next.usable(3) && next.delta == "{\"movePlayer\":3,\"x\":22}");
+    MapMotion full = next;
+    full.compare(next, "aa\"x\":22}", "bb\"x\":33}", 6);
+    assert(!full.usable(5) && full.base == 6);
+}
+
+static void test_travel() {
+    using namespace oblivion_journal;
+    TravelPrompt prompt;
+    oblivion_menu::Stack dialog{message_menu, 0, false};
+    for (bool paused : {false, true}) {
+        dialog.journal = paused;
+        assert(!prompt.observe(0, dialog, 123));
+        prompt.begin(1);
+        assert(!prompt.observe(2, {}, 0));
+        assert(prompt.observe(3, dialog, 123));
+        assert(prompt.observe(9000, dialog, 123));
+        assert(prompt.accept() && !prompt.accept());
+        assert(!prompt.observe(9010, {}, 0));
+    }
+    prompt.begin(11);
+    assert(!prompt.observe(900, dialog, 123));
+    prompt.begin(20);
+    dialog.parent_service = oblivion_menu::container;
+    assert(!prompt.observe(21, dialog, 123));
+}
+
+static void test_compass() {
+    auto compass = alloc();
+    assert(oblivion_hud::quest_bearings(compass).empty());
+    auto heading = child(compass, "hudmain_compass_heading", 14, 0, 0);
+    auto marker = child(heading, "hudmain_compass_icon", 0, 0, 0);
+    trait(marker, user, 359);
+    assert(oblivion_hud::quest_bearings(compass).empty());
+    trait(marker, user + 11, 2);
+    assert(oblivion_hud::quest_bearings(compass) == "[359]");
+    auto door = child(heading, "hudmain_compass_icon", 0, 0, 0);
+    trait(door, user + 11, 2);
+    trait(door, user, 360);
+    assert(oblivion_hud::quest_bearings(compass) == "[0,359]");
+    trait(marker, user + 2, 2);
+    trait(door, user + 12, 2);
+    assert(oblivion_hud::quest_bearings(compass).empty());
 }
 
 static void test_menu() {
@@ -642,7 +709,42 @@ static void test_menu() {
     connected = true;
     for (auto mode : {journal_policy::Mode::Off, journal_policy::Mode::Live, journal_policy::Mode::LiveNoNative}) {
         mode_now = mode;
-        assert(frame(&cpu) == Hints{} && input(0x2000) == 0x2000);
+        input(0);
+        assert(frame(&cpu)[0]);
+        auto before = clicks;
+        for (int i = 0; i < 10; ++i) {
+            assert(input(0x2000) == 0);
+            frame(&cpu);
+        }
+        assert(clicks == before + 1);
+        input(0);
+        lower_owns_pad = true;
+        assert(input(0x1000) == 0);
+        lower_owns_pad = false;
+        assert(input(0x1000) == 0);
+        frame(&cpu);
+        assert(clicks == before + 1);
+        input(0);
+    }
+    using namespace oblivion_journal;
+    top = 1;
+    auto inv = root(menu_ids[Inventory]);
+    native_page = {manager, 0, inv, menu_object(inv), Inventory, 1};
+    auto category = child(inv, "inv_tabs_p2", 2, 240, 450);
+    for (auto mode : {journal_policy::Mode::Off, journal_policy::Mode::Live}) {
+        mode_now = mode;
+        input(0);
+        auto labels = frame(&cpu);
+        assert(labels[hint_index(LeftShoulder)] && labels[hint_index(RightShoulder)] && labels[hint_index(Cancel)]);
+        press(0x100);
+        assert(section_call == show_section[Stats]);
+        press(0x200);
+        assert(section_call == show_section[Magic]);
+        press(8);
+        assert(clicked == category);
+        auto keys_before = tab_keys;
+        press(0x2000);
+        assert(tab_keys == keys_before + 1);
     }
 }
 
@@ -675,6 +777,9 @@ int main() {
     test_target();
     test_look();
     test_hud_changes();
+    test_compass();
+    test_travel();
+    test_map_motion();
     test_frame_stats();
     test_buffs();
     test_menu();

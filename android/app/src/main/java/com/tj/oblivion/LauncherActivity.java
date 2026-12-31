@@ -67,6 +67,8 @@ public class LauncherActivity extends Activity {
     private boolean askedAllFiles;
     private boolean preparingSaves;
     private LauncherPlugins plugins;
+    private LauncherTabs tabs;
+    private int settingsTab = R.string.launcher_game_files;
     private boolean writingPlugins;
     private final Map<String, Spinner> spinners = new LinkedHashMap<>();
     private final Map<String, CheckBox> checks = new LinkedHashMap<>();
@@ -206,33 +208,6 @@ public class LauncherActivity extends Activity {
         label.setTextColor(appearance.color(parent.getContext(), color));
         parent.addView(label);
         return label;
-    }
-
-    private LinearLayout group(LinearLayout parent, int title, boolean initiallyOpen) {
-        View group = LayoutInflater.from(parent.getContext()).inflate(R.layout.launcher_settings_group, parent, false);
-        Button heading = group.findViewById(R.id.launcher_group_title);
-        group.setBackground(appearance.group(parent.getContext()));
-        heading.setTextColor(appearance.color(parent.getContext(), R.color.launcher_accent));
-        heading.setBackground(appearance.ripple(parent.getContext(), null));
-        LinearLayout body = group.findViewById(R.id.launcher_group_body);
-        String key = "expanded:" + getResources().getResourceEntryName(title);
-        setGroupExpanded(heading, body, title, prefs.getBoolean(key, initiallyOpen));
-        heading.setOnClickListener(v -> {
-            boolean expanded = body.getVisibility() != View.VISIBLE;
-            setGroupExpanded(heading, body, title, expanded);
-            prefs.edit().putBoolean(key, expanded).apply();
-        });
-        parent.addView(group);
-        return body;
-    }
-
-    void setGroupExpanded(Button heading, LinearLayout body, int title, boolean expanded) {
-        heading.setText(getString(expanded ? R.string.launcher_group_open : R.string.launcher_group_closed, getText(title)));
-        if (Build.VERSION.SDK_INT >= 30) {
-            heading.setContentDescription(getText(title));
-            heading.setStateDescription(getText(expanded ? R.string.launcher_expanded : R.string.launcher_collapsed));
-        }
-        body.setVisibility(expanded ? View.VISIBLE : View.GONE);
     }
 
     private void setSpinnerItems(Spinner spinner, String[] items) {
@@ -521,16 +496,18 @@ public class LauncherActivity extends Activity {
         back.setBackground(appearance.ripple(context, null));
         back.setVisibility(primary ? View.VISIBLE : View.GONE);
         back.setOnClickListener(v -> openPrimarySettings(false));
-        LinearLayout root = panel.findViewById(R.id.launcher_sections);
+        tabs = new LauncherTabs(panel, appearance, title -> {
+            settingsTab = title;
+            plugins.select(title == R.string.launcher_plugins);
+        });
         folderStatus = panel.findViewById(R.id.launcher_status);
-        LinearLayout game = group(root, R.string.launcher_game_files, !prefs.contains("folder"));
+        LinearLayout game = tabs.add(R.string.launcher_game_files);
         folderText = text(game, "", 14, R.color.launcher_ink);
         folderText.setSingleLine(true);
         folderText.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         folderButton(game, R.string.launcher_select_folder, v -> chooseFolder(REQ_FOLDER));
-        plugins = new LauncherPlugins(this, group(root, R.string.launcher_plugins, false), appearance);
 
-        LinearLayout saves = group(root, R.string.launcher_saves_settings, false);
+        LinearLayout saves = tabs.add(R.string.launcher_saves_settings);
         savesFolderText = text(saves, "", 14, R.color.launcher_ink);
         folderButton(saves, R.string.launcher_choose_saves, v -> chooseFolder(REQ_SAVES_FOLDER));
         resetSavesFolder = folderButton(saves, R.string.launcher_reset_saves, v -> {
@@ -539,8 +516,9 @@ public class LauncherActivity extends Activity {
             refreshFolder();
         });
 
-        LinearLayout display = group(root, R.string.launcher_display_settings, false);
-        LinearLayout main = group(display, R.string.launcher_main_display, true);
+        LinearLayout display = tabs.add(R.string.launcher_display_settings);
+        LinearLayout main = display;
+        text(main, getText(R.string.launcher_main_display), 18, R.color.launcher_accent);
         Spinner aspect = spinner(main, "aspect", "Aspect ratio", LauncherSettings.aspects(screen()), LauncherSettings.SCREEN);
         aspect.getLayoutParams().width = dp(context, 166);
         int[][] initialModes = modes(aspect.getSelectedItemPosition());
@@ -573,7 +551,7 @@ public class LauncherActivity extends Activity {
             updateSettingsDisplay();
         });
 
-        LinearLayout duo = group(root, R.string.launcher_duo_settings, false);
+        LinearLayout duo = tabs.add(R.string.launcher_duo_settings);
         duoSettingsGroup = (View) duo.getParent();
         journalMode = spinner(duo, OblivionActivity.EXTRA_JOURNAL_MODE,
                 getString(R.string.launcher_journal_mode), new String[]{
@@ -624,7 +602,7 @@ public class LauncherActivity extends Activity {
             text(duo, getText(R.string.launcher_themes_unavailable), 14, R.color.launcher_muted);
         }
 
-        LinearLayout graphics = group(root, R.string.launcher_graphics_settings, false);
+        LinearLayout graphics = tabs.add(R.string.launcher_graphics_settings);
         check(graphics, "skipvid", "Skip startup videos", true);
         check(graphics, "menu_movie", "Animated main menu", true);
         Spinner quality = spinnerField(graphics, "Video quality", GraphicsControls.names());
@@ -650,13 +628,15 @@ public class LauncherActivity extends Activity {
             return GraphicsPreset.recommended(info.totalMem, size[0], size[1]);
         });
 
-        LinearLayout controls = group(root, R.string.launcher_control_settings, false);
+        LinearLayout controls = tabs.add(R.string.launcher_control_settings);
         check(controls, "touch", "Touch controls (disabled in this build: use a controller)", false);
         check(controls, "nintendo", "Nintendo button layout (A/B, X/Y swapped)", false);
-        check(controls, "native_pad", "Native gamepad actions (experimental)", true);
+        check(controls, "native_pad", "Native gamepad actions", true);
         spinner(controls, "pad_prompts", "Button prompts",
                 new String[]{"Automatic", "Xbox", "Nintendo", "PlayStation"}, 0);
 
+        LinearLayout mods = tabs.add(R.string.launcher_plugins);
+        plugins = new LauncherPlugins(this, mods, tabs.button(R.string.launcher_plugins), appearance);
         playButton = panel.findViewById(R.id.launcher_play);
         playButton.setOnClickListener(v -> play());
         return panel;
@@ -787,6 +767,9 @@ public class LauncherActivity extends Activity {
                     ready ? R.color.launcher_success : R.color.launcher_error, !ready);
         }
         plugins.update(path, ready, preparingSaves || writingPlugins);
+        if (tabs.active() == null || (!ready && settingsTab == R.string.launcher_plugins)) {
+            tabs.restore(settingsTab);
+        }
         playButton.setEnabled(ready && !preparingSaves && !writingPlugins);
         primaryPlayButton.setText(ready ? R.string.launcher_play : R.string.launcher_select_folder);
         primaryPlayButton.setEnabled(!preparingSaves && !writingPlugins);

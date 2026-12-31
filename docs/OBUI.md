@@ -10,7 +10,7 @@ This guide covers **format 1**. The [TypeScript declarations](obui.d.ts) describ
 
 After the launcher has storage access, it creates **Oblivion UI** in internal storage. It puts a copy of the light theme and this README there. Existing files are left untouched. The two built-in themes always load from the APK.
 
-**Duo Settings → Choose extra theme folder** adds one directory, including removable storage. The scanner reads direct children only. Bundled IDs take priority, followed by the standard folder and then the extra folder. Give each package a distinct ID. A missing SD card falls back to the packaged theme. Reinsert it and use **Reload themes**. Starter files are written only under the standard folder.
+**Duo → Choose extra theme folder** adds one directory, including removable storage. The scanner reads direct children only. Bundled IDs take priority, followed by the standard folder and then the extra folder. Give each package a distinct ID. A missing SD card falls back to the packaged theme. Reinsert it and use **Reload themes**. Starter files are written only under the standard folder.
 
 **1. Start with a working package.** Use the current starter from `Oblivion UI/Starter kits/<app version>/default.obui` (or the original root example if using an older release). Copy it to a new directory, unzip it and edit the files. Existing packages and guides are never overwritten. A file manager is enough. Here is an optional ADB workflow for macOS or Linux.
 
@@ -43,7 +43,7 @@ python3 -m zipfile -l "$PACKS/ember.obui"
 adb push "$PACKS/ember.obui" "/sdcard/Oblivion UI/ember.obui"
 ```
 
-The listing should start at the archive root, with entries such as `index.html` and `manifest.json`. Open the launcher, enable **Display → Use second screen**, then select **Duo Settings → Theme → Ember**. The launcher changes immediately. Start the game to test both views. After edits, repack the archive, copy it back and tap **Reload themes**. The filename is independent of the display name. Use only trusted packages because they contain JavaScript and can select inventory items. Keep the editable sources somewhere permanent before removing the temporary directory.
+The listing should start at the archive root, with entries such as `index.html` and `manifest.json`. Open the launcher, enable **Display → Use second screen**, then select **Duo → Theme → Ember**. The launcher changes immediately. Start the game to test both views. After edits, repack the archive, copy it back and tap **Reload themes**. The filename is independent of the display name. Use only trusted packages because they contain JavaScript and can select inventory items. Keep the editable sources somewhere permanent before removing the temporary directory.
 
 **Maintaining a theme in the repository.** For a palette that follows updates to the shared layout, copy [default/](../android/app/src/main/obui/default) to `android/app/src/main/obui/ember/`. Edit its two files and add `'ember'` to the `packObuiThemes` list in [app/build.gradle](../android/app/build.gradle). Run `cd android` and `sh gradlew :app:packEmberObui`. Gradle combines the shared files, theme directory and `parchment.webp`. The APK build runs these tasks automatically. Do not duplicate shared filenames in the theme directory. A standalone archive with its own markup can use the manual packaging method above without changing Gradle.
 
@@ -102,7 +102,7 @@ Since 0.1.61 the host calls this once after the page loads, before live data arr
 ### `window.updateHud(state)`
 
 - `{ ready: false }` means live player data is unavailable. Show a placeholder and hide old stats.
-- `{ ready: true, values, weapon, spell, charge?, effects? }` contains the full HUD snapshot. `weapon` and `spell` are display strings and can be empty. Use fallback text for unequipped slots.
+- `{ ready: true, values, weapon, spell, charge?, effects?, questBearings? }` contains the full HUD snapshot. `weapon` and `spell` are display strings and can be empty. Use fallback text for unequipped slots.
 
 In **With pause** mode, `effects` lists the player's active timed benefits. Permanent bonuses and instant effects are excluded. Each entry has a display `name`, an `icon` path (possibly empty, see [Images and maps](#images-and-maps)) and `remaining` seconds rounded up. Use the supplied game time so countdowns freeze during a pause. Optional `magnitude` gives the adjusted strength of an effect with a numeric bonus. Clear the strip when the list is empty, the field is missing or the player becomes unavailable. The bundled themes show the soonest expiry first.
 
@@ -116,6 +116,8 @@ The optional `charge` object holds numeric `current` and `max` points for the eq
 | 6 | Compass bearing in degrees, from 0 inclusive to 360 exclusive. A value of −1 means unavailable. |
 
 Values are numbers and can be fractional. Round only for display. Clamp bar ratios and guard against a zero maximum.
+
+In 0.3 the lower HUD can also receive `questBearings`, an array of absolute headings in degrees clockwise from north. An absent or empty array clears old markers. Place each marker relative to `values[6]` with `(goal - bearing + 540) % 360 - 180`. Negative values point left. The bundled themes use edge arrows beyond ±90 degrees. Override `--quest-goal` to change the color.
 
 ### `window.updateIcon(slot, source)`
 
@@ -195,7 +197,7 @@ Android sends a full snapshot on change. Outside a loaded game the payload is `{
 | `map`, `mapRevision`, `mapAspect`, `location` | World texture path, local image revision, **native coordinate rectangle** width/height ratio and location label. World DDS artwork may have a different aspect ratio or padding; render the marker plane at displayed width / native aspect, independent of cropped image height. Empty paths and revision `0` mean no image of that kind. |
 | `localMapPreload`, `mapCell` | Optional cached local image revision for background preloading and current local map cell form ID. Only display `mapRevision` when the local map is selected; keep an older decoded image only while the cell matches. |
 | `modal` | `0` permits journal actions. Any other value means the game has a modal open. A value of `1` indicates that a native menu or the console owns gameplay input. |
-| `prompt`, `answers`, `amount` | Prompt string, array of answer labels and optional numeric quantity. Prompts can be empty. The main display retains native confirmations. |
+| `prompt`, `answers`, `amount` | Prompt string, array of answer labels and optional numeric quantity. Prompts can be empty. When `travel` is true, the app places the confirmation over the lower map. Other native prompts stay on the main display. Themes should not draw a second prompt. |
 
 The keys in `bindings` are `activate`, `journal`, `readyWeapon`, `jump`, `grab`, `cast`, `block`, `attack`, `sneak`, `camera`, `wait`, `pause` and `hotkey1` through `hotkey4`. Values are logical slots after the launcher swap. Slots 0–15 correspond to A, B, X, LB, RB, Y, LT, RT, L3, R3, Back, Start, Up, Down, Left and Right in that order. Zero is a valid assignment. Keep menu confirmation and cancellation independent of these gameplay bindings. Older hosts may omit both fields.
 
@@ -205,6 +207,10 @@ The keys in `bindings` are `activate`, `journal`, `readyWeapon`, `jump`, `grab`,
 | 1 | Inventory | All | Weapons | Apparel | Alchemy | Misc. |
 | 2 | Magic | All | Target | Touch | Self | Active Effects |
 | 3 | Map & Quests | Local Map | World Map | Active Quest | Current Quests | Completed |
+
+### Optional player updates in 0.3
+
+Define `window.updateDuoMapPlayer({ movePlayer, x, y, angle })` before the page finishes loading to opt in. In live mode the first map snapshot is complete. If only the player moves, update the existing player row at zero-based index `movePlayer`. Coordinates use the same normalized map space as the snapshot and the angle is in radians. A change to the map, generation, focus, other markers or modal sends a full snapshot. Leave this function undefined to keep receiving full snapshots.
 
 ### Row fields
 
@@ -303,7 +309,7 @@ The texture route accepts relative `.dds` paths up to 320 characters. For exampl
 
 1. Open a copy of the extracted `index.html` in a browser to check layout. Use the console examples below with the bundled scripts. The Android image routes and message port exist only inside the app.
 2. In the APK, select the theme and check both the launcher and in-game HUD. Test an empty equipment slot, a new icon, long names, a zero cost, an empty page and a missing map image.
-3. Switch sections, select a row, close a confirmation on the main screen and close the journal. Verify that the last HUD is visible again. Also test with the second display disabled.
+3. Switch sections, select a row, cancel fast travel on the lower map, check an ordinary item prompt on the main screen and close the journal. Verify that the last HUD is visible again. Also test with the second display disabled.
 4. If the theme is missing, check the root files, ID and size limits. If the page stays blank, check the two required globals and local script paths. Use `adb logcat -s ObuiPack OblivionHud DuoJournal chromium` for diagnostics.
 
 ```js

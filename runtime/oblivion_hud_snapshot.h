@@ -9,14 +9,14 @@ struct Snapshot {
     // Three current/max vitals, bearing, charge pair, layout, Activate button.
     std::array<float, 11> values{};
     std::array<float, 2> reticle{};
-    // Weapon and spell name/icon pairs, timed effects JSON, interaction verb.
-    std::array<std::string, 6> fields;
+    // Weapon and spell name/icon pairs, timed effects JSON, interaction verb, quest bearings.
+    std::array<std::string, 7> fields;
 };
 
 // Keep individual timestamps so a slower UI thread can skip multiple samples
 // without losing a change that only occurred in the first of them.
 struct Changes {
-    std::array<int64_t, 6> fields{};
+    std::array<int64_t, 7> fields{};
     int64_t web = 0;
 
     void record(int64_t version, const Snapshot &before, const Snapshot &next, bool reset) {

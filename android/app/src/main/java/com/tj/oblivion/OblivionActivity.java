@@ -97,12 +97,21 @@ public class OblivionActivity extends SDLActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (mBrokenLibraries || !getIntent().getBooleanExtra(EXTRA_DUAL_SCREEN, true)) return;
-        displays = getSystemService(DisplayManager.class);
+        if (mBrokenLibraries) return;
+        if (getIntent().getBooleanExtra(EXTRA_DUAL_SCREEN, true)) {
+            displays = getSystemService(DisplayManager.class);
+        }
         if (displays != null) {
             displays.registerDisplayListener(hudDisplays, new Handler(Looper.getMainLooper()));
             updateHudDisplay();
         }
+        hudFeed = new HudFeed(this, obui);
+    }
+
+    private HudFeed hudFeed;
+
+    void updateLowerHud(HudFeed feed) {
+        if (hudScreen != null) hudScreen.update(feed);
     }
 
     @Override
@@ -110,6 +119,10 @@ public class OblivionActivity extends SDLActivity {
         if (displays != null) {
             displays.unregisterDisplayListener(hudDisplays);
             displays = null;
+        }
+        if (hudFeed != null) {
+            hudFeed.stop();
+            hudFeed = null;
         }
         dismissHud();
         super.onStop();

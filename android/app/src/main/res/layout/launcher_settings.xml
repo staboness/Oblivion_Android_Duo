@@ -4,18 +4,39 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <Button
-        android:id="@+id/launcher_settings_back"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:layout_marginStart="14dp"
-        android:layout_marginTop="4dp"
-        android:background="?android:attr/selectableItemBackground"
-        android:fontFamily="serif"
-        android:stateListAnimator="@null"
-        android:text="@string/launcher_back"
-        android:textAllCaps="false"
-        android:textColor="@color/launcher_accent" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp">
+
+        <Button
+            android:id="@+id/launcher_settings_back"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="4dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:fontFamily="serif"
+            android:stateListAnimator="@null"
+            android:text="@string/launcher_back"
+            android:textAllCaps="false"
+            android:textColor="@color/launcher_accent" />
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:scrollbars="none">
+            <LinearLayout
+                android:id="@+id/launcher_tabs"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+    </LinearLayout>
 
     <ScrollView
         android:id="@+id/launcher_settings_scroll"

@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** Independent, lazy Plugins section. A stale folder scan cannot replace a newer draft. */
+/** Load the Mods tab on demand. A stale folder scan cannot replace a newer draft. */
 final class LauncherPlugins {
     private final LauncherActivity owner;
     private final Button toggle;
@@ -23,25 +23,29 @@ final class LauncherPlugins {
     private File game;
     private int revision;
     private Editor editor;
+    private boolean saved;
 
-    LauncherPlugins(LauncherActivity owner, LinearLayout body, ObuiAppearance appearance) {
+    LauncherPlugins(LauncherActivity owner, LinearLayout body, Button toggle, ObuiAppearance appearance) {
         this.appearance = appearance;
         this.owner = owner;
         this.body = body;
-        toggle = ((View) body.getParent()).findViewById(R.id.launcher_group_title);
-        close();
-        toggle.setOnClickListener(v -> {
-            if (game == null) return;
-            if (body.getVisibility() == View.VISIBLE) close();
-            else load();
-        });
+        this.toggle = toggle;
+    }
+
+    void select(boolean active) {
+        if (active && game != null && editor == null) {
+            close();
+            load();
+        }
     }
 
     void update(String path, boolean ready, boolean busy) {
         File selected = ready ? new File(path) : null;
         if (!Objects.equals(selected, game)) {
             close();
+            saved = false;
             game = selected;
+            if (game != null && toggle.isSelected()) load();
         }
         toggle.setEnabled(ready && !busy);
         toggle.setAlpha(ready ? 1f : .45f);
@@ -53,13 +57,11 @@ final class LauncherPlugins {
         ++revision;
         editor = null;
         body.removeAllViews();
-        owner.setGroupExpanded(toggle, body, R.string.launcher_plugins, false);
     }
 
     private void load() {
         File folder = game;
         int request = ++revision;
-        owner.setGroupExpanded(toggle, body, R.string.launcher_plugins, true);
         owner.text(body, owner.getText(R.string.launcher_plugins_loading), 14, R.color.launcher_muted);
         new Thread(() -> {
             try {
@@ -79,6 +81,10 @@ final class LauncherPlugins {
             return;
         }
         editor = new Editor(selection);
+        if (saved) {
+            editor.status.setText(R.string.launcher_plugins_saved);
+            saved = false;
+        }
         editor.enable(body.isEnabled());
     }
 
@@ -88,7 +94,7 @@ final class LauncherPlugins {
         final Map<String, LinearLayout> items = new LinkedHashMap<>();
         final LinearLayout rows = new LinearLayout(body.getContext());
         final TextView status;
-        final Button apply;
+        final Button apply, discard;
 
         Editor(PluginSelection selection) {
             this.selection = selection;
@@ -96,6 +102,10 @@ final class LauncherPlugins {
             owner.text(body, owner.getText(R.string.launcher_plugins_help), 14, R.color.launcher_muted);
             status = owner.text(body, "", 14, R.color.launcher_accent);
             apply = owner.folderButton(body, R.string.launcher_plugins_apply, v -> save());
+            discard = owner.folderButton(body, R.string.launcher_plugins_discard, v -> {
+                close();
+                load();
+            });
             rows.setOrientation(LinearLayout.VERTICAL);
             body.addView(rows);
             for (PluginSelection.Entry item : selection.entries.values()) {
@@ -131,6 +141,8 @@ final class LauncherPlugins {
 
         void enable(boolean enabled) {
             apply.setEnabled(enabled && draft.changed());
+            discard.setEnabled(enabled && draft.changed());
+            discard.setVisibility(draft.changed() ? View.VISIBLE : View.GONE);
             for (String name : items.keySet()) {
                 LinearLayout row = items.get(name);
                 boolean active = draft.order.contains(name);
@@ -173,9 +185,9 @@ final class LauncherPlugins {
                         status.setText(failure);
                         return;
                     }
-                    editor = null;
-                    body.removeAllViews();
-                    owner.text(body, owner.getText(R.string.launcher_plugins_saved), 14, R.color.launcher_success);
+                    close();
+                    saved = true;
+                    load();
                 });
             }, "duo-plugin-save").start();
         }

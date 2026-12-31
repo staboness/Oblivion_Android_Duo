@@ -32,6 +32,7 @@ declare namespace Obui {
     weapon: string;
     charge?: Charge;
     effects?: HudEffect[];
+    questBearings?: number[];
     spell: string;
   };
 
@@ -104,6 +105,7 @@ declare namespace Obui {
     mapAspect?: number;
     location: string;
     modal: number;
+    travel?: boolean;
     prompt: string;
     answers: string[];
     amount?: number;
@@ -122,6 +124,7 @@ declare namespace Obui {
 
 interface Window {
   updateHud: (state: Obui.Hud) => void;
+  updateDuoMapPlayer?: (delta: { movePlayer: number; x: number; y: number; angle: number }) => void;
   updateIcon: (slot: Obui.IconSlot, source: Obui.IconSource) => void;
   setDuoLanguage?: (language: Obui.Language) => void;
   renderDuoJournal?: (state: Obui.Journal) => void;
