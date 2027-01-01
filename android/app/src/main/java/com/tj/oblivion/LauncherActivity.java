@@ -83,7 +83,6 @@ public class LauncherActivity extends Activity {
     private View settingsPanel;
     private TextView homeTitle, credits, version;
     private CheckBox secondScreenToggle;
-    private View duoSettingsGroup;
     private Spinner journalMode;
     private CheckBox disableNativeJournal;
     private TextView journalHelp;
@@ -426,7 +425,7 @@ public class LauncherActivity extends Activity {
         boolean available = secondaryDisplay() != null;
         boolean dual = prefs.getBoolean(OblivionActivity.EXTRA_DUAL_SCREEN, available);
         secondScreenToggle.setChecked(dual);
-        duoSettingsGroup.setVisibility(dual ? View.VISIBLE : View.GONE);
+        // Tabs own page visibility. Only the journal controls require a second screen.
         updateJournalOptions(dual);
         secondScreenStatus.setText(!dual ? R.string.launcher_display_single
                 : available ? R.string.launcher_display_detected : R.string.launcher_display_missing);
@@ -552,7 +551,6 @@ public class LauncherActivity extends Activity {
         });
 
         LinearLayout duo = tabs.add(R.string.launcher_duo_settings);
-        duoSettingsGroup = (View) duo.getParent();
         journalMode = spinner(duo, OblivionActivity.EXTRA_JOURNAL_MODE,
                 getString(R.string.launcher_journal_mode), new String[]{
                         getString(DuoJournalMode.LIVE.label), getString(DuoJournalMode.PAUSED.label)

@@ -28,7 +28,7 @@ int oblivion_activate_layout();
 bool oblivion_journal_open();
 bool oblivion_journal_paused();
 bool oblivion_journal_hides_ui();
-bool oblivion_live_travel_visible();
+bool oblivion_travel_on_lower_screen();
 bool oblivion_journal_hide(uint32_t menu);
 void oblivion_journal_frame(CPU *c);
 
@@ -225,7 +225,8 @@ extern "C" void __wrap_f_70E0A0(CPU *c) {
     uint32_t manager = M32(interface_manager);
     bool interface_layer = guest_range(manager, 0x134) &&
             (active_scene == scene || active_scene == M32(manager + 0x58));
-    bool cursor = interface_layer && oblivion_menu::hide_cursor();
+    bool travel = interface_layer && oblivion_travel_on_lower_screen();
+    bool cursor = interface_layer && (travel || oblivion_menu::hide_cursor());
     if (active_scene != scene && !cursor) {
         __real_f_70E0A0(c);
         return;
@@ -247,7 +248,7 @@ extern "C" void __wrap_f_70E0A0(CPU *c) {
     if (active_scene == scene && oblivion_journal_paused()) {
         for (uint32_t menu_id : kHudMenuIds) hide_tile(menu_tile(menu_id));
     }
-    if (active_scene == scene && oblivion_live_travel_visible()) hide_tile(menu_tile(0x3E9));
+    if (travel) hide_tile(menu_tile(0x3E9));
     bool journal = active_scene == scene && oblivion_journal_hides_ui();
     if (journal) for (uint32_t menu = first_menu; menu <= 0x41B; ++menu) {
         if (oblivion_journal_hide(menu)) hide_tile(menu_tile(menu));
@@ -289,6 +290,7 @@ extern "C" void oblivion_hud_setup_guest(const char *version) {
 void oblivion_hud_frame(CPU *c) {
     auto hints = oblivion_menu::frame(c);
     oblivion_journal_frame(c);
+    if (oblivion_travel_on_lower_screen()) hints = {};
     oblivion_cheats_frame(c);
     bool main = in_main_menu();
     update_title_version(c, main);

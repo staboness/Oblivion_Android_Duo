@@ -7,6 +7,7 @@
 #include "oblivion_journal_policy.h"
 #include "oblivion_hud_compass.h"
 #include "oblivion_travel.h"
+#include "oblivion_stock_map.h"
 #include "oblivion_map_motion.h"
 #include "oblivion_local_motion.h"
 #include "oblivion_journal_map.h"
@@ -48,6 +49,13 @@ extern "C" int oblivion_journal_owns_pad() { return lower_owns_pad; }
 extern "C" uint32_t rt_invoke(CPU *c, uint32_t function, int count, const uint32_t *args) {
     for (auto section : oblivion_journal::show_section) {
         if (function == section) { section_call = function; return 0; }
+    }
+    if (function == 0x58CEB0) {
+        assert(count == 2);
+        auto v = value(c->r[1], args[0]);
+        assert(v);
+        M32(v+4) = args[1];
+        return 0;
     }
     assert(c->r[1] == manager);
     if (function == 0x57F9F0) {
@@ -471,6 +479,67 @@ static void test_map_motion() {
     assert(!full.usable(5) && full.base == 6);
 }
 
+static void test_stock_map() {
+    using namespace oblivion_journal;
+    auto old_w = M32(0xB06C4C);
+    for (auto resolution : {1440u, 1920u}) for (int page : {1, 2}) {
+        M32(0xB06C4C) = resolution;
+        auto map = root(menu_ids[Map]);
+        auto menu = menu_object(map);
+        MenuState state{manager, 0, map, menu, Map, page};
+        auto win = child(map, "clip", 63, 70, 180);
+        trait(win, oblivion_prompt::locus, 2);
+        trait(win, width, 640); trait(win, height, 540);
+        auto surface = child(win, "pan", page == 1 ? 46 : 41, -430, -360);
+        trait(surface, oblivion_prompt::locus, 2);
+        trait(surface, width, 2048); trait(surface, height, 2048);
+        trait(surface, user+10, 750); trait(surface, user+11, 630);
+        auto pins = surface;
+        if (page == 1) {
+            M32(menu+0x64) = child(surface, "terrain", 47, 0, 0);
+            pins = M32(menu+0x68) = child(surface, "local_icons", 48, 0, 0);
+            trait(pins, oblivion_prompt::locus, 2);
+        } else M32(menu+0x58) = surface;
+        auto pin = child(pins, "poi", page == 1 ? 49 : 43, 644, 564);
+        trait(pin, width, 32); trait(pin, height, 32); trait(pin, 0xFC9, 2);
+        auto goal = child(pins, "quest", 43, 644, 564);
+        trait(goal, user+5, 99); trait(goal, 0xFC9, 2);
+        StockMapTouch gesture;
+        auto canvas = oblivion_prompt::Canvas::current();
+        auto send = [&](StockMapTouch::Phase phase, float x, float y, int id = 7) {
+            return gesture.sample(phase, id, x / canvas.w, y / canvas.h, state);
+        };
+        auto before = clicks;
+        assert(!send(gesture.Down, 20, 400)); // outside viewport
+        assert(send(gesture.Down, 300, 400));
+        assert(!send(gesture.Up, 300, 400, 8));
+        assert(send(gesture.Up, 302, 401));
+        gesture.apply(&cpu, state);
+        gesture.apply(&cpu, state);
+        assert(clicks == before+1 && clicked == pin);
+        assert(send(gesture.Down, 300, 400));
+        assert(send(gesture.Move, 390, 350));
+        gesture.apply(&cpu, state);
+        int sign = page == 1 ? 1 : -1;
+        assert(std::abs(number(surface, user+10) - (750 + 90*sign)) < .01f);
+        assert(std::abs(number(surface, user+11) - (630 - 50*sign)) < .01f);
+        assert(send(gesture.Up, 300, 400));
+        gesture.apply(&cpu, state); // dragging back to the pin never clicks
+        assert(send(gesture.Down, 300, 400) && send(gesture.Up, 300, 400));
+        state.modal = message_menu;
+        gesture.apply(&cpu, state);
+        assert(!gesture.root && clicks == before+1);
+        assert(!send(gesture.Down, 300, 400));
+        state.modal = 0;
+        assert(send(gesture.Down, 300, 400) && send(gesture.Up, 300, 400));
+        state.page = 3;
+        gesture.apply(&cpu, state);
+        assert(!gesture.root && clicks == before+1);
+    }
+    clicks = clicked = 0;
+    M32(0xB06C4C) = old_w;
+}
+
 static void test_travel() {
     using namespace oblivion_journal;
     std::string page = R"({"section":3,"page":2,"rows":[{"name":"Kvatch"}],"modal":1001,"travel":true,"prompt":"Travel to Kvatch?","answers":["Yes","No"]})";
@@ -484,9 +553,14 @@ static void test_travel() {
         dialog.journal = paused;
         assert(!prompt.observe(0, dialog, 123));
         prompt.begin(1);
+        assert(prompt.covers(1, {}, 0) && !prompt.dialog);
+        assert(prompt.covers(2, dialog, 123) && !prompt.dialog);
+        assert(!prompt.covers(2, {oblivion_menu::dialogue, 0, false}, 123));
         assert(!prompt.observe(2, {}, 0));
         assert(prompt.observe(3, dialog, 123));
         assert(prompt.observe(9000, dialog, 123));
+        assert(!prompt.covers(9000, dialog, 456));
+        assert(prompt.covers(9000, dialog, 123));
         assert(prompt.accept() && !prompt.accept());
         assert(!prompt.observe(9010, {}, 0));
     }
@@ -786,11 +860,25 @@ static void test_menu() {
     auto inv = root(menu_ids[Inventory]);
     native_page = {manager, 0, inv, menu_object(inv), Inventory, 1};
     auto category = child(inv, "inv_tabs_p2", 2, 240, 450);
+    auto page = child(inv, "inv_background", 0, 40, 125);
+    trait(page, width, 745); trait(page, height, 792);
+    auto hud = root(0x3EC);
+    auto bar = child(hud, "hudmain_frame", 8, 24, 850);
+    trait(bar, width, 761); trait(bar, height, 90);
     for (auto mode : {journal_policy::Mode::Off, journal_policy::Mode::Live}) {
         mode_now = mode;
         input(0);
         auto labels = frame(&cpu);
-        assert(labels[hint_index(LeftShoulder)] && labels[hint_index(RightShoulder)] && labels[hint_index(Cancel)]);
+        auto [w, h] = oblivion_prompt::Canvas::current();
+        assert(labels[hint_index(LeftShoulder)] * w > 40);
+        assert(labels[hint_index(RightShoulder)] * w < 785);
+        assert(labels[hint_index(RightShoulder)+1] * h < 125);
+        assert(labels[hint_index(Cancel)] * w > 785 && labels[hint_index(Cancel)] * w < 835);
+        auto saved = native_page;
+        native_page = {};
+        auto gap = frame(&cpu);
+        assert(gap[hint_index(Cancel)] == labels[hint_index(Cancel)] && !gap[0]);
+        native_page = saved;
         press(0x100);
         assert(section_call == show_section[Stats]);
         press(0x200);
@@ -801,6 +889,38 @@ static void test_menu() {
         press(0x2000);
         assert(tab_keys == keys_before + 1);
     }
+    auto item = child(inv, "item", 90, 110, 255);
+    M32(manager + 0x88) = item;
+    float previous_x = 0;
+    for (auto width_px : {1440u, 1920u}) {
+        M32(0xB06C4C) = width_px;
+        auto labels = frame(&cpu);
+        auto canvas = oblivion_prompt::Canvas::current();
+        auto right = labels[hint_index(RightShoulder)] * canvas.w;
+        assert(right > 650 && right < 785 && labels[0] > 0);
+        if (previous_x) assert(std::abs(previous_x - right) < .01f);
+        previous_x = right;
+        float old_a = labels[0];
+        trait(page, x, 94);
+        auto moved = frame(&cpu);
+        assert(std::abs(moved[hint_index(RightShoulder)] * canvas.w - right - 54) < .01f);
+        assert(moved[0] == old_a);
+        trait(page, x, 40);
+    }
+    M32(manager + 0x88) = 0;
+    M32(0xB06C4C) = 1440;
+    auto magic = child(hud, "hudmain_magic_cover", 11, 330, 850);
+    trait(magic, target, 2);
+    auto before_switch = clicks;
+    assert(!input(0x200));
+    frame(&cpu);
+    assert(!input(0x200));
+    frame(&cpu);
+    input(0);
+    assert(clicked == magic && clicks == before_switch + 1);
+    trait(menu_tile(0x414), visible, 1);
+    top = 0;
+    assert(frame(&cpu) == Hints{});
 }
 
 #include "test_duo_services.h"
@@ -834,6 +954,7 @@ int main() {
     test_hud_changes();
     test_compass();
     test_travel();
+    test_stock_map();
     test_map_motion();
     test_frame_stats();
     test_buffs();

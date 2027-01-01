@@ -17,7 +17,7 @@
 #duo-journal #compass-ticks { inset: 0 0 10px; }
 #duo-journal #compass-ticks span:not(.minor) { font-size: clamp(13px, 3.4dvh, 18px); }
 #duo-journal .compass-marker { top: auto; bottom: 1px; height: 6px; opacity: .6; }
-#duo-journal .compass-goal { width: clamp(11px, 2.5dvh, 15px); }
+#duo-journal .compass-goal { width: clamp(13px, 2.9dvh, 17px); }
 
 .journal-resources {
   display: grid;

@@ -138,14 +138,32 @@ output { font-variant-numeric: tabular-nums; color: var(--value); }
 .compass-goal {
   position: absolute;
   bottom: -1px;
-  width: clamp(10px, 2.8dvh, 17px);
+  width: clamp(13px, 3.2dvh, 20px);
   aspect-ratio: 1;
   transform: translateX(-50%);
-  background: var(--quest-goal, #ae2419);
-  clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+  --gem: var(--quest-goal, #ae2419);
+  --arrow: polygon(50% 0, 97% 95%, 60% 79%, 50% 100%, 40% 79%, 3% 95%);
+  filter: drop-shadow(0 1px 1px #31170570);
   pointer-events: none;
 }
-.compass-goal.local-goal { background: var(--quest-local, #287127); }
+.compass-goal.local-goal { --gem: var(--quest-local, #287127); }
+.compass-goal::before, .compass-goal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: var(--arrow);
+}
+.compass-goal::before {
+  background: linear-gradient(110deg, #44230e 15%, #ffe1a0 39%, #8f5729 59%, #513014 80%);
+}
+.compass-goal::after {
+  inset: 10% 12% 13%;
+  background:
+    linear-gradient(115deg, transparent 26%, #fffae5a8 34%, transparent 41%),
+    linear-gradient(90deg, #fff5 0%, #fff1 48%, #340d0066 51%, #340d001a 85%),
+    linear-gradient(transparent 46%, #26080055),
+    var(--gem);
+}
 .compass-goal.behind-left { transform: translateX(-50%) rotate(-90deg); }
 .compass-goal.behind-right { transform: translateX(-50%) rotate(90deg); }
 .compass-marker::before, .vitals::before {

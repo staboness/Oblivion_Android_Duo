@@ -4,9 +4,9 @@
 
 The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
-## [Download 0.3 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.3)
+## [Download 0.4.2 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.4.2)
 
-Download [Oblivion-Duo-0.3.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.3/Oblivion-Duo-0.3.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
+Download [Oblivion-Duo-0.4.2.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.4.2/Oblivion-Duo-0.4.2.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
 
 Already using the public build? Install the new APK over it to keep your preferences.
 
@@ -19,9 +19,13 @@ The public **Oblivion Duo** app (`com.staboness.oblivionduo`) installs alongside
 - **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls. Character, Magic, Inventory and quest lists use a shared glass highlight.
 - **Files and themes.** Reorder active plugins, check dependencies, select an extra OBUI folder and choose Automatic or one of seven journal languages.
 
-### 0.4 source update
+### What's new in 0.4.2
 
-The live journal now keeps the compass above the resource bars. Red arrows point to a door on the route and green arrows point to an objective in the current location. Local map movement updates the player pin independently of terrain capture. A compact, themed travel prompt stays on the lower display and canceling keeps the map in place. The launcher separates its tabs from the settings below.
+In single-screen mode, **Settings** opens the full list of launcher options again. Drag the original local or world map to pan it, then tap a marker to select it. LB/RB and B now follow the journal instead of sitting in the corners of the screen.
+
+In Duo, the live journal keeps the quest compass above the resource bars. Red arrows point to a door on the route and green arrows point to an objective in the current location. Fast travel uses a compact, themed prompt on the lower display. Canceling keeps the map in place.
+
+**Known issue.** The live local map can briefly disappear and stutter while terrain refreshes.
 
 See the [changelog](CHANGELOG.md) and [device checklist](docs/DEVICE_TEST_PLAN.md).
 

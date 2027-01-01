@@ -1,5 +1,17 @@
 # Oblivion Duo changelog
 
+## [0.4.2](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.4.2) · 2027-01-01
+
+Android ARM64, version code 68. This release includes the 0.4 changes below and the 0.4.1 launcher fix.
+
+- **Single-screen settings.** Disabling the second display now leaves the launcher settings visible.
+- **Touch maps.** Drag the native local and world maps and tap available markers. A drag ending on a marker does not trigger travel. Switching pages or opening a dialog cancels the gesture.
+- **Native journal.** LB/RB and B follow the page and the lower frame. A remains beside the selected item or spell. Controller section changes use the native HUD buttons to reduce flicker.
+- **Fast travel.** Suppress the upper pointer and native question from the first render pass while the lower map opens its confirmation.
+- **Compass.** Both built-in themes add a gold rim and glass shading to the red and green quest arrows.
+
+**Known issue.** In live Duo mode the local map can briefly become unavailable and stutter during terrain updates.
+
 ## 0.4 · 2027-01-01
 
 Android ARM64, version code 66. The update uses the same package and signing certificate as 0.3.

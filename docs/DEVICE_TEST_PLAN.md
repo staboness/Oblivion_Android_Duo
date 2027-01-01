@@ -2,6 +2,19 @@
 
 Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox controller style), 1920×1080 main display and 1280×960 secondary display. First test: 2026-12-29. The owner confirmed the lower journal and its controller navigation work. Saves can be loaded and created.
 
+## Duo 0.4.2 — 2027-01-01
+
+The owner verified that 0.4.1 restored Settings in Single and that loot prompts and the A button next to inventory and spell rows were correct. The compass goal appeared in live Duo. The owner still saw a brief upper cursor and travel question, a flash on journal changes and an occasional missing local map during movement. Android presentation intervals and utilization samples for Single and live Duo are stored locally. No DuoPerf lines or separate paused run were captured.
+
+Build 68 was installed over 67 without launching. The device APK matched the signed release build. Hashes of the saves, plugin list, INI and controller configuration were unchanged. Both bundled themes passed packaging checks. The host tests passed, including ASan and UBSan for the native HUD tests. Lint reported 0 errors and 78 warnings.
+
+**Device checks pending**
+
+- [ ] In Single at 4:3 and 16:9, switch journal sections with LB/RB and cycle inventory categories with the D-pad. Check for flashes, repeated presses, a stray cursor or misplaced hints. A should follow the row and B should close the journal.
+- [ ] Drag each stock map with one finger. Dragging back over a pin must not activate it. Tap a discovered world marker, cancel the native prompt, then move the pointer with the right stick. Repeat with letterboxing.
+- [ ] From both lower maps in Duo, choose a discovered world destination with touch and the controller. Check the first frame for the native mouse and prompt. Confirm or cancel using only the lower prompt. Check a normal upper message and loot afterwards.
+- [ ] Check the compass goal in both themes and on both lower layouts. Confirm red for a door, green for a local goal and correct directions behind the player.
+
 ## Duo 0.4 — 2027-01-01
 
 Installed build 66 over build 65 on Retroid Pocket Duo without starting the app. The installed APK matched the signed build byte for byte by SHA-256. All seven files in the saves folder and the checked Oblivion.ini, Plugins.txt and gamepad.cfg matched their pre-update hashes. Gameplay testing remains open.
@@ -13,6 +26,10 @@ The owner confirmed live Duo controls and launcher navigation on 0.3. Local move
 - Android ARM64 release build 66 and lint passed with 0 errors and 78 warnings. The signed package passed identity, alignment, content and OBUI source consistency checks.
 - All 13 JavaScript tests passed. Fixtures covered the compass in a live journal, mixed route colors, clearing a goal, travel cancellation without a viewport reset and 129 local pin positions with a resize. The world map fixture still exercises 180 updates without reclustering.
 - Native fixtures with ASan and UBSan covered compass tile visibility, the door flag, stale map snapshots, travel suspension, interior rotation, map boundaries and 180 moving samples without a scheduled terrain refresh. Launcher, plugin, save, allocation, INI and virtual controller host checks passed.
+
+**Owner feedback on 0.4**
+
+The owner confirmed that the travel buttons work and the lower HUD no longer flashes on cancellation. The upper screen still briefly shows the pointer and the native question before the lower prompt appears.
 
 **On the handheld**
 
@@ -216,4 +233,4 @@ Maintain Oblivion Duo as an independently developed adaptation of the original A
 
 - [ ] Test all three display/journal modes on physical hardware, not only an emulator.
 - [ ] Increment version for implementation changes; preserve existing saves and custom OBUI packages.
-- [ ] Push source code only. No APKs or game files on GitHub.
+- [ ] Keep APKs and game files out of the Git tree. Attach the signed APK and its SHA-256 file to the GitHub release.

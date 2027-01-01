@@ -1,6 +1,6 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_menu_input.h"
-#include "oblivion_menu_anchors.h"
+#include "oblivion_stock_journal.h"
 #include "oblivion_pad_editor.h"
 #include "oblivion_pad.h"
 
@@ -17,6 +17,7 @@ constexpr uint16_t keys[SlotCount] = {confirm, back, secondary, 0x0100, 0x0200, 
 constexpr uint16_t actions = 0xF300;
 
 MenuCursor wheel_cursor;
+stock::Navigation journal_navigation;
 unsigned wheel_direction = 1;
 PickInput pick;
 struct Pending {
@@ -259,6 +260,8 @@ bool hide_cursor() {
     // controls. Do not wait for buttons or even a populated menu tree.
     if (!input_oblivion_pad_connected() || M8(0xB33415)) return false;
     auto top = Stack::read(M32(interface_manager)).top;
+    if (top == native_tab && !oblivion_journal_owns_pad())
+        return !pointer_root || pointer_root != current_menu().root;
     if (top == dialogue || top == container || top == lockpick) {
         return !pointer_root || pointer_root != menu_tile(top);
     }
@@ -270,6 +273,7 @@ bool hide_cursor() {
 Hints frame(CPU *cpu) {
     hidden = false;
     if (!input_oblivion_pad_connected()) {
+        journal_navigation = {};
         wheel_cursor.release();
         wheel_direction = 1;
         pick = {};
@@ -309,7 +313,7 @@ Hints frame(CPU *cpu) {
                     set_page(cpu, page, (page.page + (request.navigation == 4 ? 3 : 0)) % 5 + 1);
                 } else {
                     int section = (page.section + (request.slot == LeftShoulder ? 3 : 1)) % 4;
-                    call(cpu, show_section[section], 0);
+                    stock::switch_section(cpu, section);
                 }
             }
         } else if (editor.root) {
@@ -358,7 +362,15 @@ Hints frame(CPU *cpu) {
     if (ui.wheel.tile && pointer_root != ui.root) wheel_cursor.aim(ui.wheel.x, ui.wheel.y);
     else wheel_cursor.release(pointer_root != 0);
     if (!save_list(top) || !ui.root || pointer_root == ui.root) save_root = save_row = 0;
-    if (!ui.root) { pointer_root = 0; return {}; }
+    if (top != native_tab || pointer_root) journal_navigation = {};
+    if (!ui.root) {
+        pointer_root = 0;
+        if (top == native_tab && !current_menu().modal && journal_navigation.grace) {
+            hidden = true;
+            return journal_navigation.transition();
+        }
+        return {};
+    }
     hidden = pointer_root != ui.root;
     if (editor.root) return editor.hints();
     if (hidden && ui.initial && focus_in(ui.root) != ui.initial) {
@@ -370,20 +382,7 @@ Hints frame(CPU *cpu) {
         save_root = ui.root;
         save_row = ui.buttons[Accept];
     }
-    if (hidden && top == native_tab) {
-        // Keep the stock page and its native row focus, including on one screen.
-        auto hints = anchors(ui);
-        auto [w, h] = oblivion_prompt::Canvas::current();
-        if (w && h) {
-            float margin = .06f * h / w;
-            hints[hint_index(LeftShoulder)] = margin;
-            hints[hint_index(RightShoulder)] = 1 - margin;
-            hints[hint_index(LeftShoulder)+1] = hints[hint_index(RightShoulder)+1] = .05f;
-            hints[hint_index(Cancel)] = 1 - margin;
-            hints[hint_index(Cancel)+1] = .945f;
-        }
-        return hints;
-    }
+    if (hidden && top == native_tab) return journal_navigation.layout(ui, current_menu());
     return hidden || (!service(top) && !ui.list.count && !ui.native_focus) ? anchors(ui) : Hints{};
 }
 }

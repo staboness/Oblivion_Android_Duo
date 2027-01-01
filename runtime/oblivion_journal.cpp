@@ -6,6 +6,7 @@
 #include "oblivion_journal_data.h"
 #include "oblivion_menu_stack.h"
 #include "oblivion_travel.h"
+#include "oblivion_stock_map.h"
 #include "oblivion_map_motion.h"
 #include "oblivion_local_motion.h"
 #include "oblivion_loot.h"
@@ -20,6 +21,7 @@
 #include <string_view>
 #include <vector>
 
+extern "C" void bridge_view_rect(float *, float *, float *, float *);
 using namespace oblivion_ui;
 using namespace oblivion_journal;
 
@@ -62,6 +64,7 @@ int layout = Keyboard, focus_row = -1;
 float preview_angle = 0;
 bool was_open = false;
 TravelPrompt travel;
+StockMapTouch stock_map;
 
 bool travel_dialog(uint32_t manager) {
     return travel.pending && travel.observe(SDL_GetTicks(), oblivion_menu::Stack::read(manager),
@@ -273,6 +276,10 @@ void select_row(CPU *cpu, const MenuState &state, int row, int generation, bool 
             if (state.section == Map && state.page == 2 && target.atlas) travel.begin(SDL_GetTicks());
             // Only the engine can change the active quest and its objectives.
             call_tile(cpu, state.menu, target.tile, 3);
+            // The off-screen map can still be on the synthetic stack here.
+            // Only claim an actual modal until LiveMenuScope has unwound.
+            if (travel.pending && oblivion_menu::Stack::read(state.manager).top == message_menu &&
+                    travel_dialog(state.manager)) owns_controls.store(true);
         }
         return;
     }
@@ -426,9 +433,10 @@ int oblivion_activate_layout() {
 
 bool oblivion_journal_open() { return journal_policy::active() && open.load(); }
 bool oblivion_journal_paused() { return journal_policy::paused(); }
-bool oblivion_live_travel_visible() {
-    return journal_policy::active() && !journal_policy::paused() && travel.dialog && owns_controls.load()
-            && menu_tile(message_menu) == travel.dialog;
+bool oblivion_travel_on_lower_screen() {
+    return travel.pending && journal_policy::active() && !M8(0xB33415) &&
+            travel.covers(SDL_GetTicks(), oblivion_menu::Stack::read(M32(interface_manager)),
+                          menu_tile(message_menu));
 }
 bool oblivion_journal_rendering() { return oblivion_journal_paused() && static_cast<bool>(current_menu()); }
 bool oblivion_journal_hides_ui() { return oblivion_journal_paused() && static_cast<bool>(current_menu(true)); }
@@ -442,7 +450,22 @@ bool oblivion_journal_hide(uint32_t menu) {
 }
 
 extern "C" int oblivion_journal_input(const SDL_Event *event) {
-    if (!journal_policy::active()) return 0;
+    if (!journal_policy::active()) {
+        if (event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+            stock_map = {};
+        if (event->type != SDL_FINGERDOWN && event->type != SDL_FINGERMOTION && event->type != SDL_FINGERUP)
+            return 0;
+        if (!stock_map.root && event->type != SDL_FINGERDOWN) return 0;
+        auto state = current_menu();
+        if (!stock_map.root && state.section != Map) return 0;
+        float x0, y0, x1, y1;
+        bridge_view_rect(&x0, &y0, &x1, &y1);
+        if (!(x1 > x0 && y1 > y0)) return 0;
+        const auto &f = event->tfinger;
+        auto phase = event->type == SDL_FINGERDOWN ? StockMapTouch::Down :
+                     event->type == SDL_FINGERUP ? StockMapTouch::Up : StockMapTouch::Move;
+        return stock_map.sample(phase, f.fingerId, (f.x - x0) / (x1 - x0), (f.y - y0) / (y1 - y0), state);
+    }
     bool journal = owns_controls.load();
     if (event->type == SDL_CONTROLLERBUTTONDOWN) {
         layout = controller_layout(event->cbutton.which);
@@ -727,6 +750,7 @@ void oblivion_journal_frame(CPU *cpu) {
     const Mode mode = journal_policy::mode();
     if (mode != previous_mode) {
         previous_mode = mode;
+        stock_map = {};
         travel = {};
         loot_root = 0;
         was_open = false;
@@ -738,6 +762,7 @@ void oblivion_journal_frame(CPU *cpu) {
         oblivion_journal_local_map(0);
         oblivion_journal_release_render_target();
     }
+    if (mode == Mode::Off && stock_map.root) stock_map.apply(cpu, current_menu());
     if (mode == Mode::Paused) {
         if (travel.pending) travel_dialog(M32(interface_manager));
         paused_journal_frame(cpu);
@@ -749,7 +774,9 @@ void oblivion_journal_frame(CPU *cpu) {
         && guest_range(player, 0x628) && M32(player) == 0xA73A0C && M32(player+0x40)
         && number(menu_tile(0x414), visible) != 2;
     if (in_world && live_player == player && live_section == Map && live_travel_frame(cpu, manager)) return;
-    owns_controls.store(false);
+    // A native message can already be visible while its answer tiles are
+    // being built. Do not send the same press to the upper menu in that gap.
+    owns_controls.store(in_world && travel.dialog && oblivion_travel_on_lower_screen());
     if (!in_world) {
         travel = {};
         open.store(false);

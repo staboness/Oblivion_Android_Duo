@@ -10,11 +10,16 @@ struct TravelPrompt {
 
     void begin(uint32_t now) { *this = {now, 0, true, false}; }
 
+    // The first cull can precede the next Present. The renderer must not
+    // change dialog ownership or wait for the lower WebView to acknowledge it.
+    bool covers(uint32_t now, const oblivion_menu::Stack &stack, uint32_t root) const {
+        if (!pending || stack.parent_service) return false;
+        if (dialog) return stack.top == message_menu && dialog == root;
+        return now - started <= 750 && (stack.top <= 1 || stack.top == message_menu);
+    }
+
     bool observe(uint32_t now, const oblivion_menu::Stack &stack, uint32_t root) {
-        if (!pending) return false;
-        if (stack.parent_service || (stack.top > 1 && stack.top != message_menu) ||
-                (dialog && (stack.top != message_menu || dialog != root)) ||
-                (!dialog && now - started > 750)) {
+        if (!covers(now, stack, root)) {
             *this = {};
             return false;
         }
