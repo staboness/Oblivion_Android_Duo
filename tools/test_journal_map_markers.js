@@ -41,6 +41,7 @@ test('moving the player and selecting a row reuse existing pin nodes and images'
   context.document = { createElement: element };
   context.Image = function () { return element(); };
   const host = element();
+  context.window.CSS = { supports: name => name === 'translate' };
   const controller = context.window.createDuoMapMarkers({
     container: host, texture: value => value, activate() {}
   });
@@ -74,9 +75,22 @@ test('moving the player and selecting a row reuse existing pin nodes and images'
   assert.equal(host.children[1].style.left, '80%');
   assert.equal(old.style.top, '50%');
   assert.equal(host.children[0].children[0], image);
+  // Local movement uses only compositor translations, including after resize.
+  controller.update({page: 1, rows: [{ player: true, x: .25, y: .5, icon: 'arrow.dds' }]});
+  controller.layout(1024, 512, 1);
+  for (let frame = 0; frame <= 128; frame++) {
+    controller.movePlayer({ movePlayer: 0, x: .25 + frame / 1024, y: .5 - frame / 1024 });
+    assert.equal(old.style.left, '25%');
+    assert.equal(old.style.top, '50%');
+  }
+  assert.equal(old.style.translate, '128px -64px');
+  assert.match(old.style.transition, /^translate /);
+  controller.layout(512, 256, 2);
+  assert.equal(old.style.translate, '64px -32px');
   context.window.duoMapClusters = oldClusters;
   controller.update({rows: [{ x: .25, y: .41, objective: true, name: 'Quest target', icon: 'goal.dds' }]});
   assert.match(old.className, /objective/);
+  assert.equal(old.style.translate, '');
   assert.equal(old.style.top, '41%');
   assert.equal(image.src, 'goal.dds');
   controller.update(first);

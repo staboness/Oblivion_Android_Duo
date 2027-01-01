@@ -7,6 +7,7 @@
 #include "oblivion_menu_stack.h"
 #include "oblivion_travel.h"
 #include "oblivion_map_motion.h"
+#include "oblivion_local_motion.h"
 #include "oblivion_loot.h"
 #include "oblivion_journal_map.h"
 #include <SDL2/SDL.h>
@@ -48,6 +49,7 @@ jlong published_revision = 0;
 MapMotion published_motion;
 
 // The guest thread alone accesses tiles, row handles and preview transforms.
+LocalMotion local_motion;
 std::vector<Row> targets;
 int target_generation = 0;
 int selected = -1, inspected = -1;
@@ -100,6 +102,20 @@ void publish(CPU *cpu, const MenuState &state) {
         character_rows(cpu, state, rows);
     } else if (state.section == Map && state.page <= 2) {
         map = map_rows(state, rows);
+        if (state.page == 1 && state.root == local_motion.root && !journal_policy::paused()) {
+            for (auto &row : rows) if (row.player) {
+                if (local_motion.pending) local_motion.anchor(row.x, row.y, map.width, map.height);
+                // Touch/inspection also publishes a full snapshot between captures.
+                // Keep the pin where the latest motion update placed it.
+                LocalMotion::Point pin;
+                if (local_motion.player_position(M32(0xB333C4), pin)) {
+                    row.x = pin.x;
+                    row.y = pin.y;
+                }
+                break;
+            }
+            local_motion.pending = false;
+        }
     } else {
         truncated = list_rows(cpu, state, rows, inspected >= 0 && inspected < static_cast<int>(targets.size()) ? targets[inspected].tile : 0);
     }
@@ -114,10 +130,8 @@ void publish(CPU *cpu, const MenuState &state) {
     }
     targets = std::move(rows);
     std::string json = "{\"section\":" + std::to_string(state.section) + ",\"page\":" + std::to_string(state.page)
-            + ",\"layout\":" + std::to_string(layout) + ",\"modal\":" + std::to_string(state.modal)
+            + ",\"layout\":" + std::to_string(layout)
             + ",\"generation\":" + std::to_string(target_generation) + ",\"selected\":" + std::to_string(selected);
-    if (state.modal == message_menu && state.section == Map && state.page == 2 && travel_dialog(state.manager))
-        json += ",\"travel\":true";
     if (oblivion_pad_native_enabled()) {
         static oblivion_pad::Bindings last;
         static std::string bindings;
@@ -170,6 +184,7 @@ void publish(CPU *cpu, const MenuState &state) {
                 motion.start = json.size() + 1;
             }
             json += ",\"x\":" + std::to_string(row.x) + ",\"y\":" + std::to_string(row.y);
+            if (row.player && motion.start) motion.xy_end = json.size();
             if (row.atlas) json += ",\"crop\":[" + std::to_string(row.crop_left) + ',' + std::to_string(row.crop_top) + ']';
             if (row.color != std::array<int, 3>{255, 255, 255}) {
                 json += ",\"tint\":[" + std::to_string(row.color[0]) + ',' + std::to_string(row.color[1]) + ',' + std::to_string(row.color[2]) + ']';
@@ -195,6 +210,12 @@ void publish(CPU *cpu, const MenuState &state) {
         json += ",\"mapAspect\":" + std::to_string(std::clamp(map.width / map.height, .5f, 2.f));
     }
     json += ",\"location\":"; quote(json, map.title);
+    json += ",\"detail\":";
+    quote(json, selected_tooltip);
+    // Keep the modal payload last for suspend_snapshot().
+    json += ",\"modal\":" + std::to_string(state.modal);
+    if (state.modal == message_menu && state.section == Map && state.page == 2 && travel_dialog(state.manager))
+        json += ",\"travel\":true";
     json += ",\"prompt\":"; quote(json, dialog_prompt(state));
     if (state.modal == quantity_menu) {
         uint32_t menu = menu_object(menu_tile(state.modal));
@@ -203,8 +224,6 @@ void publish(CPU *cpu, const MenuState &state) {
             json += ",\"amount\":" + std::to_string(amount);
         }
     }
-    json += ",\"detail\":";
-    quote(json, selected_tooltip);
     json += ",\"answers\":[";
     first = true;
     for (auto button : dialog_buttons(state)) {
@@ -526,6 +545,7 @@ bool live_travel_frame(CPU *cpu, uint32_t manager) {
     if (!state || state.page != 2 || M8(0xB33415)) { travel = {}; return false; }
     state.modal = message_menu;
     if (dialog_buttons(state).empty()) return false;
+    suspended = false;
     open.store(true);
     owns_controls.store(true);
     std::deque<Command> pending;
@@ -548,19 +568,11 @@ bool live_travel_frame(CPU *cpu, uint32_t manager) {
 void suspend_journal() {
     if (suspended) return;
     suspended = true;
+    local_motion = {};
     std::lock_guard<std::mutex> lock(shared);
     published_motion = {};
     commands.clear();
-    if (last_modal == message_menu) {
-        published = "{}";
-        ++published_revision;
-        return;
-    }
-    auto pos = published.find("\"modal\":0");
-    if (pos != std::string::npos) {
-        published.replace(pos, 9, "\"modal\":1");
-        ++published_revision;
-    }
+    if (suspend_snapshot(published)) ++published_revision;
 }
 } // namespace
 
@@ -576,22 +588,29 @@ void oblivion_journal_warm_map(CPU *cpu) {
             || M32(player + 0x40) != live_cell || M32(manager+0xE0)
             || M8(manager+8) == 4 || M8(0xB33415) || number(menu_tile(0x3EC), visible) != 2) return;
     const bool local_selected = live_section == Map && live_pages[Map] == 1;
+    if (!local_selected && local_motion.root) local_motion = {};
     const bool cached = oblivion_journal_cached_map(live_cell) != 0;
     if (!local_selected && (cached || live_section == Map)) return;
     static uint32_t attempted_cell = 0, attempted_at = 0;
     static unsigned idle_misses = 0;
     uint32_t now = SDL_GetTicks();
+    const float px = MF32(player + 0x2C), py = MF32(player + 0x30);
+    if (!std::isfinite(px) || !std::isfinite(py)) return;
+    bool recentered = false;
+    if (local_selected && cached && local_motion.matches(live_root, live_cell)) {
+        auto point = local_motion.rotate(px, py);
+        recentered = local_motion.crossed(point);
+        if (local_motion.ready && !local_motion.refresh(now, point)) return;
+    }
     if (attempted_cell != live_cell || cached) idle_misses = 0;
     // Keep active map refresh responsive, but avoid repeatedly constructing
     // native render targets when a hidden map cannot yet be rendered.
     const uint32_t interval = local_selected ? 650u : std::min(15000u, 1500u << idle_misses);
-    if (attempted_cell == live_cell && now - attempted_at < interval) return;
+    if (!recentered && attempted_cell == live_cell && now - attempted_at < interval) return;
     attempted_cell = live_cell;
     attempted_at = now;
     if (!local_selected) idle_misses = std::min(4u, idle_misses + 1);
 
-    static MapSampler local_sample;
-    if (!local_sample.due(now, MF32(player + 0x2C), MF32(player + 0x30), !cached)) return;
     LiveMenuScope scope(manager);
     MenuState state = live_menu(manager, Map);
     if (!state) {
@@ -610,7 +629,8 @@ void oblivion_journal_warm_map(CPU *cpu) {
         const uint32_t update = 1, force = 0;
         call(cpu, 0x58FBA0, state.root, 1, &update);
         call(cpu, 0x5BA4D0, 0, 1, &force);
-        oblivion_journal_local_map(M32(state.menu+0x64), live_cell);
+        if (oblivion_journal_local_map(M32(state.menu+0x64), live_cell, recentered) && local_selected)
+            local_motion.capture(now, state.root, live_cell, px, py);
         set_visibility(cpu, state.root, false);
         M32(state.menu+0x24) = old_flags;
     }
@@ -712,6 +732,7 @@ void oblivion_journal_frame(CPU *cpu) {
         was_open = false;
         last_section = -1;
         preview_angle = 0;
+        local_motion = {};
         live_root = live_player = live_cell = 0;
         suspended = false;
         oblivion_journal_local_map(0);
@@ -740,6 +761,7 @@ void oblivion_journal_frame(CPU *cpu) {
         }
         was_open = false;
         last_section = -1;
+        local_motion = {};
         live_root = live_player = live_cell = 0;
         return;
     }
@@ -761,6 +783,7 @@ void oblivion_journal_frame(CPU *cpu) {
     }
     uint32_t cell = M32(player+0x40);
     if (cell != live_cell) {
+        local_motion = {};
         live_cell = cell;
         if (live_section == Map) live_root = 0;
         oblivion_journal_local_map(0);
@@ -774,6 +797,20 @@ void oblivion_journal_frame(CPU *cpu) {
     }
     uint32_t now = SDL_GetTicks();
     bool periodic = pending.empty() && !suspended && live_root && !last_modal;
+    if (local_motion.root && (live_section != Map || live_pages[Map] != 1)) local_motion = {};
+    if (periodic && local_motion.matches(live_root, cell) && menu_tile(menu_ids[Map]) == live_root) {
+        if (local_motion.pending) {
+            periodic = false; // Publish a newly captured grid and anchor its player once.
+        } else if (local_motion.ready) {
+            if (now - local_motion.sent < 80) return;
+            local_motion.sent = now;
+            LocalMotion::Point pin;
+            if (!local_motion.player_position(player, pin)) return;
+            std::lock_guard<std::mutex> lock(shared);
+            if (published_motion.move(published, pin.x, pin.y)) ++published_revision;
+            return;
+        }
+    }
     if (periodic && now - sampled_at < 650) return;
     if (live_section == Map && live_pages[Map] <= 2) {
         static MapSampler sample;

@@ -1,5 +1,15 @@
 # Oblivion Duo changelog
 
+## 0.4 · 2027-01-01
+
+Android ARM64, version code 66. The update uses the same package and signing certificate as 0.3.
+
+- **Quest compass.** The live journal shares the HUD compass. The game's own route tells the lower screen whether to show a red arrow for a door or a green one for a nearby goal in the same location. Changing or clearing an objective updates the markers.
+- **Local map.** Live movement updates just the player pin, with a correction for rotated interiors. The map refreshes when the native grid changes. Routine terrain and fog capture waits for a pause in movement. Frame times still need a handheld test.
+- **Fast travel.** The question fits its contents at the center of the lower display. The buttons use the active OBUI palette and the same glyphs as the main HUD. Xbox shows a green A to confirm and a red B to cancel. The map stays visible while the game closes the dialog.
+- **Launcher.** A shaded band and an accent line separate the tab strip from the active page.
+- **Themes.** Added optional `live` and `questThroughDoors` fields and the `--quest-local` color. Existing themes can keep reading numeric `questBearings` and full map snapshots. Both bundled themes and the [OBUI guide](docs/OBUI.md) are updated.
+
 ## [0.3](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.3) · 2026-12-31
 
 Android ARM64, version code 65. Install over the public 0.2 package to keep launcher settings.

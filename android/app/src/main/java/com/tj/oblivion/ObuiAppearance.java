@@ -60,10 +60,7 @@ final class ObuiAppearance {
         return context.getColor(resource);
     }
 
-    Drawable backdrop(Context context) {
-        if (colors.isEmpty()) return context.getDrawable(R.drawable.launcher_parchment);
-        int paper = paper(context);
-        int edge = token(context, "edge", R.color.launcher_side_border);
+    private Drawable paperTexture(Context context) {
         if (paperBitmap == null && paperImage != null) {
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inJustDecodeBounds = true;
@@ -73,14 +70,19 @@ final class ObuiAppearance {
             while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 2048) opts.inSampleSize *= 2;
             paperBitmap = BitmapFactory.decodeByteArray(paperImage, 0, paperImage.length, opts);
         }
-        Drawable texture = new ColorDrawable(Color.TRANSPARENT);
-        if (paperBitmap != null) {
-            BitmapDrawable bitmap = new BitmapDrawable(context.getResources(), paperBitmap);
-            bitmap.setGravity(Gravity.FILL);
-            bitmap.setFilterBitmap(true);
-            if (multiply) bitmap.setColorFilter(paper, PorterDuff.Mode.MULTIPLY);
-            texture = bitmap;
-        }
+        if (paperBitmap == null) return new ColorDrawable(Color.TRANSPARENT);
+        BitmapDrawable bitmap = new BitmapDrawable(context.getResources(), paperBitmap);
+        bitmap.setGravity(Gravity.FILL);
+        bitmap.setFilterBitmap(true);
+        if (multiply) bitmap.setColorFilter(paper(context), PorterDuff.Mode.MULTIPLY);
+        return bitmap;
+    }
+
+    Drawable backdrop(Context context) {
+        if (colors.isEmpty()) return context.getDrawable(R.drawable.launcher_parchment);
+        int paper = paper(context);
+        int edge = token(context, "edge", R.color.launcher_side_border);
+        Drawable texture = paperTexture(context);
         LayerDrawable layers = new LayerDrawable(new Drawable[]{
                 rounded(context, paper), texture, new ColorDrawable(edge), new ColorDrawable(edge)
         });
@@ -90,6 +92,51 @@ final class ObuiAppearance {
         layers.setLayerGravity(2, Gravity.LEFT | Gravity.FILL_VERTICAL);
         layers.setLayerGravity(3, Gravity.RIGHT | Gravity.FILL_VERTICAL);
         return layers;
+    }
+
+    Drawable tabHeader(Context context) {
+        int edge = token(context, "edge", R.color.launcher_side_border);
+        int tint = color(context, R.color.launcher_accent) & 0xFFFFFF;
+        GradientDrawable wash = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{tint | 0x16000000, tint | 0x32000000});
+        LayerDrawable band = new LayerDrawable(new Drawable[]{wash, new ColorDrawable(edge)});
+        band.setLayerHeight(1, dp(context, 1));
+        band.setLayerGravity(1, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL);
+        return band;
+    }
+
+    Drawable tabSelection(Context context) {
+        int paper = paper(context) & 0xFFFFFF;
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{paper | 0x58000000, paper | 0xED000000});
+    }
+
+    Drawable travelPaper(Context context) {
+        int edge = token(context, "edge", R.color.launcher_side_border);
+        GradientDrawable rim = new GradientDrawable();
+        rim.setStroke(dp(context, 2), edge);
+        GradientDrawable line = new GradientDrawable();
+        line.setStroke(dp(context, 1), token(context, "rule", R.color.launcher_rule));
+        // A parchment texture can be larger than the entire second display.
+        // Let the question and its buttons alone measure the floating sheet.
+        LayerDrawable sheet = new LayerDrawable(new Drawable[]{
+                new ColorDrawable(paper(context)), paperTexture(context), rim, line
+        }) {
+            @Override public int getIntrinsicWidth() { return -1; }
+            @Override public int getIntrinsicHeight() { return -1; }
+        };
+        int inset = dp(context, 5);
+        sheet.setLayerInset(3, inset, inset, inset, inset);
+        return sheet;
+    }
+
+    Drawable travelButton(Context context) {
+        int tint = token(context, "accent", R.color.launcher_accent) & 0xFFFFFF;
+        GradientDrawable chip = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{tint | 0x07000000, tint | 0x20000000});
+        chip.setCornerRadius(dp(context, 3));
+        chip.setStroke(dp(context, 1), token(context, "edge", R.color.launcher_side_border));
+        return ripple(context, chip);
     }
 
     Drawable surface(Context context) {

@@ -29,4 +29,15 @@ struct TravelPrompt {
         return true;
     }
 };
+
+// Modal fields are the final part of a live snapshot. A closing native
+// dialog can leave the game in menu mode for several frames. Freeze the
+// existing page in that interval, keeping its map, zoom and generation.
+inline bool suspend_snapshot(std::string &json) {
+    auto modal = json.rfind(",\"modal\":");
+    if (modal == std::string::npos) return false;
+    json.resize(modal);
+    json += ",\"modal\":1,\"prompt\":\"\",\"answers\":[]}";
+    return true;
+}
 }

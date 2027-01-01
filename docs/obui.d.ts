@@ -33,6 +33,8 @@ declare namespace Obui {
     charge?: Charge;
     effects?: HudEffect[];
     questBearings?: number[];
+    /** Since 0.4, one flag per bearing. True for a door, false for a local goal. */
+    questThroughDoors?: boolean[];
     spell: string;
   };
 
@@ -86,6 +88,8 @@ declare namespace Obui {
 
   interface OpenJournal {
     section: Section;
+    /** Since 0.4, true when gameplay continues under the journal. */
+    live?: boolean;
     /** Read-only player inventory alongside a native loot window. */
     loot?: boolean;
     weight?: string;

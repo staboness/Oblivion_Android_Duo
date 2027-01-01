@@ -109,6 +109,7 @@ final class DuoJournal {
                 return;
             }
             active = state.has("section");
+            if (active) state.put("live", mode == DuoJournalMode.LIVE);
             loot = state.optBoolean("loot");
             blocked = state.optInt("modal") != 0;
             if (!active || blocked || loot) cheats.close();
@@ -178,7 +179,7 @@ final class DuoJournal {
             String legend = i == 0 ? CONFIRM[layout] : i == answers.length() - 1 ? BACK[layout] : "";
             String label = answers.optString(i);
             if (label.isEmpty()) label = travel ? (i == 0 ? "Yes" : "No") : (i == 0 ? "OK" : "Cancel");
-            confirmation.button(withLegend(legend, label), () -> request(ANSWER, index, generation, true));
+            confirmation.button(label, legend, layout, i == 0, () -> request(ANSWER, index, generation, true));
         }
     }
 
@@ -186,10 +187,6 @@ final class DuoJournal {
         if (confirmation != null) confirmation.close();
         confirmation = null;
         currentConfirmation = "";
-    }
-
-    private static String withLegend(String legend, String label) {
-        return legend.isEmpty() ? label : legend + "  " + label;
     }
 
     static WebResourceResponse texture(Uri uri, HudIconLoader assets) {

@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <string>
 
@@ -6,7 +8,7 @@ namespace oblivion_journal {
 // Byte offsets into the canonical snapshot, never guest addresses. A client
 // that missed a static change or lacks the delta API always gets the full map.
 struct MapMotion {
-    size_t start = 0, end = 0, index = 0;
+    size_t start = 0, xy_end = 0, end = 0, index = 0;
     int64_t base = 0;
     std::string delta;
 
@@ -21,6 +23,20 @@ struct MapMotion {
         base = old.base;
         delta = "{\"movePlayer\":" + std::to_string(index) + "," +
                 next.substr(start, end - start) + "}";
+    }
+
+    // Keep the full snapshot current for older themes and missed revisions.
+    // The marker's tint and angle follow the two fields being replaced.
+    bool move(std::string &snapshot, float x, float y) {
+        if (!start || xy_end <= start || end < xy_end || end > snapshot.size() ||
+                !std::isfinite(x) || !std::isfinite(y)) return false;
+        std::string xy = "\"x\":" + std::to_string(x) + ",\"y\":" + std::to_string(y);
+        if (!snapshot.compare(start, xy_end - start, xy)) return false;
+        snapshot.replace(start, xy_end - start, xy);
+        end = end - xy_end + start + xy.size();
+        xy_end = start + xy.size();
+        delta = "{\"movePlayer\":" + std::to_string(index) + "," + snapshot.substr(start, end - start) + "}";
+        return true;
     }
 
     bool usable(int64_t previous) const {

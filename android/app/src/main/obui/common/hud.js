@@ -31,9 +31,15 @@ const compassTicks = Array.from({ length: 16 }, (_, index) => {
 
 // Match the 180-degree ribbon. Goals behind the player become edge arrows.
 const goalPins = [];
-function renderGoals(bearing, goals) {
+// Keep the same compass, including the last HUD sample, in both layouts.
+window.placeDuoCompass = journal => {
+  const parent = journal || gameHud;
+  if (compass.parentElement !== parent) parent.prepend(compass);
+};
+function renderGoals(bearing, goals, doors) {
   let count = 0;
-  for (const goal of goals || []) {
+  for (let i = 0; i < (goals?.length || 0); ++i) {
+    const goal = goals[i];
     if (!Number.isFinite(goal)) continue;
     const delta = (goal - bearing + 540) % 360 - 180;
     let pin = goalPins[count++];
@@ -44,17 +50,18 @@ function renderGoals(bearing, goals) {
       goalPins.push(pin);
     }
     pin.hidden = false;
-    pin.className = 'compass-goal' + (delta < -90 ? ' behind-left' : delta > 90 ? ' behind-right' : '');
+    pin.className = 'compass-goal' + (doors?.[i] === false ? ' local-goal' : '') +
+        (delta < -90 ? ' behind-left' : delta > 90 ? ' behind-right' : '');
     pin.style.left = Math.max(2, Math.min(98, 50 + delta / 2)) + '%';
   }
   for (; count < goalPins.length; ++count) goalPins[count].hidden = true;
 }
 
-function renderCompass(bearing, goals) {
+function renderCompass(bearing, goals, doors) {
   const available = Number.isFinite(bearing) && bearing >= 0;
   compass.setAttribute('aria-label', available ? `Bearing ${Math.round(bearing) % 360} degrees` : 'Compass unavailable');
   compassTrack.hidden = !available;
-  renderGoals(bearing, available ? goals : null);
+  renderGoals(bearing, available ? goals : null, doors);
   if (!available) return;
   compassTicks.forEach((tick, index) => {
     const offset = (index * 22.5 - bearing + 540) % 360 - 180;
@@ -67,11 +74,11 @@ window.updateHud = state => {
   gameHud.hidden = !state.ready;
   placeholder.hidden = state.ready;
   renderEffects(state.ready ? state.effects : null);
-  if (!state.ready) return;
+  if (!state.ready) return renderCompass(-1);
 
   const { values } = state;
   window.updateJournalResources?.(values);
-  renderCompass(values[6], state.questBearings);
+  renderCompass(values[6], state.questBearings, state.questThroughDoors);
   vitals.forEach((vital, index) => {
     const current = values[index * 2];
     const maximum = values[index * 2 + 1];

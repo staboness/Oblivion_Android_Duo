@@ -32,19 +32,22 @@ final class JournalConfirmation {
         LinearLayout paper = new LinearLayout(context);
         paper.setOrientation(LinearLayout.VERTICAL);
         paper.setGravity(Gravity.CENTER_HORIZONTAL);
-        paper.setBackground(travel ? appearance.backdrop(context) : appearance.surface(context));
-        int horizontal = dp(travel ? 24 : 10), vertical = dp(travel ? 17 : 6);
+        paper.setBackground(travel ? appearance.travelPaper(context) : appearance.surface(context));
+        int horizontal = dp(travel ? 18 : 10), vertical = dp(travel ? 13 : 6);
         paper.setPadding(horizontal, vertical, horizontal, vertical);
         TextView prompt = text(Html.fromHtml(title, Html.FROM_HTML_MODE_COMPACT).toString().trim());
-        prompt.setMaxWidth(dp(travel ? 390 : 540));
-        if (travel) prompt.setTextSize(20);
-        paper.addView(prompt);
+        prompt.setMaxWidth(dp(travel ? 310 : 540));
+        if (travel) {
+            prompt.setTextSize(17);
+            prompt.setIncludeFontPadding(false);
+        }
+        paper.addView(prompt, WRAP, WRAP);
         if (travel) {
             View rule = new View(context);
             rule.setBackgroundColor(appearance.color(context, R.color.launcher_accent));
             rule.setAlpha(.5f);
-            LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(dp(132), dp(1));
-            line.setMargins(0, dp(12), 0, dp(8));
+            LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(dp(104), dp(1));
+            line.setMargins(0, dp(8), 0, dp(4));
             paper.addView(rule, line);
         }
         actions = new LinearLayout(context);
@@ -52,7 +55,7 @@ final class JournalConfirmation {
         HorizontalScrollView buttons = new HorizontalScrollView(context);
         buttons.setHorizontalScrollBarEnabled(false);
         buttons.addView(actions);
-        paper.addView(buttons);
+        paper.addView(buttons, WRAP, WRAP);
         if (travel) {
             FrameLayout scrim = new FrameLayout(context);
             scrim.setBackgroundColor(0x78201409);
@@ -86,19 +89,39 @@ final class JournalConfirmation {
     }
 
     void button(String label, Runnable onClick) {
+        button(label, "", 0, false, onClick);
+    }
+
+    void button(String label, String legend, int layout, boolean confirm, Runnable onClick) {
         Button button = new Button(context);
-        button.setText(label);
+        String description = legend.isEmpty() ? label : legend + "  " + label;
+        button.setText(travel ? label : description);
         appearance.styleButton(button, false);
         button.setTypeface(Typeface.SERIF);
         button.setAllCaps(false);
-        if (travel) button.setMinWidth(dp(104));
+        if (travel) {
+            button.setStateListAnimator(null);
+            button.setBackground(appearance.travelButton(context));
+            button.setTextSize(16);
+            button.setPadding(dp(11), 0, dp(11), 0);
+            button.setMinWidth(dp(82));
+            button.setMinimumWidth(dp(82));
+            button.setMinHeight(dp(48));
+            if (!legend.isEmpty()) {
+                button.setContentDescription(description);
+                button.setCompoundDrawablePadding(dp(7));
+                button.setCompoundDrawablesRelative(
+                        HudActionPrompt.answerBadge(context.getResources(), layout, confirm, dp(23)),
+                        null, null, null);
+            }
+        }
         button.setOnClickListener(v -> {
             if (travel && sent) return;
             sent = true;
             onClick.run();
         });
         LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(WRAP, WRAP);
-        placement.setMargins(dp(4), dp(4), dp(4), 0);
+        placement.setMargins(dp(4), travel ? 0 : dp(4), dp(4), 0);
         actions.addView(button, placement);
     }
 

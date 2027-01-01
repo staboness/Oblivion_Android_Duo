@@ -1,4 +1,6 @@
 :root {
+  --quest-goal: #ac2116;
+  --quest-local: #236821;
   --charge: #70418d;
   --charge-texture: linear-gradient(#fff6e270, transparent 48%, #33154855);
   --charge-track: #65453845;

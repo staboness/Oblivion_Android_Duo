@@ -8,6 +8,7 @@
 #include "oblivion_hud_compass.h"
 #include "oblivion_travel.h"
 #include "oblivion_map_motion.h"
+#include "oblivion_local_motion.h"
 #include "oblivion_journal_map.h"
 #include "oblivion_loot.h"
 #include "oblivion_menu_input.h"
@@ -125,7 +126,7 @@ static uint16_t input(uint16_t buttons, uint32_t now = 100, int ly = 0) {
     return pad.buttons;
 }
 
-uint32_t oblivion_journal_local_map(uint32_t, uint32_t) { return 0; }
+uint32_t oblivion_journal_local_map(uint32_t, uint32_t, bool) { return 0; }
 uint32_t oblivion_journal_cached_map(uint32_t) { return 0; }
 
 static void test_objectives() {
@@ -410,6 +411,50 @@ static void test_prompt_layout() {
 
 static void test_map_motion() {
     using namespace oblivion_journal;
+    LocalMotion local;
+    uint32_t cell = alloc();
+    local.capture(1, 123, cell, 1024, 1024);
+    assert(local.pending && local.matches(123, cell) && !local.matches(123, cell + 4));
+    local.anchor(.5f, .5f, 1024, 512);
+    auto point = local.project(local.rotate(2048, 1536));
+    assert(point.x == .625f && point.y == .375f);
+    assert(local.crossed(local.rotate(4097, 1000)));
+    uint32_t player = alloc();
+    M32(player + 0x40) = cell;
+    MF32(player + 0x2C) = 2048;
+    MF32(player + 0x30) = 1536;
+    assert(local.player_position(player, point) && point.x == .625f && point.y == .375f);
+    MF32(player + 0x2C) = 4100;
+    assert(!local.player_position(player, point));
+    MF32(player + 0x2C) = 2048;
+    M32(player + 0x40) = 0;
+    assert(!local.player_position(player, point));
+    for (unsigned frame = 1; frame <= 180; ++frame)
+        assert(!local.refresh(frame * 80, local.rotate(1024 + frame, 1024)));
+    assert(local.refresh(15000, local.last));
+    M8(cell + 0x24) = 1;
+    auto north = alloc();
+    M32(cell + 0x2C) = north;
+    M8(north + 4) = 0x4C;
+    MF32(north + 12) = 1.57079633f;
+    local.capture(10, 124, cell, 0, 0);
+    local.anchor(.5f, .5f, 512, 512);
+    point = local.project(local.rotate(512, 0));
+    assert(std::abs(point.x - .5f) < 1e-5f && point.y == .625f);
+    assert(!local.crossed(local.rotate(-2000, 0)) && local.crossed(local.rotate(-2100, 0)));
+
+    MapMotion live;
+    std::string snapshot = R"({"rows":[{"x":0,"y":0,"angle":0}],"modal":0})";
+    live.start = snapshot.find("\"x\"");
+    live.xy_end = snapshot.find(",\"angle\"");
+    live.end = snapshot.find("}");
+    live.base = 9;
+    assert(live.move(snapshot, .25f, .5f));
+    assert(live.usable(9) && !live.usable(8));
+    assert(!live.move(snapshot, .25f, .5f));
+    assert(live.move(snapshot, .75f, .125f));
+    assert(live.delta == R"({"movePlayer":0,"x":0.750000,"y":0.125000,"angle":0})");
+    assert(snapshot == R"({"rows":[{"x":0.750000,"y":0.125000,"angle":0}],"modal":0})");
     MapSampler sampler;
     assert(sampler.due(10, 0, 0, true));
     assert(!sampler.due(700, 0, 0, false));
@@ -428,6 +473,11 @@ static void test_map_motion() {
 
 static void test_travel() {
     using namespace oblivion_journal;
+    std::string page = R"({"section":3,"page":2,"rows":[{"name":"Kvatch"}],"modal":1001,"travel":true,"prompt":"Travel to Kvatch?","answers":["Yes","No"]})";
+    assert(suspend_snapshot(page));
+    assert(page == R"({"section":3,"page":2,"rows":[{"name":"Kvatch"}],"modal":1,"prompt":"","answers":[]})");
+    std::string closed = "{}";
+    assert(!suspend_snapshot(closed) && closed == "{}");
     TravelPrompt prompt;
     oblivion_menu::Stack dialog{message_menu, 0, false};
     for (bool paused : {false, true}) {
@@ -455,13 +505,18 @@ static void test_compass() {
     trait(marker, user, 359);
     assert(oblivion_hud::quest_bearings(compass).empty());
     trait(marker, user + 11, 2);
-    assert(oblivion_hud::quest_bearings(compass) == "[359]");
+    assert(oblivion_hud::quest_bearings(compass) == "[[359,false]]");
     auto door = child(heading, "hudmain_compass_icon", 0, 0, 0);
     trait(door, user + 11, 2);
     trait(door, user, 360);
-    assert(oblivion_hud::quest_bearings(compass) == "[0,359]");
+    trait(door, user + 10, 2);
+    assert(oblivion_hud::quest_bearings(compass) == "[[0,true],[359,false]]");
     trait(marker, user + 2, 2);
     trait(door, user + 12, 2);
+    assert(oblivion_hud::quest_bearings(compass).empty());
+    trait(marker, visible, 2);
+    assert(oblivion_hud::quest_bearings(compass) == "[[359,false]]");
+    trait(marker, visible, 1);
     assert(oblivion_hud::quest_bearings(compass).empty());
 }
 

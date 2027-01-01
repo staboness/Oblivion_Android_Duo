@@ -1,6 +1,9 @@
 package com.tj.oblivion;
 
+import android.content.res.Resources;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -154,6 +157,22 @@ final class HudActionPrompt extends View {
             shoulder(canvas, slot, x, y, r, false);
             return;
         }
+        drawFace(canvas, paint, symbol, layout, slot, x, y, r);
+    }
+
+    static BitmapDrawable answerBadge(Resources resources, int layout, boolean confirm, int size) {
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTextAlign(Paint.Align.CENTER);
+        float r = size * .5f;
+        drawFace(new Canvas(bitmap), paint, new Path(), layout, confirm ? 0 : 1, r, r, r);
+        BitmapDrawable icon = new BitmapDrawable(resources, bitmap);
+        icon.setBounds(0, 0, size, size);
+        return icon;
+    }
+
+    private static void drawFace(Canvas canvas, Paint paint, Path symbol, int layout,
+                                 int slot, float x, float y, float r) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(INK);
         canvas.drawCircle(x, y, r, paint);

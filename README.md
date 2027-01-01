@@ -19,7 +19,11 @@ The public **Oblivion Duo** app (`com.staboness.oblivionduo`) installs alongside
 - **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls. Character, Magic, Inventory and quest lists use a shared glass highlight.
 - **Files and themes.** Reorder active plugins, check dependencies, select an extra OBUI folder and choose Automatic or one of seven journal languages.
 
-Version **0.3** adds controller support in every mode, launcher tabs, quest directions, lower-screen travel confirmation and incremental map updates. See the [changelog](CHANGELOG.md) and [device checklist](docs/DEVICE_TEST_PLAN.md).
+### 0.4 source update
+
+The live journal now keeps the compass above the resource bars. Red arrows point to a door on the route and green arrows point to an objective in the current location. Local map movement updates the player pin independently of terrain capture. A compact, themed travel prompt stays on the lower display and canceling keeps the map in place. The launcher separates its tabs from the settings below.
+
+See the [changelog](CHANGELOG.md) and [device checklist](docs/DEVICE_TEST_PLAN.md).
 
 [Build from source](#build-from-source) · [Create an OBUI theme](docs/OBUI.md) · [OBUI types](docs/obui.d.ts) · [Licence](LICENSE.md)
 

@@ -5,6 +5,20 @@
   font-size: clamp(13px, 3vw, 17px);
 }
 
+#duo-journal:has(> #compass):not([hidden]) {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+#duo-journal > #compass {
+  height: clamp(29px, 7dvh, 39px);
+  margin: 0 3% 3px;
+  pointer-events: none;
+}
+#duo-journal > #compass::before, #duo-journal > #compass::after { display: none; }
+#duo-journal #compass-ticks { inset: 0 0 10px; }
+#duo-journal #compass-ticks span:not(.minor) { font-size: clamp(13px, 3.4dvh, 18px); }
+#duo-journal .compass-marker { top: auto; bottom: 1px; height: 6px; opacity: .6; }
+#duo-journal .compass-goal { width: clamp(11px, 2.5dvh, 15px); }
+
 .journal-resources {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
@@ -387,7 +401,7 @@ html:not(:lang(en)) .journal-sections button span:last-child {
   transform: translate(-50%, -50%) scale(var(--pin-scale, 1)); pointer-events: auto;
   min-height: 24px; width: 24px; padding: 0; background: transparent; border-color: transparent;
 }
-#duo-journal .map-marker.player { z-index: 1; }
+#duo-journal .map-marker.player { z-index: 1; will-change: translate; }
 #duo-journal button.map-marker.objective {
   transform: translate(-50%, -50%) scale(var(--pin-scale, 1)) translateY(-42%);
   z-index: 2;

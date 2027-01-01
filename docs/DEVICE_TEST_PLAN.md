@@ -2,6 +2,23 @@
 
 Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox controller style), 1920×1080 main display and 1280×960 secondary display. First test: 2026-12-29. The owner confirmed the lower journal and its controller navigation work. Saves can be loaded and created.
 
+## Duo 0.4 — 2027-01-01
+
+The owner confirmed live Duo controls and launcher navigation on 0.3. Local movement still stuttered at position updates. The same issue was not apparent on the world map. The lower travel question appeared and could be canceled, but its sheet was oversized and the HUD flashed during dismissal. The quest arrow was missing before and after a door transition.
+
+**Automated checks**
+
+- Android ARM64 release build 66 and lint passed with 0 errors and 78 warnings. The signed package passed identity, alignment, content and OBUI source consistency checks.
+- All 13 JavaScript tests passed. Fixtures covered the compass in a live journal, mixed route colors, clearing a goal, travel cancellation without a viewport reset and 129 local pin positions with a resize. The world map fixture still exercises 180 updates without reclustering.
+- Native fixtures with ASan and UBSan covered compass tile visibility, the door flag, stale map snapshots, travel suspension, interior rotation, map boundaries and 180 moving samples without a scheduled terrain refresh. Launcher, plugin, save, allocation, INI and virtual controller host checks passed.
+
+**On the handheld**
+
+- [ ] In live Duo, track a quest across a door. Compare both compasses before and after the transition. Verify red for the next door, green for the current area, edge arrows when facing away and removal after clearing the objective. Repeat with the paused-mode HUD.
+- [ ] Walk and run with Local Map open inside and outside, then stop. Compare pin position and fog with the native map. Cross a grid edge, change cells, pan and zoom. Compare DuoPerf frame times against 0.3 and check the same route on World Map.
+- [ ] In both themes and Duo modes, choose a short and a long destination name. Check the compact lower sheet and green A / red B on Xbox. Cancel with B and touch separately. The map should retain zoom and pan with no flash of the full HUD. Confirm a trip and try a blocked route separately.
+- [ ] Switch launcher tabs by touch and LB/RB. Check the header, selected tab and focus in both themes. Load a previous save and verify the profile.
+
 ## Duo 0.3 — 2026-12-31
 
 Installed code 65 over public code 64 on Retroid Pocket Duo. The installed APK matches the signed release. Seven saves, Oblivion.ini, Plugins.txt and gamepad.cfg matched their pre-update hashes. No game session was launched.

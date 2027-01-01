@@ -248,7 +248,7 @@ uint32_t oblivion_journal_cached_map(uint32_t cell) {
     return cell && cell == local_cell && local_image ? image_revision : 0;
 }
 
-uint32_t oblivion_journal_local_map(uint32_t tile, uint32_t cell) {
+uint32_t oblivion_journal_local_map(uint32_t tile, uint32_t cell, bool recentered) {
     static uint32_t attempted_tile = 0, attempted_at = 0;
     if (!cell || cell != local_cell) {
         attempted_tile = 0;
@@ -262,8 +262,8 @@ uint32_t oblivion_journal_local_map(uint32_t tile, uint32_t cell) {
     // and tile contents can change without replacing the native root.
     const bool cached = local_image != nullptr;
     const uint32_t previous = cached ? image_revision : 0;
-    if (!tile || (cached && now - attempted_at < 5000u)
-            || (tile == attempted_tile && now - attempted_at < 250u)) return previous;
+    if (!tile || (!recentered && ((cached && now - attempted_at < 5000u)
+            || (tile == attempted_tile && now - attempted_at < 250u)))) return previous;
     attempted_tile = tile;
     attempted_at = now;
     uint32_t node = guest_range(tile, 0x28) ? M32(tile + scene_node) : 0;

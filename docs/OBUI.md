@@ -102,7 +102,7 @@ Since 0.1.61 the host calls this once after the page loads, before live data arr
 ### `window.updateHud(state)`
 
 - `{ ready: false }` means live player data is unavailable. Show a placeholder and hide old stats.
-- `{ ready: true, values, weapon, spell, charge?, effects?, questBearings? }` contains the full HUD snapshot. `weapon` and `spell` are display strings and can be empty. Use fallback text for unequipped slots.
+- `{ ready: true, values, weapon, spell, charge?, effects?, questBearings?, questThroughDoors? }` contains the full HUD snapshot. `weapon` and `spell` are display strings and can be empty. Use fallback text for unequipped slots.
 
 In **With pause** mode, `effects` lists the player's active timed benefits. Permanent bonuses and instant effects are excluded. Each entry has a display `name`, an `icon` path (possibly empty, see [Images and maps](#images-and-maps)) and `remaining` seconds rounded up. Use the supplied game time so countdowns freeze during a pause. Optional `magnitude` gives the adjusted strength of an effect with a numeric bonus. Clear the strip when the list is empty, the field is missing or the player becomes unavailable. The bundled themes show the soonest expiry first.
 
@@ -117,7 +117,7 @@ The optional `charge` object holds numeric `current` and `max` points for the eq
 
 Values are numbers and can be fractional. Round only for display. Clamp bar ratios and guard against a zero maximum.
 
-In 0.3 the lower HUD can also receive `questBearings`, an array of absolute headings in degrees clockwise from north. An absent or empty array clears old markers. Place each marker relative to `values[6]` with `(goal - bearing + 540) % 360 - 180`. Negative values point left. The bundled themes use edge arrows beyond ±90 degrees. Override `--quest-goal` to change the color.
+Since 0.3 the lower HUD can also receive `questBearings`, an array of absolute headings in degrees clockwise from north. An absent or empty array clears old markers. Place each marker relative to `values[6]` with `(goal - bearing + 540) % 360 - 180`. Negative values point left. The bundled themes use edge arrows beyond ±90 degrees. In 0.4, `questThroughDoors` is an optional array in the same order as `questBearings`. A true flag means the route passes through a load door (red, `--quest-goal`). A false flag means the target is in the current location (green, `--quest-local`). If the flags are missing, use the theme's original marker color. Clear markers when the HUD is unavailable.
 
 ### `window.updateIcon(slot, source)`
 
@@ -186,6 +186,7 @@ Android sends a full snapshot on change. Outside a loaded game the payload is `{
 | Field | Type and meaning |
 | --- | --- |
 | `section`, `page` | Integer section ID starting at 0 and page number starting at 1. See the table below. |
+| `live` | Optional since 0.4. True for the live journal. Keep the HUD compass visible beside the journal resources in this mode. |
 | `layout` | Last input family. `0` keyboard/mouse, `1` Xbox, `2` Switch, `3` PlayStation, `4` touch. |
 | `padLayout` | Optional controller glyph family, 1 for Xbox, 2 for Nintendo, 3 for PlayStation. Remains usable after touch input. |
 | `bindings` | Optional current gameplay assignments when native pad actions are enabled. See the slot numbers below. |
@@ -208,9 +209,11 @@ The keys in `bindings` are `activate`, `journal`, `readyWeapon`, `jump`, `grab`,
 | 2 | Magic | All | Target | Touch | Self | Active Effects |
 | 3 | Map & Quests | Local Map | World Map | Active Quest | Current Quests | Completed |
 
-### Optional player updates in 0.3
+### Optional player updates since 0.3
 
 Define `window.updateDuoMapPlayer({ movePlayer, x, y, angle })` before the page finishes loading to opt in. In live mode the first map snapshot is complete. If only the player moves, update the existing player row at zero-based index `movePlayer`. Coordinates use the same normalized map space as the snapshot and the angle is in radians. A change to the map, generation, focus, other markers or modal sends a full snapshot. Leave this function undefined to keep receiving full snapshots.
+
+In 0.4, local movement can arrive every 80 ms. Reuse the player pin, cache the unscaled marker layer size at layout time and translate the pin as coordinates arrive. Keep the map view and zoom during a blocked snapshot (`modal: 1`) after travel cancellation. The Android layer draws the question and controller buttons.
 
 ### Row fields
 

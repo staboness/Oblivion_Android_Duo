@@ -250,7 +250,17 @@ final class OblivionHud extends Presentation {
                 state.put("weapon", feed.text(0));
                 state.put("spell", feed.text(2));
                 if (!feed.text(4).isEmpty()) state.put("effects", new JSONArray(feed.text(4)));
-                if (!feed.text(6).isEmpty()) state.put("questBearings", new JSONArray(feed.text(6)));
+                if (!feed.text(6).isEmpty()) {
+                    JSONArray goals = new JSONArray(feed.text(6));
+                    JSONArray bearings = new JSONArray(), doors = new JSONArray();
+                    for (int i = 0; i < goals.length(); i++) {
+                        JSONArray goal = goals.getJSONArray(i);
+                        bearings.put(goal.getInt(0));
+                        doors.put(goal.getBoolean(1));
+                    }
+                    state.put("questBearings", bearings);
+                    state.put("questThroughDoors", doors);
+                }
             }
         } catch (JSONException e) {
             throw new IllegalStateException("Invalid HUD snapshot", e);

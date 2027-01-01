@@ -5,8 +5,10 @@
     android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/launcher_settings_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="10dp">

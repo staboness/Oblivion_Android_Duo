@@ -24,6 +24,8 @@ final class LauncherTabs {
         this.appearance = appearance;
         this.onSelect = onSelect;
         strip = panel.findViewById(R.id.launcher_tabs);
+        View header = panel.findViewById(R.id.launcher_settings_header);
+        header.setBackground(appearance.tabHeader(header.getContext()));
         pages = panel.findViewById(R.id.launcher_sections);
         scroll = panel.findViewById(R.id.launcher_settings_scroll);
         panel.setTag(R.id.launcher_tabs, this);
@@ -40,7 +42,7 @@ final class LauncherTabs {
         tab.setStateListAnimator(null);
         tab.setMinWidth(0);
         tab.setMinimumWidth(0);
-        tab.setBackground(appearance.ripple(tab.getContext(), null));
+        tab.setBackgroundTintList(null);
         int pad = dp(13);
         tab.setPadding(pad, 0, pad, 0);
         tab.setOnClickListener(v -> select(index));
@@ -81,11 +83,13 @@ final class LauncherTabs {
             boolean active = i == index;
             Button tab = (Button) strip.getChildAt(i);
             tab.setSelected(active);
+            tab.setBackground(appearance.ripple(tab.getContext(),
+                    active ? appearance.tabSelection(tab.getContext()) : null));
             tab.setTypeface(Typeface.SERIF, active ? Typeface.BOLD : Typeface.NORMAL);
             int color = appearance.color(tab.getContext(), active ? R.color.launcher_accent : R.color.launcher_ink);
             tab.setTextColor(color);
             ColorDrawable rule = new ColorDrawable(active ? color : 0);
-            rule.setBounds(0, 0, dp(32), dp(2));
+            rule.setBounds(0, 0, dp(44), dp(3));
             tab.setCompoundDrawables(null, null, null, rule);
             pages.getChildAt(i).setVisibility(active ? View.VISIBLE : View.GONE);
         }

@@ -2,6 +2,7 @@
 #include "oblivion_ui.h"
 #include "oblivion_hud_effects.h"
 #include "oblivion_hud_compass.h"
+#include "oblivion_journal_policy.h"
 #include "oblivion_hud_snapshot.h"
 #include "oblivion_hud_target.h"
 #include "oblivion_menu_input.h"
@@ -166,10 +167,9 @@ bool read_snapshot(CPU *c, uint32_t menu, Snapshot &next) {
     float bearing = number(M32(menu + kCompassTile), user, MF32(player + 0x28) * 57.29578f);
     next.values[6] = std::isfinite(bearing) ? std::fmod(std::fmod(bearing, 360.0f) + 360.0f, 360.0f) : -1;
     read_equipment(c, menu, player, process, next);
-    if (oblivion_journal_paused()) {
-        next.fields[4] = oblivion_hud::positive_effects(player);
+    if (oblivion_journal_paused()) next.fields[4] = oblivion_hud::positive_effects(player);
+    if (journal_policy::active())
         next.fields[6] = oblivion_hud::quest_bearings(M32(menu + kCompassTile));
-    }
     if (oblivion_journal_paused() || input_oblivion_pad_connected()) {
         next.fields[5] = oblivion_hud::action_text();
         if (!next.fields[5].empty()) {

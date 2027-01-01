@@ -83,6 +83,7 @@
     const active = Number.isInteger(state.section);
     journal.hidden = !active;
     live.hidden = active;
+    window.placeDuoCompass?.(active && state.live && !state.loot ? journal : null);
     if (!active) {
       rowView.reset();
       return;
@@ -112,7 +113,8 @@
       const current = values[index * 2];
       const maximum = values[index * 2 + 1];
       const valid = Number.isFinite(current) && Number.isFinite(maximum);
-      output.textContent = valid ? Math.round(current) + '/' + Math.round(maximum) : '—';
+      const label = valid ? Math.round(current) + '/' + Math.round(maximum) : '—';
+      if (output.textContent !== label) output.textContent = label;
       const fraction = valid && maximum > 0 ? Math.max(0, Math.min(1, current / maximum)) : 0;
       output.parentElement.style.setProperty('--resource-fill', `${100 * fraction}%`);
     });

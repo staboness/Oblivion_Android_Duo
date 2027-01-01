@@ -141,10 +141,11 @@ output { font-variant-numeric: tabular-nums; color: var(--value); }
   width: clamp(10px, 2.8dvh, 17px);
   aspect-ratio: 1;
   transform: translateX(-50%);
-  background: var(--quest-goal, var(--accent));
+  background: var(--quest-goal, #ae2419);
   clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
   pointer-events: none;
 }
+.compass-goal.local-goal { background: var(--quest-local, #287127); }
 .compass-goal.behind-left { transform: translateX(-50%) rotate(-90deg); }
 .compass-goal.behind-right { transform: translateX(-50%) rotate(90deg); }
 .compass-marker::before, .vitals::before {

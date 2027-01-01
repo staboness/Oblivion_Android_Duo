@@ -40,7 +40,8 @@ window.duoMapClusters = (markers, width, height, scale, selected, focused) => {
 window.createDuoMapMarkers = ({ container, texture, activate }) => {
   const sources = new Map(), sprites = new Map();
   let pins = [], state = {}, bearing = -1, groups = new Map();
-  let player = -1, lastLayout = '';
+  const supportsTranslate = window.CSS?.supports?.('translate', '1px 1px');
+  let player = -1, lastLayout = '', mapWidth = 0, mapHeight = 0;
 
   function sourceFor(path) {
     if (!sources.has(path)) {
@@ -117,6 +118,9 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
       pin.className = 'map-marker' + (marker.player ? ' player' : '') +
         (marker.objective ? ' objective' : '') + (index === state.focus ? ' focused' : '');
       pin.style.transition = '';
+      if (supportsTranslate) pin.style.translate = '';
+      entry.originX = marker.x;
+      entry.originY = marker.y;
       pin.style.left = (marker.x * 100) + '%';
       pin.style.top = (marker.y * 100) + '%';
       pin.disabled = !!state.modal;
@@ -141,15 +145,28 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
     });
   }
 
+  // The map layer applies pan and zoom. Move the local pin in its unscaled
+  // coordinate system so position updates never trigger layout or reflow.
+  function translatePlayer(entry, marker, smooth) {
+    const dx = (marker.x - entry.originX) * mapWidth;
+    const dy = (marker.y - entry.originY) * mapHeight;
+    entry.pin.style.transition = smooth ? 'translate 85ms linear' : '';
+    entry.pin.style.translate = dx + 'px ' + dy + 'px';
+  }
+
   // The player never participates in location clusters. Update only its
   // existing node, without measuring the viewport or rebuilding pin sprites.
   function movePlayer({ movePlayer: index, x, y, angle }) {
     if (index !== player || !pins[index] || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const entry = pins[index], marker = state.rows[index];
     const smooth = Math.abs(marker.x - x) + Math.abs(marker.y - y) < .15;
-    entry.pin.style.transition = smooth ? 'left 620ms linear, top 620ms linear' : '';
-    if (marker.x !== x) entry.pin.style.left = (x * 100) + '%';
-    if (marker.y !== y) entry.pin.style.top = (y * 100) + '%';
+    if (state.page === 1 && mapWidth && mapHeight && supportsTranslate) {
+      translatePlayer(entry, { x, y }, smooth);
+    } else {
+      entry.pin.style.transition = smooth && state.page === 2 ? 'left 620ms linear, top 620ms linear' : '';
+      if (marker.x !== x) entry.pin.style.left = (x * 100) + '%';
+      if (marker.y !== y) entry.pin.style.top = (y * 100) + '%';
+    }
     Object.assign(marker, { x, y, angle });
     updateAngle(entry, marker);
   }
@@ -158,6 +175,11 @@ window.createDuoMapMarkers = ({ container, texture, activate }) => {
     const key = [width, height, scale].join('/');
     if (lastLayout === key) return;
     lastLayout = key;
+    mapWidth = width;
+    mapHeight = height;
+    if (state.page === 1 && supportsTranslate && pins[player]) {
+      translatePlayer(pins[player], state.rows[player], false);
+    }
     groups = state.page === 2 ? window.duoMapClusters(state.rows || [], width, height, scale, state.selected, state.focus) : new Map();
     const hidden = new Set();
     groups.forEach(indices => indices.slice(1).forEach(i => hidden.add(i)));
