@@ -1,0 +1,33 @@
+:root {
+  --hud-layout: ring;
+  --journal-layout: classic;
+  --material: plain;
+  --arcane-layout: list;
+  --paper: #000000;
+  --paper-image: none;
+  --surface: #000000;
+  --ink: #E6E6E6;
+  --heading: #BDBDBD;
+  --value: #E6E6E6;
+  --muted: #858585;
+  --accent: #BDBDBD;
+  --edge: #333333;
+  --rule: #222222;
+  --focus: #BDBDBD;
+  --selected: #111111;
+  --minor-tick: #858585;
+  --meter-track: #222222;
+  --meter-edge: #333333;
+  --glass-rim: #333333;
+  --selection-glow: #BDBDBD44;
+  --health: #E56868;
+  --magicka: #65B8F1;
+  --fatigue: #78C79C;
+  --charge: #B49AD7;
+  --charge-track: #222222;
+  --charge-height: 4px;
+  --charge-radius: 3px;
+  --icon-paper: #000000;
+  --quest-goal: #E56868;
+  --quest-local: #78C79C;
+}

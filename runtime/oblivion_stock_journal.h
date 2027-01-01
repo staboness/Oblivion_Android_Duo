@@ -58,12 +58,15 @@ struct Navigation {
             labels[hint_index(slot)] = std::clamp(x, half + gap, w - half - gap) / w;
             labels[hint_index(slot)+1] = std::clamp(y, radius + gap, h - radius - gap) / h;
         };
-        // Flank the top binding, clear of the touch keyboard and list rows.
-        float y = sheet.top - radius - gap;
-        place(LeftShoulder, sheet.left + 2 * inset, y, radius * 1.65f);
-        place(RightShoulder, sheet.left + sheet.w - 2 * inset, y, radius * 1.65f);
-        float edge = strip.w > 0 ? strip.left + strip.w : sheet.left + sheet.w;
-        float baseline = strip.h > 0 ? strip.top + strip.h / 2 : sheet.top + sheet.h - 2 * radius;
+        // The four section controls live in the brass strip under the paper.
+        // Follow its end caps, even if a UI mod moves the page independently.
+        const bool hasStrip = strip.w >= 4 * inset && strip.h > 0;
+        const float left = hasStrip ? strip.left : sheet.left;
+        const float edge = left + (hasStrip ? strip.w : sheet.w);
+        const float baseline = hasStrip ? strip.top + strip.h / 2 : sheet.top + sheet.h - 2 * radius;
+        const float cancelX = std::min(edge + radius + gap, w - radius - gap);
+        place(LeftShoulder, left + inset, baseline, radius * 1.65f);
+        place(RightShoulder, std::min(edge, cancelX - radius) - inset, baseline, radius * 1.65f);
         place(Cancel, edge + radius + gap, baseline, radius);
         previous = labels;
         previous[0] = previous[1] = 0;

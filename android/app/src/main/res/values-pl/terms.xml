@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stable English identifiers for dynamic UI labels. Game records are never looked up here. -->
+    <string-array name="duo_terms">
+        <item>Auto|Auto</item>
+        <item>Custom|Własne</item>
+        <item>Autodetect|Wykryj</item>
+        <item>Very Low|Bardzo niska</item>
+        <item>Low|Niska</item>
+        <item>Medium|Średnia</item>
+        <item>High|Wysoka</item>
+        <item>Ultra High|Ultra</item>
+        <item>Small|Mały</item>
+        <item>Large|Duży</item>
+        <item>Short|Blisko</item>
+        <item>Far|Daleko</item>
+        <item>None|Brak</item>
+        <item>Bloom|Poświata</item>
+        <item>Off|Wył.</item>
+        <item>On|Wł.</item>
+        <item>no folder chosen|Wybierz folder</item>
+        <item>folder not found|Brak folderu</item>
+        <item>Data folder missing|Brak folderu Data</item>
+        <item>cannot read the Data folder|Nie można odczytać folderu Data</item>
+        <item>Missing|Brak</item>
+        <item>Cannot read|Nie można odczytać</item>
+        <item>Unsupported Oblivion.exe build|Nieobsługiwana wersja Oblivion.exe</item>
+        <item>Yes|Tak</item>
+        <item>No|Nie</item>
+        <item>OK|OK</item>
+        <item>Cancel|Anuluj</item>
+        <item>Travel to %s?|Przenieść się do %s?</item>
+        <item>Arcane Tools|Arkana</item>
+        <item>‹ Back|‹ Wstecz</item>
+        <item>God Mode|Nieśmiertelność</item>
+        <item>NoClip|Przez ściany</item>
+        <item>God Mode toggled|Zmieniono nieśmiertelność</item>
+        <item>NoClip toggled|Zmieniono kolizje</item>
+        <item>Restore Health|Przywróć zdrowie</item>
+        <item>Restore Magicka|Przywróć magię</item>
+        <item>Restore Fatigue|Przywróć kondycję</item>
+        <item>Health restored|Przywrócono zdrowie</item>
+        <item>Magicka restored|Przywrócono magię</item>
+        <item>Fatigue restored|Przywrócono kondycję</item>
+        <item>Teleport|Teleportacja</item>
+        <item>Add Item|Dodaj przedmiot</item>
+        <item>Add Gold|Dodaj złoto</item>
+        <item>Add Lockpicks|Dodaj wytrychy</item>
+        <item>gold|złota</item>
+        <item>lockpicks|wytrychów</item>
+        <item>Recharge Weapon|Naładuj broń</item>
+        <item>Repair Equipment|Napraw ekwipunek</item>
+        <item>Weapon recharged|Naładowano broń</item>
+        <item>Equipped gear repaired|Naprawiono ekwipunek</item>
+        <item>Changes affect your current game. Save first.|Zmiany wpływają na grę. Najpierw zapisz.</item>
+        <item>Already full or nothing to repair|Już pełne lub nie ma czego naprawiać</item>
+        <item>Equip an enchanted weapon first|Najpierw załóż zaklętą broń</item>
+        <item>Game rejected the action|Gra odrzuciła akcję</item>
+        <item>Working…|Przetwarzanie…</item>
+        <item>Action unavailable|Akcja niedostępna</item>
+        <item>Reading active plugins…|Wczytywanie modów…</item>
+        <item>No active plugins found|Brak aktywnych modów</item>
+        <item>Search name, plugin or Form ID|Nazwa, mod lub Form ID</item>
+        <item>Qty|Ilość</item>
+        <item>Travel|Podróżuj</item>
+        <item>Enter a quantity from 1 to 100,000|Podaj liczbę od 1 do 100 000</item>
+        <item>Added|Dodano</item>
+        <item>Travelling…|Podróż…</item>
+        <item>Skipped|Pominięto</item>
+        <item>Items|Przedmioty</item>
+        <item>Destinations|Cele</item>
+        <item>All|Wszystko</item>
+        <item>Weapons|Broń</item>
+        <item>Ammo|Amunicja</item>
+        <item>Apparatus|Narzędzia</item>
+        <item>Armor|Pancerze</item>
+        <item>Books|Książki</item>
+        <item>Clothing|Ubrania</item>
+        <item>Exteriors|Plenery</item>
+        <item>Interiors|Wnętrza</item>
+        <item>Ingredients|Składniki</item>
+        <item>Keys|Klucze</item>
+        <item>Landmarks|Punkty</item>
+        <item>Lights|Światła</item>
+        <item>Miscellaneous|Różne</item>
+        <item>Potions|Mikstury</item>
+        <item>Sigil Stones|Kamienie pieczęci</item>
+        <item>Soul Gems|Kamienie dusz</item>
+        <item>World Grid|Siatka świata</item>
+        <item>Gamepad|Kontroler</item>
+        <item>Mouse sensitivity|Czułość</item>
+        <item>Vertical scale|Skala pionowa</item>
+        <item>Right stick dead zone|Martwa strefa prawej gałki</item>
+        <item>Invert Y|Odwróć Y</item>
+        <item>Run threshold|Próg biegu</item>
+        <item>Button mapping|Przypisanie przycisków</item>
+        <item>Activate|Aktywuj</item>
+        <item>Journal|Dziennik</item>
+        <item>Ready weapon|Dobądź broni</item>
+        <item>Jump|Skok</item>
+        <item>Grab|Chwyć</item>
+        <item>Cast spell|Rzuć zaklęcie</item>
+        <item>Block|Blokuj</item>
+        <item>Attack|Atak</item>
+        <item>Sneak|Skradanie</item>
+        <item>Change view|Zmień widok</item>
+        <item>Wait|Czekaj</item>
+        <item>Pause|Pauza</item>
+        <item>Hotkey|Skrót</item>
+        <item>Press a button|Wciśnij przycisk</item>
+        <item>Wait 5 seconds to cancel|Odczekaj 5 sekund, aby anulować</item>
+        <item>Bind|Przypisz</item>
+        <item>Back|Wstecz</item>
+        <item>Defaults|Domyślne</item>
+        <item>Save|Zapisz</item>
+        <item>Open|Otwórz</item>
+        <item>PC controls|Klawisze PC</item>
+        <item>Gameplay only  ·  Assigning a button swaps actions|W grze czynności zamienią się miejscami</item>
+        <item>Vertical speed relative to horizontal speed|Prędkość pionowa względem poziomej</item>
+        <item>Change controls for actions in the world|Zmień sterowanie postacią</item>
+        <item>D-pad or left stick to adjust|Użyj krzyżaka lub lewej gałki</item>
+        <item>Could not save settings|Nie udało się zapisać ustawień</item>
+    </string-array>
+</resources>

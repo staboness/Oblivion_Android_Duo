@@ -1,0 +1,149 @@
+/* Each theme opts into parts of this layout. Original parchment and
+   Obsidian keep the legacy ribbon and equipment slots. */
+:root:is([data-obui="stone"],[data-obui="dark"],[data-obui="glass"],[data-obui="liquid"],[data-obui="book"]) #game-hud {
+  background-blend-mode:normal;
+}
+#game-hud .compass[data-scale="graduated"] #compass-ticks,
+#duo-journal .compass[data-scale="graduated"] #compass-ticks {
+  inset:0 5.5%; overflow:visible; mask-image:none;
+}
+.compass[data-scale="graduated"] #compass-ticks::before {
+  content:""; position:absolute; top:17%; left:-6.25%; width:112.5%; height:12%;
+  transform:translateX(var(--tick-shift,0%));
+  background:repeating-linear-gradient(90deg,var(--minor-tick) 0 1px, transparent 1px calc(100% / 36));
+  opacity:.72; pointer-events:none;
+}
+.compass[data-scale="graduated"] { isolation:isolate; }
+.compass[data-scale="graduated"] #compass-ticks .minor { display:none; }
+.compass[data-scale="graduated"] #compass-ticks span:not(.minor) {
+  top:64%; color:var(--muted); font-size:clamp(12px,min(3vw,4dvh),26px);
+  font-weight:500; line-height:1;
+}
+.compass[data-scale="graduated"] #compass-ticks span.bearing-center:not(.minor) {
+  color:var(--ink); font-size:clamp(16px,min(4.6vw,6.2dvh),38px); font-weight:600;
+}
+.compass[data-scale="graduated"] #compass-ticks span:not(.minor)::before {
+  content:""; position:absolute; left:50%; top:50%; transform:translate(-50%,calc(-1 * var(--tape-height) * .47));
+  height:calc(var(--tape-height) * .225); width:1px; background:var(--minor-tick);
+}
+#game-hud .compass[data-scale="graduated"] {
+  --tape-height:clamp(34px,12.5dvh,88px);
+  height:var(--tape-height) !important; margin-inline:1.5vw;
+}
+#game-hud .compass[data-scale="graduated"] .compass-marker {
+  top:-5%; width:clamp(12px,2.7vw,22px); height:20%; z-index:2;
+}
+#game-hud .compass[data-scale="graduated"] .compass-goal { bottom:58%; z-index:1; }
+#duo-journal .compass[data-scale="graduated"] {
+  --tape-height:clamp(25px,7.5dvh,40px); height:var(--tape-height); margin:0 1.5%;
+}
+#duo-journal .compass[data-scale="graduated"] .compass-marker { top:0; height:18%; opacity:1; }
+#duo-journal .compass[data-scale="graduated"] #compass-ticks span:not(.minor) { font-size:clamp(11px,3.2dvh,19px); }
+#duo-journal .compass[data-scale="graduated"] #compass-ticks span.bearing-center { font-weight:700; color:var(--ink); }
+#duo-journal .compass[data-scale="graduated"] .compass-goal { bottom:50%; width:clamp(9px,2.6dvh,15px); }
+
+/* Bar and numeric charge sit below the weapon name; the two slots occupy the
+   same width regardless of a long translation or an uncharged weapon. */
+#game-hud .equipment.paired-gear {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch;
+  gap:10.8vw; padding:0; min-height:0;
+}
+#game-hud .paired-gear .item {
+  display:grid; grid-template-columns:auto minmax(0,1fr);
+  grid-template-rows:auto; align-content:center; gap:0 1.25vw;
+  min-height:clamp(41px,15dvh,112px); padding:1dvh 1.9vw;
+}
+#game-hud .paired-gear .item:nth-child(2) { grid-template-columns:minmax(0,1fr) auto; }
+.paired-gear .weapon-slot { display:contents; }
+.paired-gear .item .icon, .paired-gear .weapon-slot:has(.weapon-charge:not([hidden])) .icon {
+  width:clamp(25px,min(9.4vw,11dvh),86px); grid-column:1; grid-row:1/3;
+  color:var(--heading); background:none; border:0;
+}
+.paired-gear .item:nth-child(2) .icon { grid-column:2; color:var(--magicka); }
+.paired-gear .item .item-label { grid-column:2; grid-row:1; }
+.paired-gear .item:first-child:not(:has(.weapon-charge:not([hidden]))) .item-label { grid-row:1/3; }
+.paired-gear .item:nth-child(2) .item-label { grid-column:1; grid-row:1/3; }
+.paired-gear .item .item-label span { display:none; }
+.paired-gear .item .item-label strong { font-size:clamp(12px,min(3.55vw,4.5dvh),29px); }
+.paired-gear .item:has(.weapon-charge:not([hidden])) strong { -webkit-line-clamp:1; }
+.paired-gear .weapon-charge:not([hidden]) {
+  grid-column:2; grid-row:2; margin-top:.65dvh; text-align:left; min-width:0;
+  font-size:clamp(9px,min(2.2vw,2.8dvh),17px); gap:.5dvh;
+}
+.paired-gear .charge-track { height:clamp(3px,1.3dvh,9px); min-width:0; width:95%; }
+.paired-gear .gear-clasp {
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(45deg);
+  width:min(5.5vw,7.5dvh); aspect-ratio:1; border:1.6px solid var(--edge);
+}
+.paired-gear .gear-clasp::after { content:""; position:absolute; inset:18%; border:1.5px solid var(--accent); }
+[data-obui] .collection-current.long-stat { font-size:clamp(14px,min(4.7vw,5.5dvh),34px); }
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="tablets"]) #duo-journal .journal-tab-icon.section-emblem {
+  display:block; background:none; width:clamp(15px,4.3dvh,25px);
+}
+.journal-tab-icon.section-emblem svg { width:100%; height:100%; display:block; }
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="tablets"],[data-journal="chapters"]) #duo-journal .journal-resources > span {
+  color:var(--meter-color); font-family:Roboto,Arial,sans-serif; font-weight:500;
+}
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="tablets"],[data-journal="chapters"]) #duo-journal .journal-resources output {
+  font-size:0; margin:0; color:var(--ink); font-style:normal;
+}
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="tablets"],[data-journal="chapters"]) .journal-resources output::before {
+  content:attr(data-current); font-size:clamp(14px,min(4.3vw,5.6dvh),32px);
+  font-variant-numeric:tabular-nums; line-height:1;
+}
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="chapters"]) #duo-journal #journal-cheats strong { display:none; }
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="chapters"]) #duo-journal #journal-cheats {
+  width:clamp(31px,8.5dvh,48px); aspect-ratio:1; color:var(--accent); padding:0;
+}
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="tablets"]) #duo-journal .journal-resources > span::after { display:none; }
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="tablets"]) #duo-journal .journal-resources output { display:block; }
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="tablets"]) #duo-journal .journal-resources > span {
+  text-align:left; line-height:1.18;
+}
+:is([data-journal="bottom"],[data-journal="glass"],[data-journal="tablets"],[data-journal="chapters"]) .journal-resources output:not([data-current])::before { content:"—"; }
+@media (max-width:480px) {
+  .paired-gear .weapon-charge:not([hidden]) { font-size:clamp(8px,2.2vw,12px); }
+  [data-obui] .paired-gear .item-label strong { -webkit-line-clamp:1; }
+}
+
+/* Classic pair. Keep the game fonts and controls on a single baseline. */
+:root:is([data-obui="glass"],[data-obui="dark"]) #game-hud:not([hidden]) {
+  padding:3.3dvh 3.35vw; gap:2.1dvh;
+}
+:is([data-obui="glass"],[data-obui="dark"]) #game-hud .vitals { gap:1.55dvh; padding-bottom:1.65dvh; }
+:is([data-obui="glass"],[data-obui="dark"]) #game-hud .vital { padding:1.25dvh 2.45vw; }
+:is([data-obui="glass"],[data-obui="dark"]) .vital-label { font:600 clamp(13px,min(3.55vw,4.35dvh),31px)/1.08 Georgia,serif; margin-bottom:1.3dvh; }
+:is([data-obui="glass"],[data-obui="dark"]) .vital-label svg { display:none; }
+:is([data-obui="glass"],[data-obui="dark"]) #game-hud .vital-label output { font:500 .92em Roboto,Arial,sans-serif; }
+:is([data-obui="glass"],[data-obui="dark"]) #game-hud #hud-effects:not([hidden]) { padding:1dvh 3vw; }
+:is([data-obui="glass"],[data-obui="dark"]) #hud-effects span { font-style:normal; }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal .journal-pages button { border:1px solid var(--edge); border-radius:var(--radius); background:var(--panel); min-height:clamp(25px,7dvh,43px); }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal .journal-pages button[aria-current="true"] { border-color:var(--focus); background:var(--selected); }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal .journal-pages button::after { display:none; }
+:is([data-obui="glass"],[data-obui="dark"]) .journal-pages { border-bottom:0; gap:.75vw; padding:1.15dvh 0 .4dvh; }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal .journal-resources > span {
+  align-self:stretch; padding:1dvh 1.4vw; text-align:left; font:500 clamp(10px,min(2.6vw,3.35dvh),18px)/1.15 Roboto,Arial,sans-serif;
+}
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal .journal-resources output { float:right; margin:0; }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal .journal-resources > span::after { height:1.9dvh; margin-top:1dvh; box-shadow:inset 0 1px 1px #fff5; }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal #journal-cheats {
+  flex-direction:column; gap:1px; min-width:16vw; max-width:20vw; color:var(--ink);
+  font:500 clamp(10px,min(2.3vw,2.7dvh),17px)/1.1 Roboto,Arial,sans-serif;
+}
+:is([data-obui="glass"],[data-obui="dark"]) .journal-arcane-icon { border:0; box-shadow:none; width:1.25em; }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal .journal-tab-icon { display:none; }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal { --journal-tab-shape:polygon(0 100%,0 31%,9% 0,91% 0,100% 31%,100% 100%); }
+:is([data-obui="glass"],[data-obui="dark"]) .journal-sections { margin-top:1.2dvh; }
+:is([data-obui="glass"],[data-obui="dark"]) .journal-sections button[aria-current="true"]::after { inset:2px 2px 0; }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal .journal-row-columns > small { font-family:Roboto,Arial,sans-serif; color:var(--ink); }
+:is([data-obui="glass"],[data-obui="dark"]) #duo-journal .journal-columns { border:0; padding-block:.8dvh; }
+:is([data-obui="glass"],[data-obui="dark"]) .journal-columns span { text-transform:uppercase; }
+@media (max-height:360px) {
+  :root:is([data-obui="glass"],[data-obui="dark"]) #game-hud:not([hidden]) { padding:2dvh 3vw; gap:1.2dvh; }
+  :is([data-obui="glass"],[data-obui="dark"]) #game-hud .vital { padding-block:.85dvh; }
+  :is([data-obui="glass"],[data-obui="dark"]) .vital-label { margin-bottom:.8dvh; }
+  :is([data-obui="glass"],[data-obui="dark"]) #duo-journal #journal-cheats strong { display:none; }
+}
+[data-obui] #duo-journal.map-expanded > :not(.journal-sheet),
+[data-obui] #duo-journal.map-expanded .journal-pages,
+[data-obui] #duo-journal.map-expanded .collection-section-heading { display:none !important; }

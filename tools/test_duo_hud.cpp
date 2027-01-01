@@ -872,7 +872,9 @@ static void test_menu() {
         auto [w, h] = oblivion_prompt::Canvas::current();
         assert(labels[hint_index(LeftShoulder)] * w > 40);
         assert(labels[hint_index(RightShoulder)] * w < 785);
-        assert(labels[hint_index(RightShoulder)+1] * h < 125);
+        for (auto slot : {LeftShoulder, RightShoulder, Cancel})
+            assert(std::abs(labels[hint_index(slot)+1] * h - 895) < .01f);
+        assert((labels[hint_index(Cancel)] - labels[hint_index(RightShoulder)]) * w > .06f * h);
         assert(labels[hint_index(Cancel)] * w > 785 && labels[hint_index(Cancel)] * w < 835);
         auto saved = native_page;
         native_page = {};
@@ -901,11 +903,11 @@ static void test_menu() {
         if (previous_x) assert(std::abs(previous_x - right) < .01f);
         previous_x = right;
         float old_a = labels[0];
-        trait(page, x, 94);
+        trait(bar, x, 78);
         auto moved = frame(&cpu);
         assert(std::abs(moved[hint_index(RightShoulder)] * canvas.w - right - 54) < .01f);
         assert(moved[0] == old_a);
-        trait(page, x, 40);
+        trait(bar, x, 24);
     }
     M32(manager + 0x88) = 0;
     M32(0xB06C4C) = 1440;

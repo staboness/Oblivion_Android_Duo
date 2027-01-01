@@ -30,6 +30,8 @@ public class OblivionActivity extends SDLActivity {
     static final String EXTRA_SAVES_DIR = "saves_dir";
     static final String EXTRA_FRAME_STATS = "frame_stats";
     private GameText gameText;
+    private UiWords words;
+    UiWords words() { return words; }
     GameText gameText() { return gameText; }
 
     private final Handler backTimer = new Handler(Looper.getMainLooper());
@@ -68,6 +70,7 @@ public class OblivionActivity extends SDLActivity {
     protected String[] getArguments() {
         String game = getIntent().getStringExtra("game");
         if (game == null) return new String[0];
+        DriverRuntime.configure(this);
         String saves = getIntent().getStringExtra(EXTRA_SAVES_DIR);
         if (saves == null) saves = OblivionSaves.directory().getPath();
         List<String> args = new java.util.ArrayList<>();
@@ -89,7 +92,9 @@ public class OblivionActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        gameText = new GameText(getIntent().getIntExtra(GameText.LANGUAGE, 1));
+        gameText = new GameText(getIntent().getIntExtra(GameText.LANGUAGE, 1),
+                getIntent().getStringExtra(GameText.RECORD_LANGUAGE));
+        words = new UiWords(this, gameText.language);
         saveLastExit();
         super.onCreate(savedInstanceState);
     }
@@ -106,8 +111,10 @@ public class OblivionActivity extends SDLActivity {
             updateHudDisplay();
         }
         hudFeed = new HudFeed(this, obui);
+        if (getIntent().getBooleanExtra(FpsOverlay.ENABLED, false)) fps = new FpsOverlay(this);
     }
 
+    private FpsOverlay fps;
     private HudFeed hudFeed;
 
     void updateLowerHud(HudFeed feed) {
@@ -116,6 +123,10 @@ public class OblivionActivity extends SDLActivity {
 
     @Override
     protected void onStop() {
+        if (fps != null) {
+            fps.close();
+            fps = null;
+        }
         if (displays != null) {
             displays.unregisterDisplayListener(hudDisplays);
             displays = null;

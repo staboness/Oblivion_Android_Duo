@@ -1,4 +1,7 @@
 #include "vulkan_presenter.h"
+#ifdef __ANDROID__
+#include "duo_driver.h"
+#endif
 
 #include "../dxvk/dxvk_format.h"
 #include "../wsi/wsi_presenter.h"
@@ -81,6 +84,10 @@ namespace dxvk::vk {
 
     if (status != VK_SUCCESS && status != VK_SUBOPTIMAL_KHR)
       return status;
+
+#ifdef __ANDROID__
+    duo::framePresented();
+#endif
 
     // Try to acquire next image already, in order to hide
     // potential delays from the application thread.

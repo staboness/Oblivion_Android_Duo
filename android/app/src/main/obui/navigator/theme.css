@@ -1,0 +1,202 @@
+:root {
+  --hud-layout: navigation;
+  --journal-layout: bottom;
+  --material: console;
+  --arcane-layout: grid;
+  --paper: #151B20;
+  --paper-image: none;
+  --surface: #252E34;
+  --ink: #DCE1E3;
+  --heading: #D8C29A;
+  --value: #DCE1E3;
+  --muted: #929FA6;
+  --accent: #D8C29A;
+  --edge: #46545B;
+  --rule: #46545B;
+  --focus: #D8C29A;
+  --selected: #39464C;
+  --minor-tick: #929FA6;
+  --meter-track: #00000055;
+  --meter-edge: #46545B;
+  --glass-rim: #46545B;
+  --selection-glow: #D8C29A44;
+  --health: #CB6872;
+  --magicka: #649FCE;
+  --fatigue: #79B397;
+  --charge: #B49AD7;
+  --charge-track: #00000055;
+  --charge-height: 4px;
+  --charge-radius: 3px;
+  --icon-paper: #252E34;
+  --quest-goal: #E56868;
+  --quest-local: #78C79C;
+}
+
+/* Midnight instrument panel. All three columns share the same baseline. */
+:root[data-obui="console"] {
+  --metal:#626763; --radius:5px;
+  --rail-head:clamp(28px,9dvh,66px);
+  font-family:Roboto,Arial,sans-serif;
+}
+:root[data-hud="navigation"] main { padding:2.1dvh 1.65vw; }
+:root[data-hud="navigation"] #game-hud:not([hidden]) {
+  display:grid; grid-template-columns:minmax(0,30.5fr) minmax(0,38fr) minmax(0,31.5fr);
+  grid-template-rows:minmax(0,1fr) !important; gap:0;
+  padding:4dvh 1.3vw;
+  background:linear-gradient(180deg,#222a2e 0%,#1e2428 36%,#101418 100%);
+  border:1.6px solid var(--metal); border-radius:clamp(8px,2.1vw,21px); box-shadow:none;
+}
+[data-hud="navigation"] #game-hud::before {
+  display:block; content:""; position:absolute; inset:1.4dvh; border:1px solid #3c4448;
+  border-radius:clamp(5px,1.3vw,16px); pointer-events:none; background:none; box-shadow:none;
+}
+[data-hud="navigation"] #game-hud > #compass { display:none; }
+[data-hud="navigation"] #game-hud > :is(.vitals,.equipment,.collection-navigation) {
+  grid-row:1; display:grid; min-width:0; min-height:0;
+  gap:0; padding:0 2.45vw;
+}
+[data-hud="navigation"] .instrument-title {
+  color:var(--muted); margin:0; display:grid; place-items:center;
+  height:var(--rail-head); grid-column:1/-1; grid-row:1;
+  font:500 clamp(9px,min(2.16vw,2.95dvh),21px)/1 Roboto,Arial,sans-serif;
+  letter-spacing:.22em; padding-left:.22em; text-transform:uppercase;
+  border-bottom:1px solid var(--rule); white-space:nowrap; text-align:center;
+}
+[data-hud="navigation"] #game-hud .vitals {
+  grid-column:1; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:var(--rail-head) minmax(0,1fr);
+  border-right:1px solid var(--edge);
+}
+[data-hud="navigation"] #game-hud .vital {
+  grid-row:2; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto;
+  justify-items:center; align-items:center; gap:1.8dvh;
+  padding:5.35dvh 0 3.2dvh; border:none; background:none;
+}
+[data-hud="navigation"] .vital-label {
+  grid-row:2; margin:0; font:500 clamp(10px,min(2.45vw,3.3dvh),22px)/1 Roboto,Arial,sans-serif;
+  white-space:nowrap; color:var(--meter-color); letter-spacing:.045em;
+}
+[data-hud="navigation"] .vital .meter {
+  --lip:clamp(2px,.66dvh,5px); grid-column:1; grid-row:1; align-self:stretch;
+  width:74%; height:auto; min-height:0; border-radius:clamp(5px,1.3vw,14px);
+  border:1px solid #6c7374; background:#0d1215;
+  box-shadow:inset 0 1px 3px #000b,0 1px 1px #ffffff18;
+}
+[data-hud="navigation"] .vital .meter-fill {
+  position:absolute; inset:auto var(--lip) var(--lip); width:auto !important;
+  height:calc((100% - 2 * var(--lip)) * var(--level,0));
+  border-radius:clamp(3px,.85vw,10px); transition:height .1s linear;
+  background:
+    linear-gradient(90deg,#fff3,#ffffff0a 30%,transparent 60%,#0003),
+    linear-gradient(180deg,#ffffff12,#0002 70%,#fff1),var(--meter-color);
+  box-shadow:inset 0 1px 1px #fff3,inset 0 -2px 3px #0002;
+}
+[data-hud="navigation"] .vital .meter::after {
+  inset:var(--lip); border:none; border-radius:0; box-shadow:none;
+  background:repeating-linear-gradient(0deg,transparent 0 calc(10% - 1px),#f0f7fc55 calc(10% - 1px) 10%) left / 32% 100% no-repeat;
+  pointer-events:none;
+}
+[data-hud="navigation"] .collection-gauge { grid-row:3; width:100%; }
+[data-hud="navigation"] .collection-numbers { gap:1.25dvh; }
+[data-hud="navigation"] .collection-current { font-size:clamp(16px,min(4.5vw,6.1dvh),46px); white-space:nowrap; font-weight:400; }
+[data-hud="navigation"] .collection-current.long-stat { font-size:clamp(10px,min(3.1vw,4.2dvh),28px); }
+[data-hud="navigation"] .collection-max { font-size:clamp(9px,min(2.2vw,3dvh),22px); }
+[data-hud="navigation"] #game-hud > .collection-navigation {
+  grid-column:2; grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--rail-head) minmax(0,1fr) auto auto;
+  padding-inline:2vw;
+}
+.dial-chamber {
+  container-type:size; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
+  place-items:center; min-height:0; min-width:0; margin-top:3dvh;
+}
+.collection-dial {
+  --diameter:min(100cqw,100cqh);
+  display:block; width:min(30vw,47dvh); height:min(30vw,47dvh);
+  width:var(--diameter); height:var(--diameter); aspect-ratio:1/1; overflow:visible;
+}
+.dial-tick { stroke:#98a3a8; stroke-width:1.1; }
+.dial-major { stroke:var(--accent); stroke-width:2.2; }
+.dial-label { font:500 17px Roboto,Arial,sans-serif; fill:#a8b1b5; }
+.dial-north { fill:var(--accent); }
+.dial-goal,.dial-local { stroke:#12181e; stroke-width:1.5; }
+.dial-goal { fill:var(--quest-goal); }
+.dial-local { fill:var(--quest-local); }
+.collection-bearing {
+  color:var(--accent); font:500 clamp(16px,min(4vw,5.55dvh),38px)/1.15 Roboto,Arial,sans-serif;
+  text-align:center; font-variant-numeric:tabular-nums; white-space:nowrap; letter-spacing:.08em;
+  padding-block:0 2.4dvh;
+}
+.dial-effects { min-width:0; height:21dvh; border-top:1px solid var(--edge); display:flex; flex-direction:column; }
+.dial-effects:has(#hud-effects[hidden]) { display:none; }
+[data-hud="navigation"] .dial-effects .instrument-title {
+  flex:none; height:6.5dvh; font-size:clamp(8px,min(1.9vw,2.55dvh),17px); letter-spacing:.16em;
+  border:none; white-space:normal;
+}
+[data-hud="navigation"] #hud-effects:not([hidden]) {
+  flex-direction:column; justify-content:safe center; align-items:stretch;
+  min-height:0; overflow:auto; padding:0; background:none; border:0; gap:2px;
+}
+[data-hud="navigation"] #hud-effects li:not([hidden]) {
+  display:flex; flex-direction:row; min-height:min-content; flex:none;
+  padding:0; text-align:center; width:100%; border:0; font:400 clamp(10px,min(2.15vw,3.1dvh),19px)/1.2 sans-serif;
+}
+[data-hud="navigation"] #hud-effects li:first-child:nth-last-child(2) { flex-direction:column; gap:.3dvh; }
+[data-hud="navigation"] #hud-effects img { width:3.8dvh; }
+[data-hud="navigation"] #hud-effects li span { display:block !important; color:var(--ink); max-width:100%; }
+[data-hud="navigation"] #hud-effects output { color:var(--muted); font-weight:normal; }
+[data-hud="navigation"] #game-hud .equipment {
+  grid-column:3; grid-template-rows:var(--rail-head) minmax(0,1.23fr) minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr); border-left:1px solid var(--edge);
+}
+[data-hud="navigation"] .equipment .item {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; gap:1.2dvh; padding:1.2dvh 0;
+  background:none; border:0; min-height:0; border-radius:0;
+}
+[data-hud="navigation"] .equipment .item + .item { border-top:1px solid var(--edge); }
+[data-hud="navigation"] .item-label,[data-hud="navigation"] .weapon-slot { display:contents; }
+[data-hud="navigation"] .item-label span {
+  order:-2; font-size:clamp(9px,min(1.95vw,2.9dvh),18px); text-transform:uppercase; letter-spacing:.2em;
+}
+[data-hud="navigation"] .item-label strong {
+  max-width:100%; font:500 clamp(12px,min(3.4vw,4.4dvh),30px)/1.08 Georgia,serif;
+  -webkit-line-clamp:1; flex-shrink:0;
+}
+[data-hud="navigation"] #game-hud .item .icon {
+  order:-1; width:min(14vw,17.4dvh); background:#151b20; border:1.5px solid var(--edge);
+  border-radius:11%; color:var(--accent); box-shadow:inset 0 2px 4px #0003;
+}
+[data-hud="navigation"] #game-hud .item:last-child .icon { width:min(12vw,14.4dvh); color:var(--magicka); }
+[data-hud="navigation"] .weapon-charge:not([hidden]) {
+  order:1; width:88%; gap:1dvh; margin:0; font:500 clamp(9px,min(2.3vw,3dvh),18px)/1 Roboto,sans-serif;
+}
+[data-hud="navigation"] .charge-track { height:1.1dvh; border-radius:6px; min-width:0; }
+
+/* Keep loot in the original order; only the four main sections move below. */
+:root[data-journal="bottom"] #duo-journal:not(.looting):not([hidden]) { grid-template-rows:auto minmax(0,1fr) auto; gap:.9dvh; }
+:root[data-journal="bottom"] #duo-journal:not(.looting):has(> #compass):not([hidden]) { grid-template-rows:auto auto minmax(0,1fr) auto; }
+[data-journal="bottom"] #duo-journal:not(.looting) .journal-sections {
+  order:4; padding:3px; border:1px solid var(--edge); border-radius:7px; background:#101518;
+}
+[data-journal="bottom"] #duo-journal .collection-section {
+  flex-direction:column; border:1px solid var(--edge); background:var(--paper); border-radius:5px;
+  min-height:clamp(34px,10.8dvh,62px); gap:3px; font-size:clamp(10px,2.6dvh,16px);
+}
+[data-journal="bottom"] .collection-section::before,[data-journal="bottom"] .collection-section::after { display:none; }
+[data-journal="bottom"] #duo-journal .collection-section[aria-current="true"] {
+  background:var(--selected); border-color:var(--accent); color:var(--accent);
+  box-shadow:inset 0 -2px var(--accent);
+}
+[data-journal="bottom"] .collection-section-heading { padding:2px 4px; }
+[data-journal="bottom"] .journal-sheet { border:none; padding:0; }
+[data-journal="bottom"] .journal-resources { padding:0 0 1dvh; border-bottom:1px solid var(--rule); }
+[data-journal="bottom"] #duo-journal .journal-resources > span { border:0; background:none; padding:0 1vw 0 2.1vw; }
+[data-journal="bottom"] #duo-journal .journal-resources > span::before {
+  display:block; content:""; position:absolute; top:4%; bottom:4%; left:0; width:clamp(3px,.6vw,6px);
+  height:auto; transform:none; border:0; border-radius:4px;
+  background:linear-gradient(to top,var(--meter-color) var(--resource-fill,0%),var(--edge) var(--resource-fill,0%));
+}
+[data-journal="bottom"] #duo-journal .journal-pages { border:0; justify-content:space-between; }
+[data-journal="bottom"] #duo-journal .journal-pages button { flex:0 1 auto; border:1px solid var(--edge); border-radius:5px; min-height:25px; padding:3px 6px; }
+[data-journal="bottom"] #duo-journal .journal-pages button[aria-current="true"] { color:var(--accent); background:var(--selected); border-color:var(--accent); }
+[data-journal="bottom"] #duo-journal .journal-pages button::after { display:none; }

@@ -15,7 +15,8 @@
   const pages = document.getElementById('journal-pages');
   const inventoryTitle = document.createElement('strong');
   const carried = document.createElement('output');
-  carried.setAttribute('aria-label', 'Carried weight');
+  carried.setAttribute('data-aria', 'Carried weight');
+  carried.setAttribute('aria-label', t('Carried weight'));
   const list = document.getElementById('journal-list');
   const map = document.getElementById('journal-map');
   const resources = journal.querySelectorAll('header output');

@@ -82,3 +82,21 @@ test('Localized inventory preserves tap targets, resource meters, loot and secti
     assert.deepEqual(outputs.map(x => x.textContent), ['7/90', '25/40', '16/75']);
   }
 });
+
+test('Generated equipment and stat labels use the selected UI language without rewriting item lore', () => {
+  const script = path.join(__dirname, '../android/app/src/main/obui/common/language.js');
+  const window = {}, document = { documentElement: {}, querySelectorAll: () => [] };
+  vm.runInNewContext(fs.readFileSync(script, 'utf8'), {window, document});
+  const strength = ['Strength', 'Сила', 'Stärke', 'Force', 'Fuerza', 'Forza', 'Siła'];
+  for (const [i, locale] of ['en', 'ru', 'de', 'fr', 'es', 'it', 'pl'].entries()) {
+    window.setDuoLanguage(locale);
+    assert.equal(window.duoStat('Strength:'), strength[i] + ':');
+    assert.equal(window.duoItemDetail('Blade of an unknown hero'), 'Blade of an unknown hero');
+    assert.equal(window.duoItemDetail('Attack speed: 0.9; Reach: 1.2'),
+      window.duoText('Attack speed') + ' 0.9 · ' + window.duoText('Reach') + ' 1.2');
+  }
+  window.setDuoLanguage('ru');
+  assert.equal(window.duoItemDetail('Equipment slot: Head, Hands'), 'Слот · Голова, Кисти рук');
+  assert.equal(window.duoText('Blade - One Hand'), 'Одноручный клинок');
+  assert.equal(window.duoText('constructor'), 'constructor');
+});

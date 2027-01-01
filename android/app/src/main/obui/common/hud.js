@@ -37,6 +37,7 @@ window.placeDuoCompass = journal => {
   if (compass.parentElement !== parent) parent.prepend(compass);
 };
 function renderGoals(bearing, goals, doors) {
+  const halfWidth = compass.dataset?.scale === 'graduated' ? 44.5 : 50;
   let count = 0;
   for (let i = 0; i < (goals?.length || 0); ++i) {
     const goal = goals[i];
@@ -52,20 +53,27 @@ function renderGoals(bearing, goals, doors) {
     pin.hidden = false;
     pin.className = 'compass-goal' + (doors?.[i] === false ? ' local-goal' : '') +
         (delta < -90 ? ' behind-left' : delta > 90 ? ' behind-right' : '');
-    pin.style.left = Math.max(2, Math.min(98, 50 + delta / 2)) + '%';
+    pin.style.left = Math.max(2, Math.min(98, 50 + delta * halfWidth / 90)) + '%';
   }
   for (; count < goalPins.length; ++count) goalPins[count].hidden = true;
 }
 
 function renderCompass(bearing, goals, doors) {
   const available = Number.isFinite(bearing) && bearing >= 0;
-  compass.setAttribute('aria-label', available ? `Bearing ${Math.round(bearing) % 360} degrees` : 'Compass unavailable');
+  compass.setAttribute('aria-label', available ? window.duoText('Bearing') + ' ' + (Math.round(bearing) % 360) + '°' : window.duoText('Compass unavailable'));
   compassTrack.hidden = !available;
   renderGoals(bearing, available ? goals : null, doors);
   if (!available) return;
+  const engraved = compass.dataset?.scale === 'graduated';
+  if (engraved) {
+    // Eight divisions per 45 degrees. The rail overscans by two at each end.
+    const part = (bearing % 5.625) / 5.625;
+    compassTrack.style.setProperty('--tick-shift', (-100 * part / 36) + '%');
+  }
   compassTicks.forEach((tick, index) => {
     const offset = (index * 22.5 - bearing + 540) % 360 - 180;
     tick.hidden = Math.abs(offset) > 90;
+    if (engraved) tick.classList.toggle('bearing-center',offset >= -22.5 && offset < 22.5);
     tick.style.left = `${50 + offset / 2}%`;
   });
 }

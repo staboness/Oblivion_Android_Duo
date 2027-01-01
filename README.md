@@ -4,9 +4,9 @@
 
 The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
-## [Download 0.4.2 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.4.2)
+## [Download 0.4.5 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.4.5)
 
-Download [Oblivion-Duo-0.4.2.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.4.2/Oblivion-Duo-0.4.2.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
+Download [Oblivion-Duo-0.4.5.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.4.5/Oblivion-Duo-0.4.5.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
 
 Already using the public build? Install the new APK over it to keep your preferences.
 
@@ -16,14 +16,15 @@ The public **Oblivion Duo** app (`com.staboness.oblivionduo`) installs alongside
 
 - **Three display modes.** Use the live journal, the paused journal with a character preview, or the native single-screen interface. The launcher detects the lower display and remembers resolution and aspect ratio for the main display.
 - **Controller support.** With one or two screens, navigate dialogue, shops, containers, books, crafting, persuasion and locks. Change gameplay bindings in **Options → Controls**. Choose automatic or manual Xbox, Nintendo and PlayStation button labels.
-- **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls. Character, Magic, Inventory and quest lists use a shared glass highlight.
-- **Files and themes.** Reorder active plugins, check dependencies, select an extra OBUI folder and choose Automatic or one of seven journal languages.
+- **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls. The selected theme controls focus highlights in Character, Magic, Inventory and quest lists.
+- **Files and themes.** Reorder active plugins, check dependencies, select an extra OBUI folder and choose Automatic or one of seven interface languages.
 
-### What's new in 0.4.2
+### What's new in 0.4.5
 
-In single-screen mode, **Settings** opens the full list of launcher options again. Drag the original local or world map to pan it, then tap a marker to select it. LB/RB and B now follow the journal instead of sitting in the corners of the screen.
-
-In Duo, the live journal keeps the quest compass above the resource bars. Red arrows point to a door on the route and green arrows point to an objective in the current location. Fast travel uses a compact, themed prompt on the lower display. Canceling keeps the map in place.
+- Choose from eight built-in interfaces under **Duo → Theme**. Default Parchment retains the classic layout. Dark Brotherhood replaces Dark Parchment and keeps its saved selection. Try Arcane Glass, Obsidian, Moonstone, Navigator, Codex or Alchemy for different HUDs and journals.
+- Enable **Display → Show FPS in game** to see frame rate and average frame time on the main screen. You can compare the system Vulkan driver with a compatible imported driver on Adreno devices.
+- **Languages** changes the launcher and the built-in Duo interface together. The game still uses your own installed text and voice files.
+- In the single-screen journal, LB/RB prompts sit at either end of the lower section strip.
 
 **Known issue.** The live local map can briefly disappear and stutter while terrain refreshes.
 
@@ -39,7 +40,7 @@ See the [changelog](CHANGELOG.md) and [device checklist](docs/DEVICE_TEST_PLAN.m
 - **Weapon charge** — enchanted weapon rows in the inventory show remaining charge.
 - **Arcane Tools** — tap **Arcane Tools** on the lower display. Toggle God Mode or NoClip (TCL), restore attributes, recharge your weapon, repair equipped gear, add items, grant gold or lockpicks, or travel. Save first. Test cells and unnamed world coordinates are not guaranteed safe landing spots.
 - **Catalog** — search active ESM and ESP records by display name, editor ID, plugin or Form ID. New content appears when the game loads the plugin. A file in Data alone does not activate a mod.
-- **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Updated untouched examples are also exported to `Oblivion UI/Starter kits/<app version>/`; existing files are never overwritten. Give your copy a unique manifest ID and filename, then tap **Duo → Reload themes**. The [OBUI guide](docs/OBUI.md) covers the API. Parchment and Dark Parchment stay bundled.
+- **Themes** — the launcher exports a starter `default.obui` and `README.md` to `/sdcard/Oblivion UI/` after storage permission is granted. Updated untouched examples are also exported to `Oblivion UI/Starter kits/<app version>/`; existing files are never overwritten. Give your copy a unique manifest ID and filename, then tap **Duo → Reload themes**. The [OBUI guide](docs/OBUI.md) covers the API. Eight bundled themes: Default Parchment, Arcane Glass, Dark Brotherhood (replaces Dark Parchment), Obsidian, Moonstone, Navigator, Codex and Alchemy. The collection includes different HUD meters, journal navigation and matching Arcane Tools palettes; custom OBUI packages remain supported.
 
 ## Set up the game
 
@@ -62,7 +63,13 @@ When the active plugin list is missing, the launcher creates `port/save/Document
 - **Mods** opens once **Game files** points to a valid installation. Check ESM/ESP files to enable them. Drag an enabled file by its handle, or highlight that handle with a controller and press left to move up or right to move down. Oblivion.esm stays first. Masters and dependencies must precede the files that use them.
 - Choose **Apply load order** to save or **Discard changes** to reload the saved order. Duo checks headers and official DLC archives and backs up an existing list as `Plugins-*.bak` before replacing it. The game sees the chosen order on the next launch through virtual file dates. Files on storage retain their timestamps. An existing list stays under its original manager until you apply changes. Keep a separate save before changing mods.
 - **Duo → Choose extra theme folder** includes an additional directory on internal storage or an SD card. The standard folder and packaged themes remain available. **Use standard folders only** forgets the extra path. Neither operation deletes files.
-- **Duo → Language** controls stock HUD and journal captions and how Duo reads text from your PC files. **Automatic** checks Oblivion.esm, tries the device language and falls back to English. Choose English, Русский, Deutsch, Français, Español, Italiano or Polski to override it. Use the language of your installed files. Duo does not download translations or replace voice files. See the [OBUI API](docs/OBUI.md) for custom themes.
+- **Languages** sets the launcher, stock HUD and journal together. Choose Automatic, English, Русский, Deutsch, Français, Español, Italiano or Polski. Automatic checks Oblivion.esm, then the device language, then English. The app uses the detected game language to decode PC records. Game content and voices come from your own files. See the [OBUI API](docs/OBUI.md) for custom themes.
+
+### Optional Vulkan drivers
+
+Open **Display → Vulkan driver → Import ZIP** and pick a trusted AdrenoTools package for Adreno on ARM64. The archive must contain a top-level `meta.json` and the matching `.so` library. Driver code runs with the app’s permissions. Import copies the files into private storage. Select the imported driver in the list to use it on the next launch. Choose **System** to switch back, or select a package and press **Remove** to delete its private copy.
+
+System Vulkan is the default. The app checks package integrity and probes Vulkan 1.1. If initialization fails, or the game exits before presenting its first frame, the next launch uses System. The Display tab shows the GPU after a successful launch. APKs include [libadrenotools](https://github.com/bylaws/libadrenotools/tree/8fae8ce254dfc1344527e05301e43f37dea2df80) and its pinned dependency. Users supply their own driver packages.
 
 ## Controls
 

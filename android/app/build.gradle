@@ -16,13 +16,14 @@ android {
         buildConfigField "boolean", "DUAL", dual ? "true" : "false"
         minSdkVersion 28
         targetSdkVersion 29  // legacy storage: plain file access with the normal storage prompt
-        versionCode 68
-        versionName "0.4.2"
+        versionCode 71
+        versionName "0.4.5"
         if (dual) versionNameSuffix "-dual"
         externalNativeBuild {
             cmake {
                 arguments "-DANDROID_STL=c++_shared", "-DANDROID_PLATFORM=android-28"
                 abiFilters 'arm64-v8a'
+                targets 'main', 'SDL2', 'dxvk_d3d9', 'main_hook', 'hook_impl'
             }
         }
     }
@@ -52,8 +53,8 @@ android {
     buildFeatures { buildConfig true }
 }
 
-def packObuiThemes = ['default', 'dark'].collect { theme ->
-    tasks.register("pack${theme.capitalize()}Obui", Zip) {
+def packObuiThemes = ['default', 'arcane-glass', 'dark', 'obsidian', 'moonstone', 'navigator', 'codex', 'alchemy'].collect { theme ->
+    tasks.register("pack${theme.split('-').collect { it.capitalize() }.join()}Obui", Zip) {
         archiveFileName = "${theme}.obui"
         destinationDirectory = layout.projectDirectory.dir('src/main/assets/obui')
         preserveFileTimestamps = false
@@ -79,6 +80,8 @@ def notices = tasks.register('duoNotices', Sync) {
     from('../../LICENSE.md')
     from('jni/SDL2/LICENSE.txt') { rename { 'SDL2.txt' } }
     from('jni/SDL2/src/hidapi/LICENSE-orig.txt') { rename { 'HIDAPI.txt' } }
+    from('jni/third_party/adrenotools/LICENSE') { rename { 'AdrenoTools.txt' } }
+    from('jni/third_party/adrenotools/lib/linkernsbypass/LICENSE') { rename { 'linkernsbypass.txt' } }
     from('jni/dxvk/LICENSE') { rename { 'dxvk-native.txt' } }
     from(new File(android.ndkDirectory, 'NOTICE')) { rename { 'Android-NDK.txt' } }
 }

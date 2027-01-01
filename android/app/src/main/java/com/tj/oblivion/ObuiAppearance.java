@@ -12,6 +12,8 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.graphics.Typeface;
 import android.view.Gravity;
 import android.widget.Button;
 import java.nio.charset.StandardCharsets;
@@ -26,11 +28,14 @@ final class ObuiAppearance {
     private final Map<String, Integer> colors = new HashMap<>();
     private final byte[] paperImage;
     private final boolean multiply;
+    private final String material, arcaneLayout;
     private Bitmap paperBitmap;
 
     ObuiAppearance(Map<String, byte[]> files) {
         byte[] css = files.get("theme.css");
         String theme = css == null ? "" : new String(css, StandardCharsets.UTF_8);
+        material = word(theme, "material");
+        arcaneLayout = word(theme, "arcane-layout");
         Matcher image = PAPER_IMAGE.matcher(theme);
         paperImage = image.find() ? files.get(image.group(1)) : null;
         multiply = Pattern.compile("background-blend-mode\\s*:\\s*multiply\\b").matcher(theme).find();
@@ -40,6 +45,58 @@ final class ObuiAppearance {
             if (hex.length() == 9) hex = "#" + hex.substring(7) + hex.substring(1, 7);
             colors.put(values.group(1), Color.parseColor(hex));
         }
+    }
+
+    private static String word(String css, String name) {
+        Matcher match = Pattern.compile("--" + name + "\\s*:\\s*([a-z-]+)\\s*;").matcher(css);
+        return match.find() ? match.group(1) : "";
+    }
+
+    boolean collection() { return !arcaneLayout.isEmpty(); }
+    boolean arcaneGrid() { return "grid".equals(arcaneLayout) || "stone".equals(arcaneLayout); }
+    boolean arcaneBook() { return "manuscript".equals(arcaneLayout); }
+    Typeface typeface() {
+        return "plain".equals(material) || "console".equals(material) || "liquid".equals(material)
+                ? Typeface.SANS_SERIF : Typeface.SERIF;
+    }
+
+    boolean stone() { return "stone".equals(material); }
+
+    private Drawable panel(Context context, boolean selected, boolean outline) {
+        int base = token(context, selected ? "selected" : "surface", R.color.launcher_parchment);
+        if (!colors.containsKey(selected ? "selected" : "surface")) base = paper(context);
+        if (stone()) {
+            int edge = token(context, outline ? "focus" : "edge", R.color.launcher_rule);
+            return new StonePanelDrawable(base, edge, outline, context.getResources().getDisplayMetrics().density);
+        }
+        GradientDrawable box = new GradientDrawable();
+        if ("glass".equals(material) || "liquid".equals(material)) {
+            int light = (base & 0xFF000000)
+                    | (Math.min(255, ((base >> 16) & 255) + 22) << 16)
+                    | (Math.min(255, ((base >> 8) & 255) + 22) << 8)
+                    | Math.min(255, (base & 255) + 22);
+            box.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+            if ("liquid".equals(material) && android.os.Build.VERSION.SDK_INT >= 29) {
+                box.setColors(new int[]{light, base, base, light}, new float[]{0, .28f, .9f, 1});
+            } else box.setColors(new int[]{light, base});
+        } else box.setColor(base);
+        box.setCornerRadius(dp(context, "liquid".equals(material) ? 14 : arcaneBook() ? 1 : 5));
+        box.setStroke(dp(context, outline ? 2 : 1), token(context, outline ? "focus" : "edge",
+                R.color.launcher_rule));
+        return box;
+    }
+
+    Drawable arcaneAction(Context context, boolean selected) {
+        return collectionButton(context, selected, arcaneGrid());
+    }
+
+    private Drawable collectionButton(Context context, boolean selected, boolean filled) {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, panel(context, true, true));
+        states.addState(new int[]{android.R.attr.state_pressed}, panel(context, true, true));
+        if (selected || filled) states.addState(new int[]{}, panel(context, selected, false));
+        else states.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
+        return ripple(context, states);
     }
 
     private int token(Context context, String name, int fallback) {
@@ -81,6 +138,7 @@ final class ObuiAppearance {
     Drawable backdrop(Context context) {
         if (colors.isEmpty()) return context.getDrawable(R.drawable.launcher_parchment);
         int paper = paper(context);
+        if ("plain".equals(material)) return new ColorDrawable(paper);
         int edge = token(context, "edge", R.color.launcher_side_border);
         Drawable texture = paperTexture(context);
         LayerDrawable layers = new LayerDrawable(new Drawable[]{
@@ -95,6 +153,7 @@ final class ObuiAppearance {
     }
 
     Drawable tabHeader(Context context) {
+        if (collection()) return panel(context, false, false);
         int edge = token(context, "edge", R.color.launcher_side_border);
         int tint = color(context, R.color.launcher_accent) & 0xFFFFFF;
         GradientDrawable wash = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -106,6 +165,7 @@ final class ObuiAppearance {
     }
 
     Drawable tabSelection(Context context) {
+        if (collection()) return panel(context, true, true);
         int paper = paper(context) & 0xFFFFFF;
         return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{paper | 0x58000000, paper | 0xED000000});
@@ -131,6 +191,7 @@ final class ObuiAppearance {
     }
 
     Drawable travelButton(Context context) {
+        if (collection()) return collectionButton(context, false, true);
         int tint = token(context, "accent", R.color.launcher_accent) & 0xFFFFFF;
         GradientDrawable chip = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{tint | 0x07000000, tint | 0x20000000});
@@ -140,6 +201,7 @@ final class ObuiAppearance {
     }
 
     Drawable surface(Context context) {
+        if (collection()) return panel(context, false, false);
         GradientDrawable box = rounded(context, paper(context));
         box.setStroke(dp(context, 1), token(context, "rule", R.color.launcher_rule));
         return box;
@@ -147,7 +209,8 @@ final class ObuiAppearance {
 
     Drawable focusRing(Context context) {
         GradientDrawable outer = rounded(context, Color.TRANSPARENT);
-        outer.setStroke(dp(context, 3), color(context, R.color.launcher_accent));
+        outer.setStroke(dp(context, collection() ? 2 : 3), token(context, "focus", R.color.launcher_accent));
+        if (!collection()) outer.setStroke(dp(context, 3), color(context, R.color.launcher_accent));
         GradientDrawable inner = rounded(context, Color.TRANSPARENT);
         inner.setStroke(dp(context, 1), paper(context));
         LayerDrawable ring = new LayerDrawable(new Drawable[]{outer, inner});
@@ -174,6 +237,14 @@ final class ObuiAppearance {
 
     void styleButton(Button button, boolean emphasized) {
         Context context = button.getContext();
+        if (collection()) {
+            button.setTypeface(typeface());
+            button.setBackground(collectionButton(context, emphasized, true));
+            button.setBackgroundTintList(null);
+            button.setTextColor(color(context, R.color.launcher_ink));
+            button.setAlpha(button.isEnabled() ? 1f : .45f);
+            return;
+        }
         int ink = emphasized ? paper(context) : color(context, R.color.launcher_accent);
         Drawable background = emphasized
                 ? rounded(context, token(context, "accent", R.color.launcher_accent)) : surface(context);

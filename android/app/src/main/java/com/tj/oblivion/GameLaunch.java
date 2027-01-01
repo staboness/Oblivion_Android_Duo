@@ -48,6 +48,7 @@ final class GameLaunch {
         Intent intent = new Intent(context, OblivionActivity.class);
         intent.putExtra("game", folder);
         intent.putExtra(GameText.LANGUAGE, prefs.getInt(GameText.LANGUAGE, 0));
+        intent.putExtra(FpsOverlay.ENABLED, prefs.getBoolean(FpsOverlay.ENABLED, true));
         intent.putExtra(OblivionActivity.EXTRA_FRAME_STATS, prefs.getBoolean(OblivionActivity.EXTRA_FRAME_STATS, false));
         // A stale emulator preference must not take over a physical controller.
         intent.putExtra(OblivionActivity.EXTRA_EMULATOR_INPUT,
@@ -64,7 +65,9 @@ final class GameLaunch {
 
     void prepareFiles() throws IOException {
         File game = new File(intent.getStringExtra("game"));
-        int language = GameText.resolve(intent.getIntExtra(GameText.LANGUAGE, 0), game, java.util.Locale.getDefault());
+        String detected = GameLanguage.detect(game);
+        intent.putExtra(GameText.RECORD_LANGUAGE, detected);
+        int language = GameText.resolveTag(intent.getIntExtra(GameText.LANGUAGE, 0), detected, java.util.Locale.getDefault());
         intent.putExtra(GameText.LANGUAGE, language);
         String[] order = PluginSelection.appliedOrder(game);
         if (order != null) intent.putExtra(PluginSelection.EXTRA_ORDER, order);

@@ -160,6 +160,7 @@ final class DuoJournal {
         int layout = Math.max(0, Math.min(CONFIRM.length - 1,
                 state.optInt(travel ? "padLayout" : "layout")));
         String title = state.optString("prompt");
+        if (travel) title = owner.words().travel(title);
         int amount = state.optInt("amount");
         int generation = state.optInt("generation");
         String signature = travel + ":" + modal + ":" + layout + ":" + generation + ":" + title + ":" + amount + ":" + answers;
@@ -179,7 +180,7 @@ final class DuoJournal {
             String legend = i == 0 ? CONFIRM[layout] : i == answers.length() - 1 ? BACK[layout] : "";
             String label = answers.optString(i);
             if (label.isEmpty()) label = travel ? (i == 0 ? "Yes" : "No") : (i == 0 ? "OK" : "Cancel");
-            confirmation.button(label, legend, layout, i == 0, () -> request(ANSWER, index, generation, true));
+            confirmation.button(owner.words().text(label), legend, layout, i == 0, () -> request(ANSWER, index, generation, true));
         }
     }
 

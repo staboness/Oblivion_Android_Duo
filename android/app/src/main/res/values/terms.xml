@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stable English identifiers for dynamic UI labels. Game records are never looked up here. -->
+    <string-array name="duo_terms">
+        <item>Auto|Auto</item>
+        <item>Custom|Custom</item>
+        <item>Autodetect|Autodetect</item>
+        <item>Very Low|Very Low</item>
+        <item>Low|Low</item>
+        <item>Medium|Medium</item>
+        <item>High|High</item>
+        <item>Ultra High|Ultra High</item>
+        <item>Small|Small</item>
+        <item>Large|Large</item>
+        <item>Short|Short</item>
+        <item>Far|Far</item>
+        <item>None|None</item>
+        <item>Bloom|Bloom</item>
+        <item>Off|Off</item>
+        <item>On|On</item>
+        <item>no folder chosen|no folder chosen</item>
+        <item>folder not found|folder not found</item>
+        <item>Data folder missing|Data folder missing</item>
+        <item>cannot read the Data folder|cannot read the Data folder</item>
+        <item>Missing|Missing</item>
+        <item>Cannot read|Cannot read</item>
+        <item>Unsupported Oblivion.exe build|Unsupported Oblivion.exe build</item>
+        <item>Yes|Yes</item>
+        <item>No|No</item>
+        <item>OK|OK</item>
+        <item>Cancel|Cancel</item>
+        <item>Travel to %s?|Travel to %s?</item>
+        <item>Arcane Tools|Arcane Tools</item>
+        <item>‹ Back|‹ Back</item>
+        <item>God Mode|God Mode</item>
+        <item>NoClip|NoClip</item>
+        <item>God Mode toggled|God Mode toggled</item>
+        <item>NoClip toggled|NoClip toggled</item>
+        <item>Restore Health|Restore Health</item>
+        <item>Restore Magicka|Restore Magicka</item>
+        <item>Restore Fatigue|Restore Fatigue</item>
+        <item>Health restored|Health restored</item>
+        <item>Magicka restored|Magicka restored</item>
+        <item>Fatigue restored|Fatigue restored</item>
+        <item>Teleport|Teleport</item>
+        <item>Add Item|Add Item</item>
+        <item>Add Gold|Add Gold</item>
+        <item>Add Lockpicks|Add Lockpicks</item>
+        <item>gold|gold</item>
+        <item>lockpicks|lockpicks</item>
+        <item>Recharge Weapon|Recharge Weapon</item>
+        <item>Repair Equipment|Repair Equipment</item>
+        <item>Weapon recharged|Weapon recharged</item>
+        <item>Equipped gear repaired|Equipped gear repaired</item>
+        <item>Changes affect your current game. Save first.|Changes affect your current game. Save first.</item>
+        <item>Already full or nothing to repair|Already full or nothing to repair</item>
+        <item>Equip an enchanted weapon first|Equip an enchanted weapon first</item>
+        <item>Game rejected the action|Game rejected the action</item>
+        <item>Working…|Working…</item>
+        <item>Action unavailable|Action unavailable</item>
+        <item>Reading active plugins…|Reading active plugins…</item>
+        <item>No active plugins found|No active plugins found</item>
+        <item>Search name, plugin or Form ID|Search name, plugin or Form ID</item>
+        <item>Qty|Qty</item>
+        <item>Travel|Travel</item>
+        <item>Enter a quantity from 1 to 100,000|Enter a quantity from 1 to 100,000</item>
+        <item>Added|Added</item>
+        <item>Travelling…|Travelling…</item>
+        <item>Skipped|Skipped</item>
+        <item>Items|Items</item>
+        <item>Destinations|Destinations</item>
+        <item>All|All</item>
+        <item>Weapons|Weapons</item>
+        <item>Ammo|Ammo</item>
+        <item>Apparatus|Apparatus</item>
+        <item>Armor|Armor</item>
+        <item>Books|Books</item>
+        <item>Clothing|Clothing</item>
+        <item>Exteriors|Exteriors</item>
+        <item>Interiors|Interiors</item>
+        <item>Ingredients|Ingredients</item>
+        <item>Keys|Keys</item>
+        <item>Landmarks|Landmarks</item>
+        <item>Lights|Lights</item>
+        <item>Miscellaneous|Miscellaneous</item>
+        <item>Potions|Potions</item>
+        <item>Sigil Stones|Sigil Stones</item>
+        <item>Soul Gems|Soul Gems</item>
+        <item>World Grid|World Grid</item>
+        <item>Gamepad|Gamepad</item>
+        <item>Mouse sensitivity|Mouse sensitivity</item>
+        <item>Vertical scale|Vertical scale</item>
+        <item>Right stick dead zone|Right stick dead zone</item>
+        <item>Invert Y|Invert Y</item>
+        <item>Run threshold|Run threshold</item>
+        <item>Button mapping|Button mapping</item>
+        <item>Activate|Activate</item>
+        <item>Journal|Journal</item>
+        <item>Ready weapon|Ready weapon</item>
+        <item>Jump|Jump</item>
+        <item>Grab|Grab</item>
+        <item>Cast spell|Cast spell</item>
+        <item>Block|Block</item>
+        <item>Attack|Attack</item>
+        <item>Sneak|Sneak</item>
+        <item>Change view|Change view</item>
+        <item>Wait|Wait</item>
+        <item>Pause|Pause</item>
+        <item>Hotkey|Hotkey</item>
+        <item>Press a button|Press a button</item>
+        <item>Wait 5 seconds to cancel|Wait 5 seconds to cancel</item>
+        <item>Bind|Bind</item>
+        <item>Back|Back</item>
+        <item>Defaults|Defaults</item>
+        <item>Save|Save</item>
+        <item>Open|Open</item>
+        <item>PC controls|PC controls</item>
+        <item>Gameplay only  ·  Assigning a button swaps actions|Gameplay only  ·  Assigning a button swaps actions</item>
+        <item>Vertical speed relative to horizontal speed|Vertical speed relative to horizontal speed</item>
+        <item>Change controls for actions in the world|Change controls for actions in the world</item>
+        <item>D-pad or left stick to adjust|D-pad or left stick to adjust</item>
+        <item>Could not save settings|Could not save settings</item>
+    </string-array>
+</resources>

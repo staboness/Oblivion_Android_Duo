@@ -1,5 +1,24 @@
 # Oblivion Duo changelog
 
+## [0.4.5](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.4.5) · 2027-01-02
+
+Android ARM64, version code 71. Includes the 0.4.3 and 0.4.4 device builds and the revised theme collection.
+
+- **Eight built-in themes.** Open **Duo → Theme** to choose Default Parchment, Arcane Glass, Dark Brotherhood, Obsidian, Moonstone, Navigator, Codex or Alchemy. Dark Brotherhood replaces Dark Parchment. Existing selections carry over.
+- **New HUD and journal layouts.** Moonstone uses beveled stone tablets. Navigator pairs a rotating compass with graduated vertical meters. Obsidian has thin rings on a black background. Codex uses a bound journal without extra row numbers. Alchemy shows resource levels in glass orbs without duplicate bars.
+- **FPS and frame time.** Enable **Display → Show FPS in game** for a live counter on the main display.
+- **Optional Vulkan drivers.** On compatible Adreno devices, import a trusted AdrenoTools ZIP under **Display → Vulkan driver**. System Vulkan remains the default. The launcher remembers imported drivers and can switch back to System if startup fails. Supply your own driver packages.
+- **Seven interface languages.** Choose English, Russian, German, French, Spanish, Italian or Polish under **Languages**, or leave detection on Automatic. This controls the launcher and built-in Duo interface. Game text and voices come from your PC files.
+- **Single-screen journal.** LB/RB hints sit at the ends of the bottom section strip.
+
+**Known issue.** In live Duo mode the local map may briefly disappear or stutter during terrain updates.
+
+## 0.4.3 · Device test build · 2027-01-01
+
+- Single-screen LB/RB hints follow the ends of the journal’s lower section strip.
+- Display can import, select and remove AdrenoTools ZIPs. System Vulkan remains the default. The game checks the selected package before use and restores the selection after a successful frame.
+- Languages sets the launcher and both stock OBUI themes together. The game’s detected language determines record decoding even when the interface uses another language.
+
 ## [0.4.2](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.4.2) · 2027-01-01
 
 Android ARM64, version code 68. This release includes the 0.4 changes below and the 0.4.1 launcher fix.

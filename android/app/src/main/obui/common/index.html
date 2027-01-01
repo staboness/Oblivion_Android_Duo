@@ -6,6 +6,8 @@
   <title>Oblivion Duo HUD</title>
   <link rel="stylesheet" href="hud.css">
   <link rel="stylesheet" href="journal.css">
+  <link rel="stylesheet" href="collection.css">
+  <link rel="stylesheet" href="instruments.css">
   <link rel="stylesheet" href="theme.css">
   <script src="language.js" defer></script>
   <script src="hud-effects.js" defer></script>
@@ -14,6 +16,10 @@
   <script src="journal-map.js" defer></script>
   <script src="journal-rows.js" defer></script>
   <script src="journal.js" defer></script>
+  <script src="navigator-dial.js" defer></script>
+  <script src="stone-relief.js" defer></script>
+  <script src="collection-instruments.js" defer></script>
+  <script src="collection.js" defer></script>
 </head>
 <body>
   <main>
@@ -23,14 +29,14 @@
       </div>
 
       <div id="game-hud" class="book-page" hidden>
-        <div id="compass" class="compass page-corners" role="img" aria-label="Compass unavailable">
+        <div id="compass" class="compass page-corners" role="img" data-aria="Compass unavailable" aria-label="Compass unavailable">
           <div id="compass-ticks" aria-hidden="true"></div>
           <div class="compass-marker" aria-hidden="true"></div>
         </div>
 
-        <ul id="hud-effects" aria-label="Active benefits" hidden></ul>
+        <ul id="hud-effects" data-aria="Active benefits" aria-label="Active benefits" hidden></ul>
 
-        <section class="vitals" aria-label="Player resources">
+        <section class="vitals" data-aria="Player resources" aria-label="Player resources">
           <div class="vital health">
             <div class="vital-label">
               <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -63,7 +69,7 @@
           </div>
         </section>
 
-        <section class="equipment page-corners" aria-label="Equipped weapon and active spell">
+        <section class="equipment page-corners" data-aria="Equipped weapon and active spell" aria-label="Equipped weapon and active spell">
           <div class="item">
             <span class="weapon-slot">
               <span class="icon">
@@ -72,7 +78,7 @@
               </span>
               <span class="weapon-charge" hidden>
                 <span class="charge-track"><span></span></span>
-                <output aria-label="Weapon charge"></output>
+                <output data-aria="Weapon charge" aria-label="Weapon charge"></output>
               </span>
             </span>
             <div class="item-label"><span data-caption="Weapon">Weapon</span><strong></strong></div>
@@ -87,19 +93,19 @@
         </section>
       </div>
     </div>
-    <section id="duo-journal" class="book-page" aria-label="Character journal" hidden>
-      <header class="journal-resources" aria-label="Player resources">
+    <section id="duo-journal" class="book-page" data-aria="Character journal" aria-label="Character journal" hidden>
+      <header class="journal-resources" data-aria="Player resources" aria-label="Player resources">
         <span class="health" data-caption="Health">Health <output>—</output></span>
         <span class="magicka" data-caption="Magicka">Magicka <output>—</output></span>
         <span class="fatigue" data-caption="Fatigue">Fatigue <output>—</output></span>
-        <button id="journal-cheats" type="button" aria-label="Arcane Tools">
+        <button id="journal-cheats" type="button" data-aria="Arcane Tools" aria-label="Arcane Tools">
           <i class="journal-arcane-icon" aria-hidden="true"></i>
           <strong data-caption="Arcane Tools">Arcane Tools</strong>
         </button>
       </header>
-      <nav id="journal-sections" aria-label="Journal sections" class="journal-sections"></nav>
+      <nav id="journal-sections" data-aria="Journal sections" aria-label="Journal sections" class="journal-sections"></nav>
       <div class="journal-sheet">
-        <nav id="journal-pages" aria-label="Section tabs" class="journal-pages page-corners"></nav>
+        <nav id="journal-pages" data-aria="Section tabs" aria-label="Section tabs" class="journal-pages page-corners"></nav>
         <div id="journal-content" class="journal-content">
           <div id="journal-list" class="journal-list">
             <div id="journal-columns" class="journal-columns" hidden></div>
@@ -112,11 +118,11 @@
             </div>
             <div id="journal-map-label" class="journal-map-label"></div>
             <div class="journal-zoom">
-              <button type="button" data-scale="out" aria-label="Zoom out">−</button>
-              <button type="button" data-scale="in" aria-label="Zoom in">+</button>
+              <button type="button" data-scale="out" data-aria="Zoom out" aria-label="Zoom out">−</button>
+              <button type="button" data-scale="in" data-aria="Zoom in" aria-label="Zoom in">+</button>
             </div>
           </div>
-          <aside id="journal-detail" class="journal-detail" aria-label="Selection details" hidden></aside>
+          <aside id="journal-detail" class="journal-detail" data-aria="Selection details" aria-label="Selection details" hidden></aside>
         </div>
       </div>
     </section>

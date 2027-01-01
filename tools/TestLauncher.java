@@ -175,7 +175,21 @@ public final class TestLauncher {
         }
     }
 
+    private static void frameRate() {
+        FrameRate rate = new FrameRate();
+        assert !rate.sample(0, 100);
+        assert !rate.sample(500_000_000L, 112);
+        assert rate.sample(1_000_000_000L, 124);
+        assert rate.fps() == 24 && Math.abs(rate.milliseconds() - 41.667) < .001;
+        assert rate.sample(2_250_000_000L, 174) && rate.fps() == 40;
+        assert rate.sample(3_250_000_000L, 174) && rate.fps() == 0 && rate.milliseconds() == 0;
+        assert !rate.sample(9_000_000_000L, 198);
+        assert rate.sample(10_000_000_000L, 258) && rate.fps() == 60;
+        assert !rate.sample(11_000_000_000L, 3);
+    }
+
     public static void main(String[] args) throws IOException {
+        frameRate();
         if (!TestLauncher.class.desiredAssertionStatus()) throw new IllegalStateException("Use -ea");
         Path game = Files.createDirectory(Path.of(args[0], "game"));
         Path data = Files.createDirectory(game.resolve("DATA"));

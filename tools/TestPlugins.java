@@ -151,6 +151,9 @@ public final class TestPlugins {
             Files.write(dir.resolve("Oblivion.esm"), concat(header(), group, classes));
             assert GameText.resolve(0, game.toFile(), Locale.JAPANESE) == i + 1 : locale.language;
             assert GameText.resolve(2, game.toFile(), Locale.ENGLISH) == 2;
+            GameText override = new GameText(2, GameLanguage.detect(game.toFile()));
+            assert override.language.equals("ru");
+            assert override.charset.equals(locale.charset) : "Changing UI must not change PC decoding";
         }
         Files.write(dir.resolve("Oblivion.esm"), new byte[]{1, 2});
         assert GameText.resolve(0, game.toFile(), Locale.JAPANESE) == 1;

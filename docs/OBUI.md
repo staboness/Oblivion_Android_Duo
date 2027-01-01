@@ -8,7 +8,7 @@ This guide covers **format 1**. The [TypeScript declarations](obui.d.ts) describ
 
 ## First theme
 
-After the launcher has storage access, it creates **Oblivion UI** in internal storage. It puts a copy of the light theme and this README there. Existing files are left untouched. The two built-in themes always load from the APK.
+After the launcher has storage access, it creates **Oblivion UI** in internal storage. It puts a copy of the light theme and this README there. Existing files are left untouched. All eight built-in themes load from the APK. Dark Brotherhood keeps the original `dark` ID so existing selections carry over.
 
 **Duo → Choose extra theme folder** adds one directory, including removable storage. The scanner reads direct children only. Bundled IDs take priority, followed by the standard folder and then the extra folder. Give each package a distinct ID. A missing SD card falls back to the packaged theme. Reinsert it and use **Reload themes**. Starter files are written only under the standard folder.
 
@@ -58,7 +58,7 @@ The listing should start at the archive root, with entries such as `index.html` 
 | Paths | Case-sensitive. Each segment uses ASCII letters, digits, dot, underscore or hyphen. Separate with `/`. Absolute paths, empty segments, `.`, `..` and duplicate file entries are rejected. |
 | Size | At most 256 non-directory entries and 16 MiB total uncompressed, including the three required files. |
 
-The loader reads `default.obui` first. Its ID is `parchment`. The other built-in package is `dark.obui` with ID `dark`. Keep both filenames and IDs reserved. The old ID `dark-parchment` resolves to `dark`. Invalid extra packs and duplicate IDs are skipped. Unknown selections fall back to the default pack.
+The loader reads `default.obui` first. Its ID is `parchment`. The built-in collection consists of the default and seven opt-in packages: `arcane-glass`, `dark` (Dark Brotherhood), `obsidian`, `moonstone`, `navigator`, `codex`, and `alchemy`. Their matching filenames and IDs are reserved. The old ID `dark-parchment` resolves to `dark` (Dark Brotherhood), so existing selections migrate automatically. Invalid extra packs and duplicate IDs are skipped. Unknown selections fall back to the default pack.
 
 To rebuild only the bundled archives after editing shared files, run `sh gradlew :app:packDefaultObui :app:packDarkObui` from `android/`. The output directory is [assets/obui](../android/app/src/main/assets/obui).
 
@@ -97,7 +97,7 @@ Android polls roughly every 100 ms and sends changed snapshots. Do not assume on
 
 ### `window.setDuoLanguage(language)` (optional)
 
-Since 0.1.61 the host calls this once after the page loads, before live data arrives. Supported values are `en`, `ru`, `de`, `fr`, `es`, `it` and `pl`. Use a fallback for other values. Stock packages keep static UI captions in `language.js`. In 0.2 the launcher resolves Automatic from the game files, falling back to the device language and then English. The same choice controls PC text decoding and stock captions. Render player names and mod text as text. Older themes that omit this callback continue to work.
+Since 0.1.61 the host calls this once after the page loads, before live data arrives. Supported values are `en`, `ru`, `de`, `fr`, `es`, `it` and `pl`. Use a fallback for other values. Stock packages keep static UI captions in `language.js`. In 0.2 the launcher resolves Automatic from the game files, falling back to the device language and then English. Since 0.4.3 the Languages tab also sets the launcher language. PC text decoding uses the detected file language when available and falls back to the interface choice. Render player names and mod text as text. Older themes that omit this callback continue to work.
 
 ### `window.updateHud(state)`
 
@@ -336,3 +336,17 @@ window.renderDuoJournal({});
 For editor hints, reference [obui.d.ts](obui.d.ts) from your source with `/// <reference path="./obui.d.ts" />` if the files are adjacent. The declarations have no runtime dependency.
 
 The implementation lives in [ObuiPack](../android/app/src/main/java/com/tj/oblivion/ObuiPack.java), [ObuiAppearance](../android/app/src/main/java/com/tj/oblivion/ObuiAppearance.java), [OblivionHud](../android/app/src/main/java/com/tj/oblivion/OblivionHud.java), [DuoJournal](../android/app/src/main/java/com/tj/oblivion/DuoJournal.java), [HudIconLoader](../android/app/src/main/java/com/tj/oblivion/HudIconLoader.java) and the [journal snapshot producer](../runtime/oblivion_journal.cpp).
+
+
+### Optional Interface Collection layouts
+
+The shared `collection.css` and `collection.js` are opt-in. The original Default Parchment and packages without `--hud-layout` keep the existing rendering. Set these literal tokens in `theme.css` to opt in:
+
+| Token | Values |
+| --- | --- |
+| `--hud-layout` | `classic`, `ring`, `tablets`, `navigation`, `manuscript`, `spheres` |
+| `--journal-layout` | `classic`, `tablets`, `bottom`, `chapters`, `glass` |
+| `--material` | `glass`, `dark`, `plain`, `stone`, `console`, `book`, `liquid` |
+| `--arcane-layout` | `grid`, `list`, `stone`, `manuscript` |
+
+Define literal `--surface`, `--selected`, and `--focus` colours in addition to the existing palette. These also drive the native launcher and Arcane Tools. Use the bundled themes as examples. The layouts share the same engine bridge, resources, item actions, and map renderer. Navigator's rotating dial consumes the actual player heading and quest bearings; the bridge does not yet supply a full compass location pin feed. Existing files in external storage are never overwritten.

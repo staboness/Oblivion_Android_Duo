@@ -11,9 +11,14 @@ void shadow_forget(void *obj);
 #include "meshopt_hook.h"
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_frame_stats.h"
+#include <atomic>
+#include <jni.h>
 #include <android/log.h>
 #include <chrono>
 namespace {
+// Only count the game's primary device. The native HUD swap chain, WebView
+// and Android overlays present independently and must not inflate the result.
+std::atomic<uint64_t> game_presents{0};
 bool measure_frames;
 uint64_t time_us() {
     using namespace std::chrono;
@@ -28,6 +33,10 @@ void record_frame(uint64_t before_present, uint64_t duo_time) {
                 "frames=%u fps=%.1f p50_ms=%.2f p95_ms=%.2f p99_ms=%.2f present_avg_ms=%.2f duo_avg_ms=%.2f",
                 r.frames, r.fps, r.median, r.p95, r.p99, r.present, r.duo);
 }
+}
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_tj_oblivion_FpsOverlay_presentedFrames(JNIEnv *, jclass) {
+    return static_cast<jlong>(game_presents.load(std::memory_order_relaxed));
 }
 extern "C" void oblivion_enable_frame_stats(void) { measure_frames = true; }
 #endif
@@ -498,6 +507,7 @@ void B_IDirect3DDevice9_Present(CPU *c) {
 #endif
     HRESULT hr = d->Present((const RECT *)GPTR(ARG(1)), dst, nullptr, (const RGNDATA *)GPTR(ARG(4)));
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    if (hr == D3D_OK) game_presents.fetch_add(1, std::memory_order_relaxed);
     if (sample && SUCCEEDED(hr)) record_frame(before_present, duo_time);
 #endif
     platform_present_hook();

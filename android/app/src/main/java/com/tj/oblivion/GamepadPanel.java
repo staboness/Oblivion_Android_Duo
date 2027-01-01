@@ -28,7 +28,10 @@ final class GamepadPanel {
     private final int ink, accent, muted;
     private final Drawable paper;
 
-    GamepadPanel(Context context, ObuiAppearance appearance) {
+    private final UiWords words;
+
+    GamepadPanel(OblivionActivity context, ObuiAppearance appearance) {
+        words = context.words();
         ink = appearance.color(context, R.color.launcher_ink);
         accent = appearance.color(context, R.color.launcher_accent);
         muted = appearance.color(context, R.color.launcher_muted);
@@ -38,7 +41,12 @@ final class GamepadPanel {
     private void label(Canvas canvas, String text, float x, float y, int size, int color, Paint.Align align) {
         pen.setTextAlign(align);
         pen.setColor(color);
+        text = text.startsWith("Hotkey ") ? words.text("Hotkey") + text.substring(6) : words.text(text);
         pen.setTextSize(size);
+        float available = align == Paint.Align.CENTER ? (x == 0 ? 790 : 230)
+                : x == -347 ? 475 : y == 315 ? (x < -300 || x < -100 && x > -200 ? 125 : 176) : 790;
+        float width = pen.measureText(text);
+        if (width > available) pen.setTextSize(size * available / width);
         canvas.drawText(text, x, y - (pen.ascent() + pen.descent()) / 2, pen);
     }
 

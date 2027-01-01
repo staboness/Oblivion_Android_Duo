@@ -1,0 +1,168 @@
+:root {
+  --hud-layout: spheres;
+  --journal-layout: glass;
+  --material: liquid;
+  --arcane-layout: grid;
+  --paper: #11191D;
+  --paper-image: none;
+  --surface: #1B272D;
+  --ink: #DCE8EE;
+  --heading: #A4C1CE;
+  --value: #DCE8EE;
+  --muted: #9BAFB9;
+  --accent: #A4C1CE;
+  --edge: #42545E;
+  --rule: #42545E;
+  --focus: #A4C1CE;
+  --selected: #354B56;
+  --minor-tick: #9BAFB9;
+  --meter-track: #00000055;
+  --meter-edge: #42545E;
+  --glass-rim: #627B87;
+  --selection-glow: #A4C1CE44;
+  --health: #C96572;
+  --magicka: #649FCE;
+  --fatigue: #78B398;
+  --charge: #B49AD7;
+  --charge-track: #00000055;
+  --charge-height: 4px;
+  --charge-radius: 3px;
+  --icon-paper: #1B272D;
+  --quest-goal: #E56868;
+  --quest-local: #78C79C;
+}
+
+/* Liquid Glass. Highlights are independent of the fluid's fill level. */
+:root[data-obui="liquid"] {
+  font-family:Roboto,Arial,sans-serif;
+  --panel:linear-gradient(to bottom,#91b0bd44,#6395ac1a 33%,#19252c44 94%),#1d2b31;
+  --lens:radial-gradient(ellipse 29% 15% at 31% 17%,#fff9,transparent 90%),
+         radial-gradient(circle at 34% 30%,transparent 42%,#04121885 78%,#a7d6e36b 88%,#112228 98%);
+  --radius:clamp(10px,2.4vw,25px);
+}
+:root[data-hud="spheres"] main { padding:2.1dvh 1.8vw; }
+:root[data-hud="spheres"] #game-hud:not([hidden]) {
+  padding:3.2dvh 3.9vw 4dvh; gap:1.75dvh; border:1.5px solid var(--glass-rim); border-radius:4.7vw;
+  background:radial-gradient(ellipse at 50% 20%,#34454d 0%,#212f36 48%,#101a1f 100%);
+  box-shadow:inset 0 2px 1px #e6fbff3d,inset 0 -3px 4px #0e141880;
+}
+[data-obui="liquid"] #game-hud .compass[data-scale],
+[data-obui="liquid"] #duo-journal .compass[data-scale],
+[data-journal="glass"] .journal-resources {
+  background:linear-gradient(#b3dae337 0%,#95b8c00d 37%,#080f1540 99%),#203038;
+  border:1.5px solid #718690; border-radius:999px;
+  box-shadow:inset 0 2px 3px #ffffff22,inset 0 -1px 3px #00000055,0 1px 2px #0b181d4d;
+}
+[data-obui="liquid"] #game-hud .compass[data-scale]::before,
+[data-journal="glass"] .journal-resources::before {
+  content:""; display:block; position:absolute; inset:3px 6% auto; width:auto; height:1px;
+  background:linear-gradient(90deg,transparent,#e0f6ff70 16% 84%,transparent);
+  mask:none; border-radius:50%; pointer-events:none;
+}
+[data-hud="spheres"] #game-hud .compass[data-scale] .compass-marker { top:-3%; background:#e2f4fb; }
+[data-hud="spheres"] #game-hud #hud-effects:not([hidden]) {
+  border-radius:99px; padding:.9dvh 4vw; background:#25383fce; border-color:#607985;
+  box-shadow:inset 0 1px 2px #ffffff1a; font-weight:500;
+}
+[data-hud="spheres"] #hud-effects span,[data-hud="spheres"] #hud-effects output { font-style:normal; color:#b9daef; }
+[data-hud="spheres"] #game-hud .vitals { align-items:stretch; padding-bottom:1.5dvh; border-bottom:1px solid #546a71; gap:3.8vw; }
+[data-hud="spheres"] #game-hud .vital { gap:4.6dvh; }
+[data-hud="spheres"] #game-hud .collection-gauge {
+  border:2px solid #738b95; width:min(100%,34dvh,25vw); flex:none;
+  isolation:isolate; border-radius:50%; overflow:hidden;
+  box-shadow:0 0 0 2px #101f27,0 0 0 3px #80979f,0 2dvh 1dvh -.7dvh #05090da8;
+  background:radial-gradient(ellipse at 37% 23%,#415863,#162128 64%,#10191d 86%);
+}
+[data-hud="spheres"] .collection-liquid {
+  position:absolute; inset:auto 0 0; height:var(--fill,0%); overflow:hidden;
+  background:linear-gradient(155deg,#ffffff33,transparent 35%,#05111c82 82%),
+    radial-gradient(ellipse at 38% 6%,var(--meter-color),color-mix(in srgb,var(--meter-color) 54%,#08151d) 85%);
+  box-shadow:inset 0 2px 1px #ffffff45; transition:height 100ms linear;
+}
+[data-hud="spheres"] .collection-liquid::before {
+  position:absolute; content:""; inset:0 0 auto; height:6%;
+  background:linear-gradient(#ffffff44,transparent); border-radius:0 0 50% 50%;
+}
+[data-hud="spheres"] .collection-gauge::before {
+  content:""; position:absolute; z-index:1; inset:5% auto auto 7%; width:55%; height:19%;
+  border-radius:50%; transform:rotate(-18deg); pointer-events:none;
+  background:linear-gradient(177deg,#ffffff80 0%,#ffffff0d 95%);
+}
+[data-hud="spheres"] .collection-gauge::after {
+  content:""; position:absolute; z-index:1; inset:0; border-radius:50%; pointer-events:none;
+  background:radial-gradient(ellipse at 60% 49%,transparent 60%,#a2d8ec25 77%,#050f17b0 91%);
+  box-shadow:inset 1px 2px 1px #f4ffff66,inset 4px 0 8px #0003,inset -4px -9px 14px #0006,inset -2px -3px 3px #bde8fa66;
+}
+[data-hud="spheres"] .collection-numbers { gap:1dvh; }
+[data-hud="spheres"] .collection-current,[data-hud="spheres"] .collection-max {
+  color:#f0f8fc; text-shadow:0 1px 3px #09151f,0 0 1px #040e13;
+}
+[data-hud="spheres"] #game-hud .vital-label { color:color-mix(in srgb,var(--meter-color) 75%,white); font-weight:500; margin:0; }
+[data-hud="spheres"] #game-hud .paired-gear .item {
+  background:var(--panel); border:1.5px solid var(--glass-rim); border-radius:4.2vw;
+  box-shadow:inset 0 2px 3px #ffffff26,inset 0 -2px 4px #0003;
+}
+[data-hud="spheres"] #game-hud .paired-gear .icon { border:1.5px solid var(--glass-rim); background:#142127b0; }
+[data-hud="spheres"] #game-hud .paired-gear .gear-clasp {
+  width:min(8vw,11dvh); border:1.5px solid var(--accent); background:var(--panel);
+  border-radius:50%; transform:translate(-50%,-50%); box-shadow:inset 0 2px 3px #ffffff26;
+}
+[data-hud="spheres"] .paired-gear .gear-clasp::after { inset:30%; transform:rotate(45deg); border-color:var(--ink); }
+[data-hud="spheres"] #game-hud .paired-gear .item-label strong { font-weight:500; }
+[data-hud="spheres"] .charge-track { border-radius:99px; height:1.65dvh; }
+
+/* Shared capsule. The mini orbs alone carry the fraction. */
+[data-journal="glass"] #duo-journal .journal-resources {
+  --orb:clamp(24px,min(9.4vw,10.7dvh),70px);
+  position:relative; padding:1.1dvh 2.45vw; gap:1vw;
+}
+[data-journal="glass"] #duo-journal .journal-resources > span {
+  padding:0 0 0 calc(var(--orb) + 1.4vw); border:none; background:none;
+  font-size:clamp(10px,min(2.4vw,3dvh),17px); line-height:1.3;
+}
+[data-journal="glass"] #duo-journal .journal-resources > span::before {
+  content:""; display:block; position:absolute; top:50%; left:0; height:var(--orb); width:var(--orb);
+  transform:translateY(-50%); border:1px solid #aac3ce; box-sizing:border-box; border-radius:50%;
+  background:var(--lens),linear-gradient(to top,var(--meter-color) var(--resource-fill,0%),#14272e var(--resource-fill,0%));
+  box-shadow:inset -2px -3px 4px #0006,inset 1px 1px 2px #fff4,0 2px 3px #0004;
+}
+[data-journal="glass"] #duo-journal .journal-resources > span::after { display:none; content:none; }
+[data-journal="glass"] #duo-journal #journal-cheats {
+  border-radius:50%; width:var(--orb); border-color:var(--accent); background:var(--selected);
+  box-shadow:inset 0 2px 3px #ffffff32;
+}
+[data-journal="glass"] #duo-journal .journal-sections { justify-content:space-evenly; gap:0; padding-block:.8dvh; }
+[data-journal="glass"] #duo-journal .journal-sections > .collection-section {
+  flex:0 0 auto; display:grid; place-items:center; min-height:0;
+  width:clamp(29px,8.2dvh,59px); aspect-ratio:1; border-radius:50%; padding:0;
+  color:var(--muted); border:1px solid var(--glass-rim);
+  background:linear-gradient(#c4f4ff20,transparent 67%),#1e2b30;
+  box-shadow:inset 0 2px 1px #ffffff22,0 2px 5px #0004;
+}
+[data-journal="glass"] #duo-journal .journal-sections > .collection-section[aria-current="true"] {
+  background:linear-gradient(#6f8791,#354c57); border-color:var(--accent); color:#e0f0f6;
+  box-shadow:inset 0 2px 2px #ffffff33,0 1px 6px #7cb6c64a;
+}
+[data-journal="glass"] .collection-section > span:last-child,[data-journal="glass"] .collection-section::before,
+[data-journal="glass"] .collection-section::after { display:none; }
+[data-journal="glass"] #duo-journal .journal-sections > .collection-section[aria-current="true"]::after {
+  display:block; clip-path:none; inset:auto 33% -5px; height:2px; border-radius:3px; background:var(--accent);
+}
+[data-journal="glass"] #duo-journal .journal-sheet { border:none; padding:0; background:none; }
+[data-journal="glass"] .collection-section-heading { padding:.45dvh 0; }
+[data-journal="glass"] .collection-title { font-size:clamp(15px,4dvh,24px); }
+[data-journal="glass"] .journal-pages { border:1px solid var(--edge); border-radius:99px; background:var(--surface); padding:2px 4px; }
+[data-journal="glass"] #duo-journal .journal-pages button { min-height:clamp(22px,6.1dvh,38px); padding:2px 5px; }
+[data-journal="glass"] #duo-journal .journal-pages button[aria-current="true"] { background:var(--selected); border-radius:99px; }
+[data-journal="glass"] .journal-pages button::after { display:none; }
+[data-journal="glass"] .journal-list:not([hidden]) {
+  background:linear-gradient(145deg,#34465055,transparent 55%),var(--surface); border-radius:var(--radius);
+  border:1px solid var(--edge); box-shadow:inset 0 1px 1px #dce8ee20; padding-inline:1vw;
+}
+[data-obui="liquid"] .journal-row:is(.focused,:focus-visible)::after { background:linear-gradient(#ffffff15,transparent 55%); box-shadow:inset 0 1px 1px #fff3; }
+@media (max-height:370px) {
+  [data-hud="spheres"] #game-hud .collection-gauge { width:min(30dvh,22vw); }
+  [data-hud="spheres"] #game-hud .vital { gap:2.2dvh; }
+  [data-journal="glass"] .collection-section-heading { display:none; }
+  [data-journal="glass"] #duo-journal .journal-resources { --orb:clamp(23px,9dvh,33px); }
+}

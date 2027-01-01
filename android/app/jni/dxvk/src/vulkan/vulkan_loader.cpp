@@ -1,8 +1,15 @@
 #include "vulkan_loader.h"
+#ifdef __ANDROID__
+#include "duo_driver.h"
+#endif
 
 namespace dxvk::vk {
 
+#ifdef __ANDROID__
+  using duo::GetInstanceProcAddr;
+#else
   static const PFN_vkGetInstanceProcAddr GetInstanceProcAddr = vkGetInstanceProcAddr;
+#endif
 
   PFN_vkVoidFunction LibraryLoader::sym(const char* name) const {
     return dxvk::vk::GetInstanceProcAddr(nullptr, name);

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stable English identifiers for dynamic UI labels. Game records are never looked up here. -->
+    <string-array name="duo_terms">
+        <item>Auto|Авто</item>
+        <item>Custom|Свои</item>
+        <item>Autodetect|Автоподбор</item>
+        <item>Very Low|Минимум</item>
+        <item>Low|Низкое</item>
+        <item>Medium|Среднее</item>
+        <item>High|Высокое</item>
+        <item>Ultra High|Ультра</item>
+        <item>Small|Малый</item>
+        <item>Large|Большой</item>
+        <item>Short|Близко</item>
+        <item>Far|Далеко</item>
+        <item>None|Нет</item>
+        <item>Bloom|Свечение</item>
+        <item>Off|Выкл.</item>
+        <item>On|Вкл.</item>
+        <item>no folder chosen|Выберите папку</item>
+        <item>folder not found|Папка не найдена</item>
+        <item>Data folder missing|Нет папки Data</item>
+        <item>cannot read the Data folder|Нет доступа к папке Data</item>
+        <item>Missing|Отсутствует</item>
+        <item>Cannot read|Нет доступа</item>
+        <item>Unsupported Oblivion.exe build|Версия Oblivion.exe не поддерживается</item>
+        <item>Yes|Да</item>
+        <item>No|Нет</item>
+        <item>OK|ОК</item>
+        <item>Cancel|Отмена</item>
+        <item>Travel to %s?|Отправиться в %s?</item>
+        <item>Arcane Tools|Тайные силы</item>
+        <item>‹ Back|‹ Назад</item>
+        <item>God Mode|Бессмертие</item>
+        <item>NoClip|Сквозь стены</item>
+        <item>God Mode toggled|Режим бессмертия изменён</item>
+        <item>NoClip toggled|Режим прохода сквозь стены изменён</item>
+        <item>Restore Health|Восстановить здоровье</item>
+        <item>Restore Magicka|Восстановить магию</item>
+        <item>Restore Fatigue|Восстановить запас сил</item>
+        <item>Health restored|Здоровье восстановлено</item>
+        <item>Magicka restored|Магия восстановлена</item>
+        <item>Fatigue restored|Запас сил восстановлен</item>
+        <item>Teleport|Телепортация</item>
+        <item>Add Item|Добавить предмет</item>
+        <item>Add Gold|Добавить золото</item>
+        <item>Add Lockpicks|Добавить отмычки</item>
+        <item>gold|золота</item>
+        <item>lockpicks|отмычек</item>
+        <item>Recharge Weapon|Зарядить оружие</item>
+        <item>Repair Equipment|Починить снаряжение</item>
+        <item>Weapon recharged|Оружие заряжено</item>
+        <item>Equipped gear repaired|Снаряжение починено</item>
+        <item>Changes affect your current game. Save first.|Изменения затронут текущую игру. Сначала сохранитесь.</item>
+        <item>Already full or nothing to repair|Уже восстановлено или нечего чинить</item>
+        <item>Equip an enchanted weapon first|Сначала экипируйте зачарованное оружие</item>
+        <item>Game rejected the action|Действие отклонено игрой</item>
+        <item>Working…|Выполнение…</item>
+        <item>Action unavailable|Действие недоступно</item>
+        <item>Reading active plugins…|Чтение активных модов…</item>
+        <item>No active plugins found|Нет активных модов</item>
+        <item>Search name, plugin or Form ID|Название, мод или Form ID</item>
+        <item>Qty|Кол-во</item>
+        <item>Travel|Отправиться</item>
+        <item>Enter a quantity from 1 to 100,000|Введите число от 1 до 100 000</item>
+        <item>Added|Добавлено</item>
+        <item>Travelling…|Перемещение…</item>
+        <item>Skipped|Пропущено</item>
+        <item>Items|Предметы</item>
+        <item>Destinations|Локации</item>
+        <item>All|Все</item>
+        <item>Weapons|Оружие</item>
+        <item>Ammo|Боеприпасы</item>
+        <item>Apparatus|Инструменты</item>
+        <item>Armor|Доспехи</item>
+        <item>Books|Книги</item>
+        <item>Clothing|Одежда</item>
+        <item>Exteriors|Открытый мир</item>
+        <item>Interiors|Помещения</item>
+        <item>Ingredients|Ингредиенты</item>
+        <item>Keys|Ключи</item>
+        <item>Landmarks|Ориентиры</item>
+        <item>Lights|Освещение</item>
+        <item>Miscellaneous|Разное</item>
+        <item>Potions|Зелья</item>
+        <item>Sigil Stones|Сигильские камни</item>
+        <item>Soul Gems|Камни душ</item>
+        <item>World Grid|Сетка мира</item>
+        <item>Gamepad|Геймпад</item>
+        <item>Mouse sensitivity|Чувствительность</item>
+        <item>Vertical scale|По вертикали</item>
+        <item>Right stick dead zone|Мёртвая зона правого стика</item>
+        <item>Invert Y|Инверсия по Y</item>
+        <item>Run threshold|Порог бега</item>
+        <item>Button mapping|Назначение кнопок</item>
+        <item>Activate|Взаимодействие</item>
+        <item>Journal|Дневник</item>
+        <item>Ready weapon|Достать оружие</item>
+        <item>Jump|Прыжок</item>
+        <item>Grab|Схватить</item>
+        <item>Cast spell|Применить заклинание</item>
+        <item>Block|Блок</item>
+        <item>Attack|Атака</item>
+        <item>Sneak|Скрытность</item>
+        <item>Change view|Сменить вид</item>
+        <item>Wait|Ожидание</item>
+        <item>Pause|Пауза</item>
+        <item>Hotkey|Быстрый слот</item>
+        <item>Press a button|Нажмите кнопку</item>
+        <item>Wait 5 seconds to cancel|Подождите 5 секунд для отмены</item>
+        <item>Bind|Назначить</item>
+        <item>Back|Назад</item>
+        <item>Defaults|Сброс</item>
+        <item>Save|Сохранить</item>
+        <item>Open|Открыть</item>
+        <item>PC controls|Клавиатура</item>
+        <item>Gameplay only  ·  Assigning a button swaps actions|В игре назначение кнопки меняет действия местами</item>
+        <item>Vertical speed relative to horizontal speed|Скорость по вертикали относительно горизонтальной</item>
+        <item>Change controls for actions in the world|Настроить управление персонажем</item>
+        <item>D-pad or left stick to adjust|Меняйте крестовиной или левым стиком</item>
+        <item>Could not save settings|Не удалось сохранить настройки</item>
+    </string-array>
+</resources>

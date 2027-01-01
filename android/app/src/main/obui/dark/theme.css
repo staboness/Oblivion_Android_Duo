@@ -1,31 +1,60 @@
 :root {
-  --quest-goal: #ff7564;
-  --quest-local: #86d66f;
-  --charge: #d7a7ff;
-  --charge-texture: linear-gradient(#ffeaff80, transparent 42%, #491d6880);
-  --charge-track: #d9bce536;
-  --charge-height: 6px;
-  --charge-radius: 2px;
-  --paper: #30261f;
-  --paper-image: url("parchment.webp");
-  --edge: #906744;
-  --ink: #f1dfbf;
-  --heading: #f0d7ae;
-  --accent: #dbb484;
-  --muted: #ddc19d;
-  --value: #f0d7ae;
-  --rule: #c89b6975;
-  --minor-tick: #d7b48a;
-  --meter-track: #15100db3;
-  --meter-edge: #cd9c6959;
-  --selection-glow: #ffce7866;
-  --glass-rim: #d7ae7a80;
-  --health: #bd5b49;
-  --magicka: #5b86b1;
-  --fatigue: #82a663;
-  --icon-paper: #c89b6926;
+  --hud-layout: classic;
+  --journal-layout: classic;
+  --material: dark;
+  --arcane-layout: grid;
+  --paper: #191719;
+  --paper-image: none;
+  --surface: #2C2225;
+  --ink: #E1D4D4;
+  --heading: #E1D4D4;
+  --value: #E1D4D4;
+  --muted: #A99A9E;
+  --accent: #A33740;
+  --edge: #624047;
+  --rule: #453237;
+  --focus: #CF5964;
+  --selected: #49252D;
+  --minor-tick: #A99A9E;
+  --meter-track: #00000055;
+  --meter-edge: #624047;
+  --glass-rim: #624047;
+  --selection-glow: #CF596444;
+  --health: #A33740;
+  --magicka: #4A79A7;
+  --fatigue: #527F65;
+  --charge: #9670C5;
+  --charge-track: #00000055;
+  --charge-height: 4px;
+  --charge-radius: 3px;
+  --icon-paper: #2C2225;
+  --quest-goal: #E56868;
+  --quest-local: #78C79C;
 }
 
-body {
-  background-blend-mode: multiply;
+:root[data-obui="dark"] #game-hud:not([hidden]) {
+  background:radial-gradient(ellipse at 50% 44%,#251e20,#191719 75%);
+  border:2px solid #624047; border-radius:2vw;
+  box-shadow:inset 0 0 0 .9vw #191719,inset 0 0 0 calc(.9vw + 1px) #453237;
 }
+[data-obui="dark"] #game-hud .compass[data-scale] .compass-marker { background:var(--focus); }
+[data-obui="dark"] #game-hud .page-corners::before,
+[data-obui="dark"] #game-hud .page-corners::after {
+  width:5vw; mask:none; border:none;
+  background:linear-gradient(90deg,var(--accent) 0 1px,transparent 1px),
+    linear-gradient(var(--accent) 0 1px,transparent 1px),
+    linear-gradient(135deg,transparent 28%,var(--accent) 28% 32%,transparent 32%) center/65% 65% no-repeat;
+  top:-.9dvh; bottom:auto;
+}
+[data-obui="dark"] #game-hud .page-corners::before { left:-2vw; }
+[data-obui="dark"] #game-hud .page-corners::after { right:-2vw; }
+[data-obui="dark"] #game-hud .equipment.page-corners::before,
+[data-obui="dark"] #game-hud .equipment.page-corners::after { top:auto; bottom:-.85dvh; }
+[data-obui="dark"] #game-hud .equipment.page-corners::before { left:-.8vw; }
+[data-obui="dark"] #game-hud .equipment.page-corners::after { right:-.8vw; }
+[data-obui="dark"] #game-hud #hud-effects span,[data-obui="dark"] #hud-effects output { color:#a0bdd8; }
+[data-obui="dark"] .gear-clasp { border-color:var(--accent); background:#49252d; }
+[data-obui="dark"] .gear-clasp::after { border-color:var(--focus); }
+[data-obui="dark"] #duo-journal #journal-cheats { background:var(--selected); border-color:var(--accent); }
+[data-obui="dark"] .journal-arcane-icon { color:var(--focus); }
+[data-obui="dark"] #duo-journal .journal-sheet { background:#211b1e; }

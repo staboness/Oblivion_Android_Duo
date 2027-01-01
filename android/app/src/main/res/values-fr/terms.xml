@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stable English identifiers for dynamic UI labels. Game records are never looked up here. -->
+    <string-array name="duo_terms">
+        <item>Auto|Auto</item>
+        <item>Custom|Personnalisé</item>
+        <item>Autodetect|Détection auto</item>
+        <item>Very Low|Très faible</item>
+        <item>Low|Faible</item>
+        <item>Medium|Moyen</item>
+        <item>High|Élevé</item>
+        <item>Ultra High|Ultra</item>
+        <item>Small|Petit</item>
+        <item>Large|Grand</item>
+        <item>Short|Proche</item>
+        <item>Far|Loin</item>
+        <item>None|Aucun</item>
+        <item>Bloom|Halo</item>
+        <item>Off|Non</item>
+        <item>On|Oui</item>
+        <item>no folder chosen|Choisissez un dossier</item>
+        <item>folder not found|Dossier introuvable</item>
+        <item>Data folder missing|Dossier Data absent</item>
+        <item>cannot read the Data folder|Dossier Data illisible</item>
+        <item>Missing|Absent</item>
+        <item>Cannot read|Illisible</item>
+        <item>Unsupported Oblivion.exe build|Version d’Oblivion.exe incompatible</item>
+        <item>Yes|Oui</item>
+        <item>No|Non</item>
+        <item>OK|OK</item>
+        <item>Cancel|Annuler</item>
+        <item>Travel to %s?|Voyager vers %s ?</item>
+        <item>Arcane Tools|Arcanes</item>
+        <item>‹ Back|‹ Retour</item>
+        <item>God Mode|Mode divin</item>
+        <item>NoClip|Passe-muraille</item>
+        <item>God Mode toggled|Mode divin modifié</item>
+        <item>NoClip toggled|Passe-muraille modifié</item>
+        <item>Restore Health|Rétablir la santé</item>
+        <item>Restore Magicka|Rétablir la magie</item>
+        <item>Restore Fatigue|Rétablir la fatigue</item>
+        <item>Health restored|Santé rétablie</item>
+        <item>Magicka restored|Magie rétablie</item>
+        <item>Fatigue restored|Fatigue rétablie</item>
+        <item>Teleport|Téléportation</item>
+        <item>Add Item|Ajouter un objet</item>
+        <item>Add Gold|Ajouter de l’or</item>
+        <item>Add Lockpicks|Ajouter des crochets</item>
+        <item>gold|or</item>
+        <item>lockpicks|crochets</item>
+        <item>Recharge Weapon|Recharger l’arme</item>
+        <item>Repair Equipment|Réparer l’équipement</item>
+        <item>Weapon recharged|Arme rechargée</item>
+        <item>Equipped gear repaired|Équipement réparé</item>
+        <item>Changes affect your current game. Save first.|Ces actions modifient la partie. Sauvegardez d’abord.</item>
+        <item>Already full or nothing to repair|Déjà plein ou rien à réparer</item>
+        <item>Equip an enchanted weapon first|Équipez d’abord une arme enchantée</item>
+        <item>Game rejected the action|Action refusée</item>
+        <item>Working…|En cours…</item>
+        <item>Action unavailable|Action indisponible</item>
+        <item>Reading active plugins…|Lecture des mods actifs…</item>
+        <item>No active plugins found|Aucun mod actif</item>
+        <item>Search name, plugin or Form ID|Nom, mod ou Form ID</item>
+        <item>Qty|Qté</item>
+        <item>Travel|Voyager</item>
+        <item>Enter a quantity from 1 to 100,000|Entrez un nombre de 1 à 100 000</item>
+        <item>Added|Ajout</item>
+        <item>Travelling…|Voyage…</item>
+        <item>Skipped|Ignoré</item>
+        <item>Items|Objets</item>
+        <item>Destinations|Destinations</item>
+        <item>All|Tout</item>
+        <item>Weapons|Armes</item>
+        <item>Ammo|Munitions</item>
+        <item>Apparatus|Appareils</item>
+        <item>Armor|Armures</item>
+        <item>Books|Livres</item>
+        <item>Clothing|Vêtements</item>
+        <item>Exteriors|Extérieurs</item>
+        <item>Interiors|Intérieurs</item>
+        <item>Ingredients|Ingrédients</item>
+        <item>Keys|Clés</item>
+        <item>Landmarks|Repères</item>
+        <item>Lights|Éclairage</item>
+        <item>Miscellaneous|Divers</item>
+        <item>Potions|Potions</item>
+        <item>Sigil Stones|Pierres sigillaires</item>
+        <item>Soul Gems|Gemmes spirituelles</item>
+        <item>World Grid|Grille du monde</item>
+        <item>Gamepad|Manette</item>
+        <item>Mouse sensitivity|Sensibilité souris</item>
+        <item>Vertical scale|Facteur vertical</item>
+        <item>Right stick dead zone|Zone morte du stick droit</item>
+        <item>Invert Y|Inverser Y</item>
+        <item>Run threshold|Seuil de course</item>
+        <item>Button mapping|Affectation des touches</item>
+        <item>Activate|Activer</item>
+        <item>Journal|Journal</item>
+        <item>Ready weapon|Dégainer</item>
+        <item>Jump|Sauter</item>
+        <item>Grab|Saisir</item>
+        <item>Cast spell|Lancer un sort</item>
+        <item>Block|Parer</item>
+        <item>Attack|Attaquer</item>
+        <item>Sneak|Discrétion</item>
+        <item>Change view|Changer de vue</item>
+        <item>Wait|Attendre</item>
+        <item>Pause|Pause</item>
+        <item>Hotkey|Raccourci</item>
+        <item>Press a button|Appuyez</item>
+        <item>Wait 5 seconds to cancel|Patientez 5 secondes pour annuler</item>
+        <item>Bind|Affecter</item>
+        <item>Back|Retour</item>
+        <item>Defaults|Défaut</item>
+        <item>Save|Enregistrer</item>
+        <item>Open|Ouvrir</item>
+        <item>PC controls|Touches PC</item>
+        <item>Gameplay only  ·  Assigning a button swaps actions|En jeu, les actions sont échangées</item>
+        <item>Vertical speed relative to horizontal speed|Vitesse verticale par rapport à l’horizontale</item>
+        <item>Change controls for actions in the world|Modifier les commandes en jeu</item>
+        <item>D-pad or left stick to adjust|Réglez avec la croix ou le stick gauche</item>
+        <item>Could not save settings|Échec de l’enregistrement</item>
+    </string-array>
+</resources>

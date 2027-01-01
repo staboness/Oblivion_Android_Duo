@@ -1,0 +1,185 @@
+:root {
+  --hud-layout: tablets;
+  --journal-layout: tablets;
+  --material: stone;
+  --arcane-layout: stone;
+  --paper: #161C28;
+  --paper-image: none;
+  --surface: #202938;
+  --ink: #E0E8F4;
+  --heading: #B3C9E6;
+  --value: #E0E8F4;
+  --muted: #899BB3;
+  --accent: #B3C9E6;
+  --edge: #8196B1;
+  --rule: #8196B1;
+  --focus: #B3C9E6;
+  --selected: #3B4E66;
+  --minor-tick: #899BB3;
+  --meter-track: #00000055;
+  --meter-edge: #8196B1;
+  --glass-rim: #8196B1;
+  --selection-glow: #B3C9E644;
+  --health: #E68C99;
+  --magicka: #89BFFF;
+  --fatigue: #9DD7BD;
+  --charge: #B49AD7;
+  --charge-track: #00000055;
+  --charge-height: 4px;
+  --charge-radius: 3px;
+  --icon-paper: #202938;
+  --quest-goal: #E56868;
+  --quest-local: #78C79C;
+  --stone: #303D50;
+}
+
+/* Silver inlay and dark stone. The relief renderer uses one coordinate
+   system per surface so diagonal edges meet even on very wide tablets. */
+:root[data-obui="stone"] {
+  --panel:linear-gradient(155deg,#334459,#202938); --radius:4px;
+  --channel-width:clamp(9px,2.38vw,22px);
+}
+[data-obui="stone"] .carved { isolation:isolate; position:relative; }
+.carved > .stone-relief {
+  display:block; position:absolute; inset:0; width:100%; height:100%;
+  z-index:-1; pointer-events:none; overflow:visible;
+}
+:root[data-hud="tablets"] main { padding:2dvh 1.6vw; }
+:root[data-hud="tablets"] #game-hud:not([hidden]) {
+  padding:4.2dvh 3.8vw 3.8dvh; gap:1.55dvh;
+  background:radial-gradient(ellipse at 50% 65%,#26364b 0%,#1b2432 57%,#161c28 95%);
+  border:0; border-radius:0; box-shadow:none;
+}
+[data-hud="tablets"] #game-hud .compass[data-scale] {
+  margin-inline:1.2vw; border:0; background:none;
+}
+[data-hud="tablets"] #game-hud .compass .compass-marker { background:var(--focus); }
+[data-hud="tablets"] #game-hud #hud-effects:not([hidden]) {
+  border:0; background:none; padding:0 2vw; font:500 clamp(11px,3.55dvh,22px)/1.15 sans-serif;
+}
+[data-hud="tablets"] #hud-effects span,[data-hud="tablets"] #hud-effects output { color:var(--focus); font-style:normal; }
+[data-hud="tablets"] #game-hud .vitals {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:minmax(0,1fr);
+  gap:2.6vw; padding:0 2.4vw 1.9dvh; min-height:0;
+}
+[data-hud="tablets"] #game-hud .vital {
+  display:grid; grid-template-columns:var(--channel-width) minmax(0,1fr);
+  grid-template-rows:minmax(0,.92fr) minmax(0,1.36fr) minmax(0,.54fr);
+  padding:clamp(12px,min(6.6dvh,5.6vw),58px) 3vw;
+  column-gap:1.5vw; align-items:center;
+  border:none; background:none; box-shadow:none;
+}
+[data-hud="tablets"] .vital > .stone-relief {
+  filter:drop-shadow(0 .72dvh 0 #0b111c) drop-shadow(0 .42dvh .5dvh #060b1360);
+}
+[data-hud="tablets"] .vital-label { display:contents; }
+[data-hud="tablets"] .vital-label svg {
+  grid-column:2; grid-row:1; justify-self:center;
+  width:min(8vw,10.2dvh); height:min(8vw,10.2dvh); min-height:0; max-height:100%;
+  stroke:var(--meter-color); stroke-width:1.6; fill:none;
+}
+[data-hud="tablets"] .vital-label span {
+  grid-column:2; grid-row:3; align-self:end; color:var(--meter-color);
+  font:500 clamp(9px,min(2.4vw,3.25dvh),21px)/1.1 Roboto,Arial,sans-serif;
+  text-align:center; text-transform:uppercase; letter-spacing:.075em;
+  padding-top:1.55dvh; border-top:1px solid #879bb379; overflow-wrap:anywhere;
+}
+[data-hud="tablets"] .collection-gauge { grid-column:2; grid-row:2; }
+[data-hud="tablets"] .collection-current { font:500 clamp(17px,min(7.5vw,10.2dvh),66px)/1.05 Georgia,serif; white-space:nowrap; text-shadow:0 2px 2px #0e1621; }
+[data-hud="tablets"] .collection-current.long-stat { font-size:clamp(14px,min(5.4vw,7.3dvh),49px); }
+[data-hud="tablets"] .collection-max {
+  margin-top:1.2dvh; font:500 clamp(9px,min(2.4vw,3.1dvh),19px)/1.15 Roboto,Arial,sans-serif;
+  letter-spacing:.07em; text-transform:uppercase;
+}
+[data-hud="tablets"] .vital .meter {
+  grid-column:1; grid-row:1/-1; height:auto; align-self:stretch;
+  border:1px solid #607188; border-radius:3px; background:#101725; padding:1px;
+  box-shadow:0 0 0 1px #162030,inset 0 0 3px #000b; overflow:visible;
+}
+[data-hud="tablets"] .vital .meter-fill {
+  position:absolute; left:1px; bottom:1px; right:1px; width:auto !important;
+  height:calc((100% - 2px) * var(--level,0)); transition:height .1s linear;
+  border-radius:2px; background:linear-gradient(90deg,#fffa 0,#fff2 23%,transparent 42%,#0001 94%),var(--meter-color);
+  box-shadow:0 0 5px color-mix(in srgb,var(--meter-color) 70%,transparent),inset 0 1px 1px #fffa;
+}
+[data-hud="tablets"] .vital .meter::after { display:none; }
+[data-hud="tablets"] #game-hud .paired-gear .item {
+  background:none; border:none; padding-inline:2.2vw 3.1vw;
+}
+[data-hud="tablets"] .paired-gear .gear-clasp { border-color:var(--edge); }
+[data-hud="tablets"] .paired-gear .charge-track { border-radius:0; }
+
+/* An engraved title on the carousel and smaller inset plaques for resources. */
+:root[data-journal="tablets"] #duo-journal { gap:1dvh; }
+[data-journal="tablets"] .journal-resources { gap:1.15vw; }
+[data-journal="tablets"] #duo-journal .journal-resources > span {
+  display:grid; align-content:center; padding:1.05dvh 2.3vw 1.1dvh 5vw; min-height:clamp(41px,11.8dvh,75px);
+  background:none; border:0; font-size:clamp(9px,min(2.4vw,2.9dvh),17px);
+}
+[data-journal="tablets"] #duo-journal .journal-resources > span::before {
+  content:""; display:block; position:absolute; top:19%; bottom:19%; left:2.45vw;
+  height:auto; width:clamp(4px,.9vw,9px); border:1px solid #17202b; transform:none;
+  background:linear-gradient(to top,var(--meter-color) var(--resource-fill,0%),#111825 var(--resource-fill,0%));
+  box-shadow:0 0 3px #abc3df40;
+}
+[data-journal="tablets"] #duo-journal .journal-resources output { display:flex; align-items:baseline; justify-content:space-between; }
+[data-journal="tablets"] .journal-resources output::before { font:600 clamp(17px,min(5vw,6.1dvh),34px)/1 Georgia,serif; }
+[data-journal="tablets"] .journal-resources output::after { content:attr(data-limit); font-size:clamp(10px,min(3vw,3.55dvh),20px); color:var(--muted); }
+[data-journal="tablets"] #duo-journal #journal-cheats { padding:0; width:clamp(34px,8.5dvh,56px); aspect-ratio:1; color:var(--focus); }
+[data-journal="tablets"] #duo-journal #journal-cheats strong { display:none; }
+[data-journal="tablets"] #duo-journal:not(.looting) .journal-sections {
+  grid-template-columns:repeat(4,clamp(32px,8.5vw,61px)); justify-content:center;
+  row-gap:.8dvh; column-gap:0;
+}
+[data-journal="tablets"] #duo-journal .journal-sections > .collection-section-heading {
+  width:96vw; background:none; border:0; padding:0; gap:1vw;
+}
+[data-journal="tablets"] .collection-chapter-title {
+  padding:2dvh 1vw; display:flex; align-items:center; flex-direction:column; justify-content:center;
+  min-height:clamp(48px,14.8dvh,100px);
+}
+[data-journal="tablets"] .collection-chapter { font:500 clamp(9px,2.65dvh,16px)/1.15 Roboto,sans-serif; text-transform:uppercase; letter-spacing:.24em; }
+[data-journal="tablets"] .collection-title { font:600 clamp(17px,min(5vw,6.3dvh),43px)/1.1 Georgia,serif; text-shadow:0 2px 1px #131c29; }
+[data-journal="tablets"] #duo-journal .journal-sections .collection-step {
+  flex:0 0 clamp(29px,6.2vw,56px) !important; color:var(--focus); background:var(--surface);
+  min-height:clamp(29px,8dvh,58px); border:1px solid var(--edge);
+  border-radius:5px; flex-direction:column; gap:1px; padding:1px;
+}
+[data-journal="tablets"] .collection-step > span { font-size:1.25em; }
+[data-journal="tablets"] #duo-journal .journal-sections > .collection-section {
+  background:none; color:var(--muted); box-shadow:none; padding:0 0 5px; min-height:clamp(22px,5.4dvh,36px);
+}
+[data-journal="tablets"] .collection-section > span:last-child { display:none; }
+[data-journal="tablets"] #duo-journal .journal-sections > .collection-section[aria-current="true"] { color:var(--focus); }
+[data-journal="tablets"] #duo-journal .journal-sections > .collection-section::after {
+  content:""; display:block; inset:auto auto 0 50%; width:5px; height:5px; background:currentColor;
+  transform:translateX(-50%) rotate(45deg); clip-path:none; opacity:.5;
+}
+[data-journal="tablets"] #duo-journal .journal-sections > .collection-section[aria-current="true"]::after { opacity:1; }
+[data-journal="tablets"] #duo-journal .journal-sheet { border:0; padding:0; background:none; }
+[data-journal="tablets"] #duo-journal .journal-pages { border:0; justify-content:center; gap:5px; margin-bottom:4px; }
+[data-journal="tablets"] #duo-journal .journal-pages button {
+  flex:0 1 auto; background:var(--surface); border:1px solid #52657c;
+  border-radius:5px; padding:3px 1.1vw; min-height:clamp(25px,6.5dvh,40px); color:#a5b6cd;
+}
+[data-journal="tablets"] #duo-journal .journal-pages button[aria-current="true"] { background:var(--selected); border-color:var(--focus); color:var(--ink); }
+[data-journal="tablets"] .journal-pages button::after { display:none; }
+[data-obui="stone"] #duo-journal .journal-row {
+  background:var(--surface); border:1px solid #506279; border-radius:5px; margin-bottom:1.2dvh;
+  font:400 clamp(12px,3.4dvh,20px)/1.15 Roboto,Arial,sans-serif; padding:1.5dvh 2.1vw;
+}
+[data-obui="stone"] #duo-journal .journal-row:is(.focused,:focus-visible) { background:var(--selected); border-color:var(--focus); }
+[data-obui="stone"] .journal-row:is(.focused,:focus-visible)::after { display:none; }
+[data-obui="stone"] .journal-row.equipped::before { top:1.4dvh; right:1.6vw; left:auto; background:var(--fatigue); border:0; transform:rotate(45deg); }
+[data-obui="stone"] .journal-row-title > span:last-child { flex:1; min-width:0; }
+[data-obui="stone"] .journal-row-title .journal-item-icon { background:#151e2d; border:1px solid #647c9c; padding:3px; border-radius:4px; }
+[data-obui="stone"] #duo-journal .journal-row-columns > small:last-child { justify-self:end; }
+[data-obui="stone"] .collection-hint b { border-radius:4px; background:var(--surface); }
+[data-journal="tablets"] #duo-journal.collection-map-page .collection-chapter-title { min-height:32px; padding:4px 1vw; }
+[data-journal="tablets"] .collection-map-page .collection-chapter { display:none; }
+@media (max-height:370px) {
+  [data-journal="tablets"] #duo-journal .journal-resources > span { min-height:34px; padding-block:2px; }
+  [data-journal="tablets"] .collection-chapter-title { min-height:37px; padding-block:4px; }
+  [data-journal="tablets"] .collection-chapter { display:none; }
+  [data-hud="tablets"] .vital-label span { letter-spacing:0; font-size:clamp(8px,2.65dvh,11px); padding-top:3px; }
+}

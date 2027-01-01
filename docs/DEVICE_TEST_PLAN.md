@@ -2,6 +2,17 @@
 
 Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox controller style), 1920×1080 main display and 1280×960 secondary display. First test: 2026-12-29. The owner confirmed the lower journal and its controller navigation work. Saves can be loaded and created.
 
+## Duo 0.4.3 — 2027-01-01
+
+Installed signed ARM64 build 69 over build 68 on the Retroid Pocket Duo. The installed APK matched the signed file. The save files, plugin list, INI and controller configuration retained their hashes. The game was left closed. The two previously staged Mr. Purple ZIPs and the matching temporary copies on the Mac were removed by hash.
+
+Host checks passed for the native HUD and journal with ASan and UBSan, Java launcher and plugin suites, 14 JavaScript cases, APK signature, alignment, notices, JNI symbols and both OBUI archives. Lint reported 0 errors and 75 warnings. An isolated Android archive test used synthetic data without loading any driver or using the game folder. Run it with `sh tools/test_drivers.sh <adb-serial>`. The Mac emulator did not boot. Physical UI and live driver checks remain with the owner.
+
+1. In Display, import a trusted AdrenoTools ARM64 ZIP. Verify the driver is listed and System stays selected until an explicit choice. Select the driver and restart the launcher. The private copy should work without the original ZIP.
+2. Launch, check the game and both displays, then return to the launcher. Verify the GPU label, the same selection and `DuoVulkan` diagnostics. Check System and Remove separately. An incompatible driver or interrupted start before presentation must leave System selected for the next launch.
+3. Switch Languages in Single and Duo. Confirm the tab and other settings survive the refresh. Compare English and Russian UI with unchanged game files. Check the stock HUD, Arcane Tools, inventory detail, maps and a travel request in both stock themes. Inspect the longest labels in each locale.
+4. In Single open Inventory and Magic on 4:3 and 16:9. LB/RB should flank the section strip at the bottom, B should sit to its right and A should stay beside the selected item. Check that the health bar and compass remain readable.
+
 ## Duo 0.4.2 — 2027-01-01
 
 The owner verified that 0.4.1 restored Settings in Single and that loot prompts and the A button next to inventory and spell rows were correct. The compass goal appeared in live Duo. The owner still saw a brief upper cursor and travel question, a flash on journal changes and an occasional missing local map during movement. Android presentation intervals and utilization samples for Single and live Duo are stored locally. No DuoPerf lines or separate paused run were captured.
@@ -234,3 +245,29 @@ Maintain Oblivion Duo as an independently developed adaptation of the original A
 - [ ] Test all three display/journal modes on physical hardware, not only an emulator.
 - [ ] Increment version for implementation changes; preserve existing saves and custom OBUI packages.
 - [ ] Keep APKs and game files out of the Git tree. Attach the signed APK and its SHA-256 file to the GitHub release.
+
+### 0.4.4 — local Interface Collection build
+
+Installed the signed `Oblivion-Duo-0.4.4-themes.apk` on Retroid Pocket Duo (ADB Success) without launching the game. Existing version and package/signing identity retained. Build passed; lint and regression suites were not run for this local iteration.
+
+Owner's manual checklist:
+- Select each of the eight bundled themes, change the theme again, restart and verify preference persistence. Verify that Default Parchment looks unchanged.
+- Verify HUD resource changes, enchantment charge, compass and real timed effects. Navigator rotates its scale with the player; quest markers use real bearings. General location pins require additional bridge data.
+- In both dual-screen modes, check journal navigation, row selection, inspection, drop, map zoom/expand, travel, Arcane Tools and narrow-screen layout. Check single-screen launch and existing external OBUI packages.
+- Verify no overlap or clipping with large stats, long translated text, empty equipment or lists. Visual acceptance remains pending.
+
+## 2027-01-02 — 0.4.4, вторая правка тем OBUI
+
+Пользователь подтвердил внешний вид Obsidian. После его замечаний обновлены остальные шесть тем. Номер приложения остался 0.4.4 (70). Проверен синтаксис изменённых скриптов, собрана и подписана локальная сборка release без lint. Установка поверх текущей версии на Retroid Pocket Duo прошла успешно. Игра не запускалась. Визуальную проверку выполняет владелец.
+
+- 125. Moonstone, Duo. Проверить симметрию фасок и глубину плит на HUD, шкалы в углублениях, заголовок журнала и контур фокуса в Arcane Tools.
+- 126. Navigator, Duo. При повороте проверить центр стрелки, круглый обод, вращение шкалы и квестовых меток. На неполном ресурсе проверить оттенок и деления шкал.
+- 127. Codex, Duo. Проверить переплёт, открытие глав стрелками и отсутствие лишних цифр под заголовком и у строк.
+- 128. Alchemy, Duo. В журнале проверить уровень сфер без полосок. На HUD сверить стекло, блики и деления компаса.
+- 129. Arcane Glass и Dark Brotherhood, Duo. Сверить отделку компаса, вкладок, оружия и заряда с референсами.
+
+## 0.4.5 · 2027-01-02
+
+The signed ARM64 release passed `tools/check_release.py`. The package reports version code 71. The release certificate, alignment, permissions, native libraries, license notices and all eight OBUI archives were checked. APK SHA-256 `7eee245e59827eaed096c7eb04d43010d5e43c4429e23ebd480353da390448c9`.
+
+Device testing remains pending. Install over 0.4.4 and check that the theme, driver and language selections persist. Check the revised collection in both Duo modes and the FPS counter in all three modes.

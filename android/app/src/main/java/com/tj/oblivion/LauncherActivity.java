@@ -59,6 +59,16 @@ public class LauncherActivity extends Activity {
     private static final String STATE_SETTINGS_ON_PRIMARY = "settings_on_primary";
     private static final String EXTRA_PRIMARY_DISPLAY_REQUESTED = "primary_display_requested";
     private SharedPreferences prefs;
+    private String uiLanguage;
+    private UiWords words;
+    private boolean changingLanguage;
+    private static final String STATE_TAB = "launcher_tab";
+
+    @Override protected void attachBaseContext(Context base) {
+        uiLanguage = UiWords.launcherLanguage(base.getSharedPreferences("launcher", MODE_PRIVATE));
+        super.attachBaseContext(UiWords.localized(base, uiLanguage));
+    }
+
     private TextView folderText, folderStatus, homeStatus, savesFolderText, secondScreenStatus;
     private Button playButton;
     private Button resetSavesFolder;
@@ -67,6 +77,9 @@ public class LauncherActivity extends Activity {
     private boolean askedAllFiles;
     private boolean preparingSaves;
     private LauncherPlugins plugins;
+    private DriverPanel drivers;
+
+    void refreshDrivers() { if (drivers != null) drivers.reload(); }
     private LauncherTabs tabs;
     private int settingsTab = R.string.launcher_game_files;
     private boolean writingPlugins;
@@ -111,6 +124,8 @@ public class LauncherActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
+        words = new UiWords(this, uiLanguage);
+        if (b != null) settingsTab = b.getInt(STATE_TAB, R.string.launcher_game_files);
         displayManager = getSystemService(DisplayManager.class);
         settingsOnPrimary = b != null && b.getBoolean(STATE_SETTINGS_ON_PRIMARY);
         if (b != null) pendingPicker = b.getInt(STATE_PENDING_PICKER);
@@ -143,6 +158,7 @@ public class LauncherActivity extends Activity {
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
+        outState.putInt(STATE_TAB, settingsTab);
         outState.putBoolean(STATE_SETTINGS_ON_PRIMARY, settingsOnPrimary);
         outState.putInt(STATE_PENDING_PICKER, pendingPicker);
         saveChoices();
@@ -209,7 +225,7 @@ public class LauncherActivity extends Activity {
         return label;
     }
 
-    private void setSpinnerItems(Spinner spinner, String[] items) {
+    void setSpinnerItems(Spinner spinner, String[] items) {
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(
                 spinner.getContext(), R.layout.launcher_choice, items) {
             @Override
@@ -225,7 +241,10 @@ public class LauncherActivity extends Activity {
 
             @Override
             public View getDropDownView(int position, View recycled, ViewGroup parent) {
-                return colorChoice(super.getDropDownView(position, recycled, parent));
+                TextView item = colorChoice(super.getDropDownView(position, recycled, parent));
+                item.setSingleLine(false);
+                item.setMaxLines(3);
+                return item;
             }
 
             private TextView colorChoice(View view) {
@@ -245,7 +264,7 @@ public class LauncherActivity extends Activity {
         return spinner;
     }
 
-    private Spinner spinnerField(LinearLayout parent, String label, String[] items) {
+    Spinner spinnerField(LinearLayout parent, String label, String[] items) {
         Context context = parent.getContext();
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -468,7 +487,7 @@ public class LauncherActivity extends Activity {
     }
 
     private View buildSecondarySettings(Presentation presentation) {
-        View panel = buildSettings(presentation.getContext(), false);
+        View panel = buildSettings(UiWords.display(presentation.getContext(), uiLanguage), false);
         panel.setBackground(appearance.backdrop(presentation.getContext()));
         panel.setClipToOutline(true);
         return panel;
@@ -518,13 +537,13 @@ public class LauncherActivity extends Activity {
         LinearLayout display = tabs.add(R.string.launcher_display_settings);
         LinearLayout main = display;
         text(main, getText(R.string.launcher_main_display), 18, R.color.launcher_accent);
-        Spinner aspect = spinner(main, "aspect", "Aspect ratio", LauncherSettings.aspects(screen()), LauncherSettings.SCREEN);
+        Spinner aspect = spinner(main, "aspect", getString(R.string.launcher_aspect), words.choices(LauncherSettings.aspects(screen())), LauncherSettings.SCREEN);
         aspect.getLayoutParams().width = dp(context, 166);
         int[][] initialModes = modes(aspect.getSelectedItemPosition());
         int initialMode = prefs.contains("render_height")
                 ? LauncherSettings.matchMode(initialModes, prefs.getInt("render_height", 0))
                 : Math.max(0, Math.min(prefs.getInt("res", 0), initialModes.length - 1));
-        Spinner resolution = spinnerField(main, "Resolution", LauncherSettings.modeNames(initialModes));
+        Spinner resolution = spinnerField(main, getString(R.string.launcher_resolution), LauncherSettings.modeNames(initialModes));
         resolution.getLayoutParams().width = dp(context, 166);
         resolution.setSelection(initialMode);
         spinners.put("res", resolution);
@@ -540,7 +559,8 @@ public class LauncherActivity extends Activity {
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
-        check(main, "vsync", "Vertical sync", true);
+        check(main, "vsync", getString(R.string.launcher_sync), true);
+        check(main, FpsOverlay.ENABLED, getString(R.string.launcher_fps), true);
         secondScreenToggle = checkbox(display, getString(R.string.launcher_display_auto));
         secondScreenStatus = text(display, "", 14, R.color.launcher_muted);
         secondScreenToggle.setOnClickListener(v -> {
@@ -550,6 +570,7 @@ public class LauncherActivity extends Activity {
             updateSettingsDisplay();
         });
 
+        drivers = new DriverPanel(this, display);
         LinearLayout duo = tabs.add(R.string.launcher_duo_settings);
         journalMode = spinner(duo, OblivionActivity.EXTRA_JOURNAL_MODE,
                 getString(R.string.launcher_journal_mode), new String[]{
@@ -567,11 +588,6 @@ public class LauncherActivity extends Activity {
         });
         updateJournalOptions(secondScreenToggle.isChecked());
         themeSpinner = null;
-        // The old first entry was also the implicit default. Keep other explicit choices.
-        int legacy = prefs.getInt("journal_language", 0);
-        int language = legacy > 0 && legacy + 1 < GameText.LANGUAGES.length ? legacy + 1 : 0;
-        spinner(duo, GameText.LANGUAGE, "Language", GameText.LANGUAGES, language)
-                .getLayoutParams().width = dp(context, 168);
         if (!obuiPacks.isEmpty()) {
             String[] names = obuiPacks.stream().map(pack -> pack.name).toArray(String[]::new);
             themeSpinner = spinnerField(duo, getString(R.string.launcher_hud_theme), names);
@@ -601,24 +617,24 @@ public class LauncherActivity extends Activity {
         }
 
         LinearLayout graphics = tabs.add(R.string.launcher_graphics_settings);
-        check(graphics, "skipvid", "Skip startup videos", true);
-        check(graphics, "menu_movie", "Animated main menu", true);
-        Spinner quality = spinnerField(graphics, "Video quality", GraphicsControls.names());
+        check(graphics, "skipvid", getString(R.string.launcher_skip), true);
+        check(graphics, "menu_movie", getString(R.string.launcher_movie), true);
+        Spinner quality = spinnerField(graphics, getString(R.string.launcher_quality), words.choices(GraphicsControls.names()));
         quality.getLayoutParams().width = dp(context, 166);
-        spinner(graphics, "effect", "Screen effects", LauncherSettings.EFFECTS, LauncherSettings.effect(prefs));
-        spinner(graphics, "aa", "Antialiasing", LauncherSettings.AA, 0);
-        TextView hdrNote = text(graphics, "HDR disables antialiasing.", 13, R.color.launcher_muted);
-        spinner(graphics, "texq", "Texture size", LauncherSettings.TEXQ, 1);
-        spinner(graphics, "shadow", "Shadow map size", LauncherSettings.SHADOW, 0);
-        spinner(graphics, "fade", "Object fade distance", LauncherSettings.FADE, 0);
-        check(graphics, "shadows", "Actor shadows", false);
-        check(graphics, "grass", "Grass", false);
-        check(graphics, "water", "Water reflections", false);
+        spinner(graphics, "effect", getString(R.string.launcher_effects), words.choices(LauncherSettings.EFFECTS), LauncherSettings.effect(prefs));
+        spinner(graphics, "aa", getString(R.string.launcher_aa), words.choices(LauncherSettings.AA), 0);
+        TextView hdrNote = text(graphics, getString(R.string.launcher_hdr_note), 13, R.color.launcher_muted);
+        spinner(graphics, "texq", getString(R.string.launcher_textures), words.choices(LauncherSettings.TEXQ), 1);
+        spinner(graphics, "shadow", getString(R.string.launcher_shadow), words.choices(LauncherSettings.SHADOW), 0);
+        spinner(graphics, "fade", getString(R.string.launcher_fade), words.choices(LauncherSettings.FADE), 0);
+        check(graphics, "shadows", getString(R.string.launcher_actors), false);
+        check(graphics, "grass", getString(R.string.launcher_grass), false);
+        check(graphics, "water", getString(R.string.launcher_water), false);
         boolean distant = prefs.getBoolean("distant", true);
-        check(graphics, "land", "Distant landscape", distant);
-        check(graphics, "buildings", "Distant buildings", distant);
-        check(graphics, "trees", "Distant trees", distant);
-        check(graphics, OblivionActivity.EXTRA_FRAME_STATS, "Log frame times (DuoPerf)", false);
+        check(graphics, "land", getString(R.string.launcher_land), distant);
+        check(graphics, "buildings", getString(R.string.launcher_buildings), distant);
+        check(graphics, "trees", getString(R.string.launcher_trees), distant);
+        check(graphics, OblivionActivity.EXTRA_FRAME_STATS, getString(R.string.launcher_log), false);
         new GraphicsControls(quality, hdrNote, spinners, checks, () -> {
             ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
             getSystemService(ActivityManager.class).getMemoryInfo(info);
@@ -627,11 +643,32 @@ public class LauncherActivity extends Activity {
         });
 
         LinearLayout controls = tabs.add(R.string.launcher_control_settings);
-        check(controls, "touch", "Touch controls (disabled in this build: use a controller)", false);
-        check(controls, "nintendo", "Nintendo button layout (A/B, X/Y swapped)", false);
-        check(controls, "native_pad", "Native gamepad actions", true);
-        spinner(controls, "pad_prompts", "Button prompts",
-                new String[]{"Automatic", "Xbox", "Nintendo", "PlayStation"}, 0);
+        check(controls, "touch", getString(R.string.launcher_touch), false);
+        check(controls, "nintendo", getString(R.string.launcher_nintendo), false);
+        check(controls, "native_pad", getString(R.string.launcher_native_pad), true);
+        spinner(controls, "pad_prompts", getString(R.string.launcher_prompts),
+                new String[]{getString(R.string.launcher_automatic), "Xbox", "Nintendo", "PlayStation"}, 0);
+
+        LinearLayout languages = tabs.add(R.string.launcher_languages);
+        String[] languageNames = GameText.LANGUAGES.clone();
+        languageNames[0] = getString(R.string.launcher_automatic);
+        Spinner selector = spinner(languages, GameText.LANGUAGE, getString(R.string.launcher_language),
+                languageNames, UiWords.choice(prefs));
+        selector.getLayoutParams().width = dp(context, 184);
+        text(languages, getText(R.string.launcher_language_help), 14, R.color.launcher_muted);
+        selector.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            private int previous = selector.getSelectedItemPosition();
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (position == previous || parent != spinners.get(GameText.LANGUAGE)) return;
+                previous = position;
+                selector.post(() -> {
+                    if (selector != spinners.get(GameText.LANGUAGE) || isFinishing() || isDestroyed()) return;
+                    saveChoices();
+                    refreshLanguage();
+                });
+            }
+        });
 
         LinearLayout mods = tabs.add(R.string.launcher_plugins);
         plugins = new LauncherPlugins(this, mods, tabs.button(R.string.launcher_plugins), appearance);
@@ -703,6 +740,10 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == DriverPanel.PICK) {
+            if (res == RESULT_OK && data != null && data.getData() != null) drivers.importFrom(data.getData());
+            return;
+        }
         if ((req != REQ_FOLDER && req != REQ_SAVES_FOLDER && req != REQ_THEME_FOLDER) || res != RESULT_OK
                 || data == null || data.getData() == null) return;
         String path = treeToPath(data.getData());
@@ -725,6 +766,7 @@ public class LauncherActivity extends Activity {
         boolean saveFolder = req == REQ_SAVES_FOLDER;
         prefs.edit().putString(saveFolder ? OblivionActivity.EXTRA_SAVES_DIR : "folder", path).apply();
         refreshFolder();
+        if (!saveFolder && UiWords.choice(prefs) == 0) refreshLanguage();
         if (!askedAllFiles && !hasAllFiles()) {
             File chosen = new File(path);
             boolean inaccessible = saveFolder ? !chosen.canRead() || !chosen.canWrite() : unreadable(GameFiles.checkFolder(path, prefs));
@@ -748,6 +790,13 @@ public class LauncherActivity extends Activity {
         return rel.isEmpty() ? base : base + "/" + rel;
     }
 
+    private void refreshLanguage() {
+        if (!changingLanguage && !uiLanguage.equals(UiWords.launcherLanguage(prefs))) {
+            changingLanguage = true;
+            recreate();
+        }
+    }
+
     private void refreshFolder() {
         String path = prefs.getString("folder", null);
         folderText.setVisibility(path == null ? View.GONE : View.VISIBLE);
@@ -761,7 +810,7 @@ public class LauncherActivity extends Activity {
         } else if (path == null) {
             showStatus(getText(R.string.launcher_folder_help), R.color.launcher_muted, false);
         } else {
-            showStatus(ready ? getText(R.string.launcher_ready) : String.join("\n", problems),
+            showStatus(ready ? getText(R.string.launcher_ready) : String.join("\n", problems.stream().map(words::problem).toArray(String[]::new)),
                     ready ? R.color.launcher_success : R.color.launcher_error, !ready);
         }
         plugins.update(path, ready, preparingSaves || writingPlugins);
@@ -790,7 +839,7 @@ public class LauncherActivity extends Activity {
         }
     }
 
-    private void saveChoices() {
+    void saveChoices() {
         SharedPreferences.Editor e = prefs.edit();
         e.putInt("render_height", selectedHeight(sel("aspect")));
         for (Map.Entry<String, Spinner> s : spinners.entrySet()) e.putInt(s.getKey(), s.getValue().getSelectedItemPosition());

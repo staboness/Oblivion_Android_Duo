@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="launcher_title">Oblivion Duo</string>
-    <string name="launcher_version">%1$s</string>
+    <string name="launcher_title" translatable="false">Oblivion Duo</string>
+    <string name="launcher_version" translatable="false">%1$s</string>
     <string name="launcher_credits">Credits</string>
     <string name="launcher_credit_details">Toby Tomkinson\nOriginal Android port\n\nstaboness\nDual screen compatibility &amp; design</string>
     <string name="launcher_game_files">Game files</string>
@@ -53,4 +53,45 @@
     <string name="launcher_play">Play</string>
     <string name="launcher_settings">Settings</string>
     <string name="launcher_back">Back</string>
+    <string name="driver_title">Vulkan driver</string>
+    <string name="driver_pick">Driver</string>
+    <string name="driver_import">Import ZIP</string>
+    <string name="driver_remove">Remove</string>
+    <string name="driver_system">System</string>
+    <string name="driver_system_info">Uses the Android driver. Import an AdrenoTools ZIP, then choose it above.</string>
+    <string name="driver_trust">Adreno only. Drivers run with the app’s permissions. Import only trusted files.</string>
+    <string name="driver_confirm">Remove %1$s and use the system driver?</string>
+    <string name="driver_error">Cannot open this package. Check the AdrenoTools ZIP, Android version and free space.</string>
+    <string name="driver_added">Driver imported. Select it from the list to use it.</string>
+    <string name="driver_importing">Checking package…</string>
+    <string name="driver_failed">The last driver did not present a frame. System driver restored.</string>
+    <string name="driver_next">Next launch</string>
+    <string name="launcher_languages">Languages</string>
+    <string name="launcher_language">Interface language</string>
+    <string name="launcher_language_help">Applies to the launcher and the second screen. Game content uses the installed translation.</string>
+    <string name="launcher_automatic">Automatic</string>
+    <string name="launcher_aspect">Aspect ratio</string>
+    <string name="launcher_resolution">Resolution</string>
+    <string name="launcher_fps">Show FPS in game</string>
+    <string name="launcher_sync">Vertical sync</string>
+    <string name="launcher_skip">Skip startup videos</string>
+    <string name="launcher_movie">Animated main menu</string>
+    <string name="launcher_quality">Video quality</string>
+    <string name="launcher_effects">Screen effects</string>
+    <string name="launcher_aa">Antialiasing</string>
+    <string name="launcher_hdr_note">HDR disables antialiasing.</string>
+    <string name="launcher_textures">Texture size</string>
+    <string name="launcher_shadow">Shadow map size</string>
+    <string name="launcher_fade">Object fade distance</string>
+    <string name="launcher_actors">Actor shadows</string>
+    <string name="launcher_grass">Grass</string>
+    <string name="launcher_water">Water reflections</string>
+    <string name="launcher_land">Distant landscape</string>
+    <string name="launcher_buildings">Distant buildings</string>
+    <string name="launcher_trees">Distant trees</string>
+    <string name="launcher_log">Log frame times (DuoPerf)</string>
+    <string name="launcher_touch">Touch controls (disabled in this build. Use a controller)</string>
+    <string name="launcher_nintendo">Nintendo button layout (A/B, X/Y swapped)</string>
+    <string name="launcher_native_pad">Native gamepad actions</string>
+    <string name="launcher_prompts">Button prompts</string>
 </resources>

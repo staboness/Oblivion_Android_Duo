@@ -12,7 +12,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'android/app/src/main'
 SIGNER = '6b24a32f46a25604859f524218fe8bc195a4c68e8ce39a5e202d961c54725d61'
-LIBS = {'libSDL2.so', 'libdxvk_d3d9.so', 'libmain.so', 'libc++_shared.so'}
+LIBS = {'libSDL2.so', 'libdxvk_d3d9.so', 'libmain.so', 'libc++_shared.so', 'libhook_impl.so', 'libmain_hook.so'}
 PERMISSIONS = {'VIBRATE', 'MANAGE_EXTERNAL_STORAGE', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'}
 
 
@@ -73,18 +73,23 @@ def main():
         check_files(apk)
         libs = {n for n in apk.namelist() if n.startswith('lib/')}
         check(libs == {'lib/arm64-v8a/' + n for n in LIBS}, 'Review native libraries')
+        dxvk = apk.read('lib/arm64-v8a/libdxvk_d3d9.so')
+        for marker in (b'Java_com_tj_oblivion_DriverRuntime_load', b'Java_com_tj_oblivion_DriverRuntime_ready'):
+            check(marker in dxvk, 'Missing Vulkan driver entry point')
         main_lib = apk.read('lib/arm64-v8a/libmain.so')
+        check(b'Java_com_tj_oblivion_FpsOverlay_presentedFrames' in main_lib, 'Missing game FPS counter')
         check(b'Oblivion Duo v' not in main_lib, 'Unexpected version prefix in title screen')
         resources = apk.read('resources.arsc')
         for encoding in ('utf-8', 'utf-16le'):
             check('v%1$s'.encode(encoding) not in resources, 'Unexpected version prefix in launcher')
         for marker in (b'DuoPerf', b'gamepad.cfg', b'fMouseSensitivity', b'bindings', b'padLayout'):
             check(marker in main_lib, f'Missing {marker!r} in native runtime')
-        for notice in ('LICENSE.md', 'HIDAPI.txt', 'SDL2.txt', 'dxvk-native.txt', 'Android-NDK.txt'):
+        for notice in ('LICENSE.md', 'HIDAPI.txt', 'SDL2.txt', 'dxvk-native.txt', 'Android-NDK.txt', 'AdrenoTools.txt', 'linkernsbypass.txt'):
             check(apk.read('assets/licenses/' + notice), f'Missing {notice}')
         check(b'setDuoLanguage' in apk.read('assets/guide/README.md'), 'Stale OBUI guide')
         check_theme(apk, 'default', 'parchment')
-        check_theme(apk, 'dark', 'dark')
+        for theme in ('arcane-glass', 'dark', 'obsidian', 'moonstone', 'navigator', 'codex', 'alchemy'):
+            check_theme(apk, theme, theme)
     print(hashlib.sha256(args.apk.read_bytes()).hexdigest(), args.apk.name)
 
 

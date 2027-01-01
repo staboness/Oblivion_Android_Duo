@@ -13,6 +13,11 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
   let rowFingerprint = '', detailFingerprint = '';
   const HOLD_MS = 500, MOVE_LIMIT = 12;
 
+  function rowName(entry) {
+    const name = cleanText(entry.name);
+    return state.section === 0 && state.page <= 3 ? window.duoStat(name) : name;
+  }
+
   function columnsForPage() {
     if (state.section === 1) {
       const { page } = state;
@@ -130,7 +135,7 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
           else title.append(icon);
         }
         const label = document.createElement('span');
-        label.textContent = cleanText(value.name);
+        label.textContent = rowName(value);
         const count = cleanText(value.count);
         if (count) {
           const quantity = document.createElement('small');
@@ -154,6 +159,7 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
           const points = document.createElement('small');
           points.className = 'journal-charge';
           points.textContent = t('Charge') + ' ' + Math.round(value.charge.current) + ' / ' + value.charge.max;
+          points.style.setProperty('--item-charge-fill', Math.max(0, Math.min(100, 100 * value.charge.current / value.charge.max)) + '%');
           label.append(points);
         }
         title.append(label);
@@ -162,7 +168,8 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
           const accessible = [cleanText(value.name), count ? `${t('Quantity')} ${count}` : '', value.equipped ? t('Equipped') : ''];
           for (const [field, caption, fullName] of columns) {
             const cell = document.createElement('small');
-            cell.textContent = cleanText(value[field]) || '-';
+            cell.textContent = t(cleanText(value[field])) || '-';
+            cell.dataset.metric = t(caption);
             line.append(cell);
             accessible.push(`${t(fullName || caption)} ${cell.textContent}`);
           }
@@ -249,11 +256,11 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
     }
     const caption = document.createElement('div');
     const title = document.createElement('strong');
-    title.textContent = cleanText(entry.name);
+    title.textContent = rowName(entry);
     caption.append(title);
     if (entry.kind) {
       const kind = document.createElement('small');
-      kind.textContent = cleanText(entry.kind);
+      kind.textContent = t(cleanText(entry.kind));
       caption.append(kind);
     }
     heading.append(caption);
@@ -269,7 +276,7 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
       if (!value || value === '-') continue;
       const dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = t(fullName || label);
-      dd.textContent = value;
+      dd.textContent = t(value);
       metrics.append(dt, dd);
     }
     if (entry.charge?.max > 0) {
@@ -291,7 +298,7 @@ window.createDuoJournalRows = ({ button, texture, cleanText, send }) => {
     if (description) {
       const body = document.createElement('p');
       body.className = 'journal-detail-description';
-      body.textContent = description;
+      body.textContent = state.section === 1 ? description.split('\n').map(window.duoItemDetail).join('\n') : description;
       detail.append(body);
     }
   }

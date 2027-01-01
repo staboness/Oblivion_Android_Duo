@@ -1,0 +1,307 @@
+/* Opt-in only: packages without --hud-layout retain the original OBUI.
+   The palette comes from theme.css, the layout from collection.js. */
+:root[data-obui] {
+  --panel: var(--surface);
+  --panel-edge: var(--edge);
+  --select: var(--selected);
+  --focus-ink: var(--focus);
+  --radius: 6px;
+  font-family: Georgia, serif;
+  font-size: clamp(12px, min(2.9vw, 3.9dvh), 20px);
+}
+:root[data-obui] body { border: 0; border-radius: 0; background-color: var(--paper); }
+:root[data-obui] main { height: 100dvh; min-height: 0; padding: clamp(5px, 1.8dvh, 12px) clamp(6px, 2vw, 16px); }
+[data-obui] .book-page {
+  --journal-paper: var(--paper);
+  --journal-stroke: var(--edge);
+  --journal-ornament: var(--edge);
+  --journal-wash: var(--surface);
+  --journal-shadow: #0003;
+}
+[data-obui] .book-page::before,
+[data-obui] .page-corners::before, [data-obui] .page-corners::after,
+[data-obui] .vitals::before, [data-obui] .vitals::after,
+[data-obui] .journal-sheet::before, [data-obui] .journal-sheet::after { display:none; }
+[data-obui] #game-hud:not([hidden]) {
+  padding: clamp(7px, 2dvh, 16px);
+  gap: clamp(4px, 1.4dvh, 12px);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--paper) var(--paper-image) center / 100% 100% no-repeat;
+  box-shadow: inset 0 0 0 2px var(--surface);
+  min-height:0;
+}
+[data-obui] #game-hud .compass {
+  height: clamp(31px, 13dvh, 64px);
+  border:1px solid var(--edge);
+  border-radius:var(--radius);
+  background:var(--panel);
+}
+[data-obui] #game-hud #compass-ticks { inset: 12% 2% 0; }
+[data-obui] .compass-marker { top:3%; width:12px; height:8px; background:var(--accent); clip-path:polygon(0 0,100% 0,50% 100%); }
+[data-obui] .compass-marker::before { display:none; }
+[data-obui] .compass-goal::before { background:var(--edge); }
+[data-obui] .compass-goal::after { background:var(--gem); }
+[data-obui] #hud-effects:not([hidden]) {
+  padding: 2px 6px; justify-self:center;
+  max-width:100%;
+  border:1px solid var(--edge); border-radius:var(--radius);
+  background:var(--panel);
+  font-size:clamp(10px,min(2.8vw,3.3dvh),16px);
+}
+[data-obui] #hud-effects img { width:clamp(13px,4.6dvh,28px); }
+[data-obui] #hud-effects span { color:var(--magicka); }
+[data-obui] .vitals { padding:0; border:0; min-height:0; gap:clamp(3px,1.3dvh,9px); align-items:stretch; }
+[data-obui] .vital {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  min-height:0;
+  min-width:0;
+  padding:clamp(4px,1.7dvh,12px) clamp(6px,2vw,15px);
+  border:1px solid var(--edge);
+  border-radius:var(--radius);
+  background:var(--panel);
+}
+[data-obui] .vital-label { margin:0 0 .24em; font-size:clamp(12px,min(4vw,4.8dvh),24px); color:var(--ink); }
+[data-obui] .vital-label svg { width:1em; height:1em; }
+[data-obui] .meter { height:clamp(7px,4dvh,20px); padding:0; background:var(--meter-track); border-radius:6px; clip-path:none; overflow:hidden; }
+[data-obui] .meter::before { display:none; }
+[data-obui] .meter::after { inset:0; border:0; border-radius:inherit; box-shadow:inset 0 1px 1px #fff3; background:linear-gradient(#fff4,transparent 58%,#0003); }
+[data-obui] .meter-fill { border-radius:inherit; }
+[data-obui] .equipment {
+  align-items:stretch; padding:0; gap:clamp(5px,2vw,16px);
+}
+[data-obui] .equipment .item {
+  flex:1; min-height:clamp(40px,14dvh,90px); padding:.35em .55em;
+  background:var(--panel); border:1px solid var(--edge); border-radius:var(--radius);
+}
+[data-obui] .item .icon { width:clamp(26px,min(10vw,11dvh),64px); border:1px solid var(--edge); box-shadow:none; background:var(--paper); }
+[data-obui] .weapon-slot { height:auto; }
+[data-obui] .weapon-slot:has(.weapon-charge:not([hidden])) .icon { width:clamp(23px,min(8vw,8dvh),50px); }
+[data-obui] .weapon-charge:not([hidden]) { color:var(--charge); font:normal clamp(8px,min(2.5vw,2.7dvh),13px)/1.1 sans-serif; }
+[data-obui] .weapon-charge output { color:inherit; }
+[data-obui] .charge-track { min-width:clamp(36px,10vw,65px); height:4px; box-shadow:none; }
+[data-obui] .item-label span { color:var(--muted); font:normal .72rem/1.1 sans-serif; letter-spacing:.04em; }
+[data-obui] .item-label strong { font-size:clamp(12px,min(3.9vw,4.2dvh),23px); color:var(--ink); }
+
+/* Classic ledger structure, with separate style for the focused row,
+   the inspected row and actual equipped/active state. */
+[data-obui] #duo-journal:not([hidden]) { gap:3px; font-size:clamp(12px,min(3.3vw,4.1dvh),20px); }
+[data-obui] #duo-journal > #compass { margin:0; height:clamp(23px,7dvh,38px); }
+[data-obui] .journal-resources { margin:0; gap:5px; }
+[data-obui] .journal-resources > span {
+  padding:3px 6px; background:var(--panel);
+  border:1px solid var(--edge); border-radius:var(--radius);
+  font-size:clamp(10px,min(2.8vw,3.1dvh),16px);
+  white-space:normal;
+}
+[data-obui] .journal-resources > span::before { display:none; }
+[data-obui] .journal-resources > span::after {
+  border:0; border-radius:3px; clip-path:none;
+  height:clamp(3px,1.5dvh,7px);
+  background:linear-gradient(to right,var(--meter-color) var(--resource-fill,0%),var(--meter-track) var(--resource-fill,0%));
+}
+[data-obui] #duo-journal #journal-cheats {
+  background:var(--panel); color:var(--ink); border:1px solid var(--edge);
+  border-radius:var(--radius); box-shadow:none; font-style:normal; padding:4px 6px;
+}
+[data-obui] .journal-sections { margin:0; gap:4px; }
+[data-obui] #duo-journal .journal-sections button {
+  min-height:clamp(30px,10dvh,52px);
+  padding:5px 4px; font-size:clamp(10px,min(2.7vw,3.9dvh),17px);
+  filter:none; color:var(--muted); overflow-wrap:anywhere;
+}
+[data-obui] .journal-sections button::before { inset:0; background:var(--edge); }
+[data-obui] .journal-sections button::after {
+  inset:1px 1px 0;
+  background:var(--panel);
+}
+[data-obui] #duo-journal .journal-sections button[aria-current="true"] { color:var(--ink); font-weight:bold; filter:none; padding:5px 4px; }
+[data-obui] .journal-sections button[aria-current="true"]::before { background:var(--focus); }
+[data-obui] .journal-sections button[aria-current="true"]::after { inset:1px 1px 0; background:var(--select); }
+[data-obui] .journal-tab-icon { width:clamp(13px,4dvh,23px); }
+[data-obui] .journal-sheet { background:var(--paper); box-shadow:none; border:1px solid var(--edge); padding:3px 6px 5px; border-radius:var(--radius); }
+[data-obui] .journal-pages { padding:0; gap:3px; margin-bottom:2px; }
+[data-obui] #duo-journal .journal-pages button {
+  font-size:clamp(10px,min(2.6vw,3.5dvh),16px); line-height:1.12;
+  font-style:normal; min-height:clamp(27px,8dvh,39px); padding:4px 3px;
+  border:1px solid transparent; overflow-wrap:anywhere;
+}
+[data-obui] .journal-pages button + button::before { display:none; }
+[data-obui] #duo-journal .journal-pages button[aria-current="true"] { color:var(--ink); font-weight:600; }
+[data-obui] .journal-pages button[aria-current="true"]::after { height:2px; bottom:0; clip-path:none; background:var(--focus); }
+[data-obui] #duo-journal button:focus-visible,
+[data-obui] #duo-journal .focused:not(.journal-row):not([aria-current="true"]):not(.inspected) { outline:1px solid var(--focus); outline-offset:-2px; }
+[data-obui] .journal-content { padding-top:2px; gap:4px; }
+[data-obui] .journal-columns { padding-block:4px; }
+[data-obui] .journal-columns span { font:normal clamp(9px,min(2.35vw,3dvh),14px)/1.05 sans-serif; }
+[data-obui] .journal-columns:not([hidden]), [data-obui] #duo-journal .journal-row-columns {
+  grid-template-columns:minmax(0,1fr) repeat(var(--journal-column-count),min(4.4em,15%));
+}
+[data-obui] #duo-journal .journal-row { min-height:clamp(33px,11dvh,56px); padding:5px 6px 5px 14px; }
+[data-obui] #duo-journal .journal-row.equipped { background:transparent; }
+[data-obui] #duo-journal .journal-row.inspected { background:var(--surface); }
+[data-obui] #duo-journal .journal-row:is(.focused,:focus-visible) { background:var(--selected); }
+[data-obui] .journal-row:is(.focused,:focus-visible)::after { inset:1px; border:1px solid var(--focus); border-radius:var(--radius); box-shadow:none; background:none; }
+[data-obui] .journal-row img { width:clamp(20px,7dvh,35px); }
+[data-obui] .journal-row .journal-stolen { color:var(--health); }
+[data-obui] .journal-detail { background:var(--surface); }
+[data-obui] .journal-rows > .journal-row { contain-intrinsic-size:auto 45px; }
+[data-obui] #duo-journal .journal-detail .journal-drop,
+[data-obui] #duo-journal .journal-zoom button { background:var(--panel); border-color:var(--edge); color:var(--ink); }
+[data-obui] .journal-map { border-radius:var(--radius); }
+[data-obui] #journal-map-image, [data-obui] .map-marker img { filter:none; }
+[data-obui] .collection-section-heading { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+[data-obui] .collection-title { color:var(--ink); font-weight:bold; overflow-wrap:anywhere; }
+[data-obui] .collection-step { flex:0 0 clamp(32px,10vw,64px) !important; }
+[data-obui] .collection-step > span { display:block; font-size:1.55em; line-height:1; }
+[data-obui] .collection-shoulder { display:block; font:normal .75em sans-serif; }
+[data-obui] #duo-journal .collection-section-heading button::before,
+[data-obui] #duo-journal .collection-section-heading button::after { display:none; }
+[data-obui] .collection-chapter-title { flex:1; min-width:0; text-align:center; }
+[data-obui] .collection-chapter { display:block; color:var(--accent); font:normal .72em sans-serif; letter-spacing:.12em; }
+[data-obui] .collection-title { font-size:clamp(16px,min(4.5vw,5.4dvh),32px); }
+[data-obui] #duo-journal.map-expanded:not([hidden]), [data-obui] #duo-journal.map-expanded:has(> #compass):not([hidden]) { grid-template-rows:minmax(0,1fr) !important; }
+/* Arcane Glass: warm parchment behind light glass surfaces. */
+:root[data-obui="glass"] { --panel:linear-gradient(#fff9,#fff2 46%,#c2a57a55),var(--surface); --radius:8px; }
+[data-obui="glass"] #game-hud:not([hidden]) { background-color:var(--surface); background-blend-mode:soft-light; box-shadow:inset 0 0 0 2px #fff9,inset 0 0 14px #b49b77; }
+[data-obui="glass"] .journal-sheet { background:linear-gradient(#fff6,#d4bd9744),var(--paper); }
+[data-obui="glass"] #duo-journal .journal-row,
+[data-obui="dark"] #duo-journal .journal-row { border:1px solid var(--rule); border-radius:var(--radius); background:var(--panel); margin-bottom:3px; }
+[data-obui="glass"] .journal-row:is(.focused,:focus-visible)::after { background:linear-gradient(#fff5,transparent 50%); box-shadow:inset 0 1px 0 #fff,0 0 3px var(--focus); }
+:root[data-obui="dark"] { --panel:linear-gradient(#3a292e,#211b1e),var(--surface); --radius:5px; }
+[data-obui="dark"] #game-hud:not([hidden]) { box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px var(--edge); }
+[data-obui="dark"] #game-hud .compass { background:#21191d; }
+[data-obui="dark"] .page-corners::before,[data-obui="dark"] .page-corners::after { display:block; background:var(--accent); }
+[data-obui="dark"] .equipped::before { background:var(--focus); border-color:var(--focus); }
+
+/* Obsidian: entirely black unfilled surfaces, no texture, wash, or glass. */
+[data-obui="plain"] { font-family:Roboto,Arial,sans-serif; --radius:3px; --journal-tab-shape:polygon(0 100%,0 22%,8% 0,92% 0,100% 22%,100% 100%); }
+[data-obui="plain"] #game-hud:not([hidden]),
+[data-obui="plain"] #game-hud .compass,
+[data-obui="plain"] .vital,
+[data-obui="plain"] .equipment .item,
+[data-obui="plain"] .journal-sheet,
+[data-obui="plain"] .journal-resources > span,
+[data-obui="plain"] #hud-effects:not([hidden]) { background:#000; border:0; border-radius:0; box-shadow:none; }
+[data-obui="plain"] #game-hud .compass { border-bottom:1px solid var(--edge); }
+[data-obui="plain"] .compass-marker { background:var(--ink); }
+[data-obui="plain"] .compass-goal { filter:none; }
+[data-obui="plain"] .equipment { border-top:1px solid var(--rule); padding-top:4px; }
+[data-obui="plain"] .item .icon { border:0; background:none; }
+[data-obui="plain"] .item-label span { text-transform:uppercase; }
+[data-obui="plain"] .journal-resources > span { color:var(--meter-color); padding-inline:0; }
+[data-obui="plain"] .journal-resources output { color:var(--ink); }
+[data-obui="plain"] .journal-resources > span::after { height:3px; border-radius:0; }
+[data-obui="plain"] .journal-row:is(.focused,:focus-visible)::after { border-color:var(--focus); }
+[data-obui="plain"] .journal-row.equipped::before { border-color:var(--muted); background:var(--muted); }
+
+/* Shared circular gauge layout for rings and liquid-filled glass. */
+:is([data-hud="ring"],[data-hud="spheres"]) #game-hud .vitals {
+  grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:minmax(0,1fr);
+  gap:clamp(3px,3vw,18px);
+}
+:is([data-hud="ring"],[data-hud="spheres"]) #game-hud .vital {
+  align-items:center; justify-content:center; padding:2px 0;
+  gap:clamp(4px,1.7dvh,12px); border:none; background:none;
+}
+:is([data-hud="ring"],[data-hud="spheres"]) .vital-label {
+  order:2; justify-content:center; color:var(--meter-color); font-family:Roboto,Arial,sans-serif;
+  text-transform:uppercase; letter-spacing:.09em; font-size:clamp(10px,min(2.7vw,3.4dvh),18px); font-weight:500;
+}
+:is([data-hud="ring"],[data-hud="spheres"],[data-hud="manuscript"],[data-hud="navigation"],[data-hud="tablets"]) .vital-label output { display:none; }
+:is([data-hud="ring"],[data-hud="spheres"],[data-hud="navigation"]) .vital-label svg { display:none; }
+:is([data-hud="ring"],[data-hud="spheres"]) #game-hud .meter { display:none; }
+.collection-gauge { position:relative; min-width:0; }
+.collection-numbers { display:flex; flex-direction:column; align-items:center; min-width:0; text-align:center; font-variant-numeric:tabular-nums; }
+.collection-current { color:var(--ink); font-size:clamp(20px,min(7.5vw,8dvh),58px); line-height:1.05; font-weight:500; max-width:100%; overflow-wrap:anywhere; }
+.collection-max { color:var(--muted); font-size:clamp(10px,min(3vw,3.8dvh),20px); white-space:nowrap; }
+:is([data-hud="ring"],[data-hud="spheres"]) .collection-gauge {
+  width:min(100%,34dvh,23vw); aspect-ratio:1; display:grid; place-items:center;
+}
+:is([data-hud="ring"],[data-hud="spheres"]) .collection-numbers { position:absolute; inset:12%; justify-content:center; z-index:2; }
+.collection-ring { width:100%; height:100%; overflow:visible; }
+.collection-ring .ring-fill { stroke:var(--meter-color); stroke-linecap:round; transition:stroke-dashoffset 100ms linear; }
+.collection-ring .ring-track { stroke:var(--rule); }
+[data-hud="ring"] #game-hud:not([hidden]) { grid-template-rows:auto minmax(0,1fr) auto; }
+[data-hud="ring"] #game-hud:has(#hud-effects:not([hidden])) { grid-template-rows:auto minmax(0,1fr) auto auto; }
+[data-hud="ring"] #hud-effects { grid-row:3; }
+
+/* Both carousel layouts retain four direct-selection targets. */
+:is([data-journal="tablets"],[data-journal="chapters"]) #duo-journal:not(.looting) .journal-sections {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-rows:auto auto;
+  justify-items:center; gap:2px;
+}
+:is([data-journal="tablets"],[data-journal="chapters"]) .journal-sections > .collection-section-heading {
+  grid-column:1/-1; grid-row:1; width:100%; min-height:clamp(37px,13dvh,80px);
+  border:1px solid var(--edge); background:var(--panel); padding:2px 4px;
+}
+:is([data-journal="tablets"],[data-journal="chapters"]) #duo-journal .journal-sections > .collection-section {
+  grid-row:2; min-height:22px; width:100%; min-width:0; padding:1px; border-radius:2px;
+}
+:is([data-journal="tablets"],[data-journal="chapters"]) .collection-section::before,
+:is([data-journal="tablets"],[data-journal="chapters"]) .collection-section::after { display:none; }
+:is([data-journal="tablets"],[data-journal="chapters"]) .collection-section[aria-current="true"] { background:var(--selected); box-shadow:inset 0 -2px var(--focus); }
+:is([data-journal="tablets"],[data-journal="chapters"]) .collection-map-page .collection-chapter,
+:is([data-journal="tablets"],[data-journal="chapters"]) .collection-map-page .collection-title { font-size:clamp(12px,3dvh,18px); }
+:is([data-journal="tablets"],[data-journal="chapters"]) .collection-map-page:not(.looting) .journal-sections > .collection-section-heading { min-height:30px; }
+
+/* Inspection is still initiated by long touch or the native details action.
+   Non-classic themes use a compact bottom panel, not a squeezed table. */
+:is([data-journal="glass"],[data-journal="chapters"],[data-journal="tablets"],[data-journal="bottom"],[data-obui="plain"]) .journal-content:not(:has(.journal-map:not([hidden]))) { flex-direction:column; }
+:is([data-journal="glass"],[data-journal="chapters"],[data-journal="tablets"],[data-journal="bottom"],[data-obui="plain"]) .journal-detail:not([hidden]) {
+  width:100%; max-height:40%; min-height:0; border:1px solid var(--edge); border-radius:var(--radius); padding:5px;
+}
+@media (max-width:520px) {
+  [data-obui] .journal-tab-icon { display:none; }
+  [data-journal="glass"] .journal-tab-icon,[data-journal="bottom"] .journal-tab-icon { display:block; }
+  [data-hud="navigation"] .vital-label { font-size:clamp(8px,1.9vw,12px); }
+}
+@media (max-height:300px) {
+  [data-obui] main { padding:4px 6px; }
+  [data-obui] #game-hud:not([hidden]) { padding:4px 7px; gap:4px; }
+  [data-obui] .journal-resources > span { padding:2px 4px; }
+  [data-obui] #duo-journal #journal-cheats { min-height:25px; }
+  [data-obui] #duo-journal .journal-pages button { min-height:24px; }
+  [data-obui] #duo-journal .journal-sections button { min-height:28px; }
+  [data-obui] .journal-tab-icon { width:15px; }
+}
+
+[data-obui] .collection-actions:not([hidden]) {
+  display:flex; align-items:center; justify-content:space-between; gap:5px;
+  min-height:20px; padding:4px 2px 0; border-top:1px solid var(--rule);
+  color:var(--muted); font:normal clamp(9px,min(2.4vw,2.8dvh),14px)/1.1 sans-serif;
+}
+[data-obui] .collection-hint:not([hidden]) { display:flex; gap:4px; align-items:center; min-width:0; }
+[data-obui] .collection-hint b {
+  display:grid; place-items:center; flex:none; min-width:1.55em; height:1.55em; padding:0 .2em;
+  border:1px solid var(--edge); border-radius:99px; color:var(--ink); font-weight:normal;
+}
+[data-obui] #duo-journal.map-expanded .collection-actions { display:none; }
+[data-obui="plain"] #duo-journal { --journal-tab-shape:polygon(0 100%,0 22%,8% 0,92% 0,100% 22%,100% 100%); }
+
+/* Compact catalogue cards retain all original metric values and item actions. */
+[data-obui] .journal-list:not([hidden]) { min-height:0; }
+[data-obui] .journal-row .journal-charge::after {
+  content:""; display:block; height:3px; margin-block:3px 1px;
+  background:linear-gradient(to right,var(--charge) var(--item-charge-fill,0%),var(--charge-track) var(--item-charge-fill,0%));
+}
+:is([data-journal="tablets"],[data-journal="chapters"]) .journal-columns { display:none !important; }
+:is([data-journal="tablets"],[data-journal="chapters"]) #duo-journal .journal-row-columns {
+  grid-template-columns:repeat(var(--journal-column-count),minmax(0,1fr));
+  gap:2px 6px; justify-items:start; padding-block:5px;
+}
+:is([data-journal="tablets"],[data-journal="chapters"]) .journal-row-columns > .journal-row-title { grid-column:1/-1; width:100%; }
+:is([data-journal="tablets"],[data-journal="chapters"]) .journal-row-columns > small {
+  color:var(--muted); font-size:.75em; text-align:left;
+}
+:is([data-journal="tablets"],[data-journal="chapters"]) .journal-row-columns > small::before {
+  content:attr(data-metric) " "; color:var(--muted);
+}
+[data-obui="dark"] .journal-equipped { color:var(--focus); }
+[data-obui="plain"] .journal-sheet,[data-obui="plain"] #duo-journal { box-shadow:none; background:#000; }
+[data-obui="plain"] .journal-row .journal-charge::after,
+[data-obui="plain"] .journal-resources > span::after { border-radius:0; }
+[data-obui="plain"] .meter::after { display:none; }

@@ -8,6 +8,8 @@
 #include "wsi_native_surface.h"
 
 #ifdef __ANDROID__
+#include <SDL2/SDL_syswm.h>
+#include "duo_driver.h"
 // VK_KHR_android_surface by hand: the NDK's vulkan_android.h is newer than
 // dxvk's Vulkan headers.
 namespace {
@@ -30,7 +32,17 @@ namespace dxvk::wsi {
           VkSurfaceKHR*       pSurface) {
 #ifdef __ANDROID__
     NativeSurface ns;
-    if (nativeSurface(hWindow, &ns)) {
+    bool direct = nativeSurface(hWindow, &ns);
+    if (!direct && duo::usingCustomDriver()) {
+      // SDL loads the system Vulkan library. Never hand it a custom instance.
+      SDL_SysWMinfo wm{};
+      SDL_VERSION(&wm.version);
+      if (!SDL_GetWindowWMInfo(fromHwnd(hWindow), &wm) || wm.subsystem != SDL_SYSWM_ANDROID)
+        return VK_ERROR_SURFACE_LOST_KHR;
+      ns.window = wm.info.android.window;
+      direct = true;
+    }
+    if (direct) {
       auto create = reinterpret_cast<PFN_CreateAndroidSurface>(
         vki->sym("vkCreateAndroidSurfaceKHR"));
       if (!create)

@@ -1,0 +1,54 @@
+:root {
+  --hud-layout: classic;
+  --journal-layout: classic;
+  --material: glass;
+  --arcane-layout: grid;
+  --paper: #F1DFC0;
+  --paper-image: url("parchment.webp");
+  --surface: #F9ECD1;
+  --ink: #533E2D;
+  --heading: #8F4137;
+  --value: #533E2D;
+  --muted: #957B58;
+  --accent: #8F4137;
+  --edge: #B49B77;
+  --rule: #B49B77;
+  --focus: #D4AF67;
+  --selected: #FFF2D4;
+  --minor-tick: #957B58;
+  --meter-track: #B49B7766;
+  --meter-edge: #B49B77;
+  --glass-rim: #B49B77;
+  --selection-glow: #D4AF6744;
+  --health: #C8514D;
+  --magicka: #438DCB;
+  --fatigue: #6CA783;
+  --charge: #9670C5;
+  --charge-track: #B49B7744;
+  --charge-height: 4px;
+  --charge-radius: 3px;
+  --icon-paper: #F9ECD1;
+  --quest-goal: #E56868;
+  --quest-local: #78C79C;
+}
+
+:root[data-obui="glass"] #game-hud:not([hidden]) {
+  border-radius:3vw;
+  background:linear-gradient(#fffef8b0,#efdebfa6 48%,#ddc398b3),var(--paper-image) center/cover,#efdcbc;
+  box-shadow:inset 0 0 0 2px #fff9,inset 0 0 14px #b49b7766;
+}
+[data-obui="glass"] #game-hud .compass { border-radius:2.1vw; }
+[data-obui="glass"] #game-hud .compass-marker,[data-obui="glass"] #game-hud #compass-ticks .minor { display:none; }
+[data-obui="glass"] #game-hud #compass-ticks { inset:0 6%; mask:none; overflow:visible; }
+[data-obui="glass"] #game-hud #compass-ticks span { color:#74583f; }
+[data-obui="glass"] .meter,[data-obui="glass"] .meter-fill,[data-obui="glass"] #game-hud #hud-effects:not([hidden]) { border-radius:99px; }
+[data-obui="glass"] #game-hud .vital,[data-obui="glass"] #game-hud .paired-gear .item {
+  border-radius:2.2vw; box-shadow:inset 0 1px 2px #fffc,inset 0 -2px 3px #8e6e4733;
+}
+[data-obui="glass"] #game-hud .gear-clasp {
+  transform:translate(-50%,-50%); width:min(7.5vw,10dvh); border-radius:25%;
+  border-color:var(--edge); background:var(--panel);
+}
+[data-obui="glass"] .gear-clasp::after { inset:26%; transform:rotate(45deg); border-color:#997e5a; }
+[data-obui="glass"] .journal-arcane-icon { color:var(--accent); }
+[data-obui="glass"] #duo-journal .journal-sections button { color:var(--ink); }
