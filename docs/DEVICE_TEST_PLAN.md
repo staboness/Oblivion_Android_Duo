@@ -4,6 +4,8 @@ Baseline: Oblivion Duo 0.1.40, physical Retroid Pocket Duo (Android 16, Xbox con
 
 ## Duo 0.4 — 2027-01-01
 
+Installed build 66 over build 65 on Retroid Pocket Duo without starting the app. The installed APK matched the signed build byte for byte by SHA-256. All seven files in the saves folder and the checked Oblivion.ini, Plugins.txt and gamepad.cfg matched their pre-update hashes. Gameplay testing remains open.
+
 The owner confirmed live Duo controls and launcher navigation on 0.3. Local movement still stuttered at position updates. The same issue was not apparent on the world map. The lower travel question appeared and could be canceled, but its sheet was oversized and the HUD flashed during dismissal. The quest arrow was missing before and after a door transition.
 
 **Automated checks**
