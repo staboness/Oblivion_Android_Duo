@@ -2,6 +2,9 @@
 #define _GNU_SOURCE
 #include "game.h"
 #include "oblivion_plugin_order.h"
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+#include "oblivion_asset_dirs.h"
+#endif
 #include "rt.h"
 #include <ctype.h>
 #include <dirent.h>
@@ -778,7 +781,7 @@ static int resolve_ci(char *path) {
     return found;
 }
 
-int rt_host_path(const char *win, char *out, size_t outsz) {
+static void map_host_path(const char *win, char *out, size_t outsz) {
     char tmp[1024];
     size_t n = 0;
     const char *p = win;
@@ -809,15 +812,28 @@ int rt_host_path(const char *win, char *out, size_t outsz) {
     if (root) snprintf(out, outsz, "%s/%s", root, rel);
     else snprintf(out, outsz, "%s", rel);
     for (char *q = out; *q; q++) if (*q == '\\') *q = '/';
-    /* collapse "//" and "./" */
+}
+
+int rt_host_path(const char *win, char *out, size_t outsz) {
+    map_host_path(win, out, outsz);
     return resolve_ci(out);
+}
+
+static void asset_dirs_changed(void) {
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    oblivion_asset_dirs_changed();
+#endif
 }
 
 static void mkdirs_for(const char *path) {
     char tmp[1024];
     snprintf(tmp, sizeof tmp, "%s", path);
     for (char *q = tmp + 1; *q; q++)
-        if (*q == '/') { *q = 0; mkdir(tmp, 0755); *q = '/'; }
+        if (*q == '/') {
+            *q = 0;
+            if (mkdir(tmp, 0755) == 0) asset_dirs_changed();
+            *q = '/';
+        }
 }
 
 SHIM(CreateFileA) {
@@ -1072,6 +1088,7 @@ SHIM(MoveFileA) {
     rt_host_path(GSTR(ARG(0)), a, sizeof a);
     rt_host_path(GSTR(ARG(1)), b, sizeof b);
     int ok = rename(a, b) == 0;
+    if (ok) asset_dirs_changed();
     LOG("MoveFileA %s -> %s: %s", a, b, ok ? "ok" : strerror(errno));
     RET(ok, 2);
 }
@@ -1080,6 +1097,7 @@ SHIM(CreateDirectoryA) {
     rt_host_path(GSTR(ARG(0)), host, sizeof host);
     mkdirs_for(host);
     int ok = mkdir(host, 0755) == 0;
+    if (ok) asset_dirs_changed();
     if (!ok && errno == EEXIST) rt_set_last_error(c, ERROR_ALREADY_EXISTS);
     RET(ok, 2);
 }
@@ -1108,20 +1126,42 @@ static int find_next(GFind *g, uint32_t out) {
 
 SHIM(FindFirstFileA) {
     char host[1024];
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    // For loose assets resolve just the directory. find_next already matches
+    // the filename case-insensitively. Keep save and system paths unchanged.
+    map_host_path(GSTR(ARG(0)), host, sizeof host);
+    if (strncasecmp(host, "Data/", 5)) resolve_ci(host);
+#else
     rt_host_path(GSTR(ARG(0)), host, sizeof host);
-    GFind *g = calloc(1, sizeof *g);
+#endif
     char *slash = strrchr(host, '/');
-    if (slash) { *slash = 0; snprintf(g->dir, sizeof g->dir, "%s", host); snprintf(g->pat, sizeof g->pat, "%s", slash + 1); }
-    else { strcpy(g->dir, "."); snprintf(g->pat, sizeof g->pat, "%s", host); }
-    if (!strcmp(g->pat, "*.*")) strcpy(g->pat, "*");
     char dir[1024];
-    snprintf(dir, sizeof dir, "%s", g->dir);
+    if (slash) *slash = 0;
+    strcpy(dir, slash ? host : ".");
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    DIR *d = oblivion_open_asset_dir(dir, resolve_ci);
+    TRACE("FindFirstFileA %s -> %s%s", GSTR(ARG(0)), dir, d ? "" : " (no such folder)");
+#else
     resolve_ci(dir);
-    snprintf(g->dir, sizeof g->dir, "%s", dir);
-    g->d = opendir(g->dir);
-    LOG("FindFirstFileA %s -> %s/%s%s", GSTR(ARG(0)), g->dir, g->pat, g->d ? "" : " (no such folder)");
-    if (!g->d || !find_next(g, ARG(1))) {
-        if (g->d) closedir(g->d);
+    DIR *d = opendir(dir);
+    LOG("FindFirstFileA %s -> %s/%s%s", GSTR(ARG(0)), dir, slash ? slash + 1 : host, d ? "" : " (no such folder)");
+#endif
+    if (!d) {
+        rt_set_last_error(c, ERROR_FILE_NOT_FOUND);
+        RET(INVALID_HANDLE, 2);
+    }
+    GFind *g = calloc(1, sizeof *g);
+    if (!g) {
+        closedir(d);
+        rt_set_last_error(c, 8); /* ERROR_NOT_ENOUGH_MEMORY */
+        RET(INVALID_HANDLE, 2);
+    }
+    g->d = d;
+    strcpy(g->dir, dir);
+    snprintf(g->pat, sizeof g->pat, "%s", slash ? slash + 1 : host);
+    if (!strcmp(g->pat, "*.*")) strcpy(g->pat, "*");
+    if (!find_next(g, ARG(1))) {
+        closedir(g->d);
         free(g);
         rt_set_last_error(c, ERROR_FILE_NOT_FOUND);
         RET(INVALID_HANDLE, 2);

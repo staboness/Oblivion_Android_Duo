@@ -39,6 +39,13 @@ target_compile_definitions(main PRIVATE DXVK_NATIVE GAME_OBLIVION)
 target_compile_options(main PRIVATE -O2 -fno-strict-aliasing -fwrapv -fsigned-char -Wno-everything
     $<$<COMPILE_LANGUAGE:C>:-std=gnu11>)
 if(ANDROID)
+  # Calls between lifted functions in libmain stay local. Keep their symbols
+  # exported for profiler reports and the linker's --wrap hooks below.
+  target_link_options(main PRIVATE "-Wl,-Bsymbolic-functions")
+  if(NOT LB_STRICT_ORDER)
+    set_source_files_properties(${PORT}/runtime/oblivion_copy.c PROPERTIES COMPILE_DEFINITIONS DUO_SHORT_COPY)
+    target_link_options(main PRIVATE "-Wl,--wrap=f_9812C0")
+  endif()
   # Apply Duo rendering to the guest's interface passes.
   target_link_options(main PRIVATE "-Wl,--wrap=f_70E0A0" "-Wl,--wrap=f_57F170"
     "-Wl,--wrap=f_403520" "-Wl,--wrap=f_4032D0"

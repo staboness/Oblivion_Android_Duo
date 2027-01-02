@@ -110,6 +110,10 @@
 }
 [data-hud="manuscript"] .paired-gear .charge-track { flex:1; border-radius:0; height:1dvh; }
 
+:root[data-journal="chapters"] #duo-journal:not([hidden]) {
+  --spine:clamp(12px,3vw,30px);
+  padding:1.35dvh 2.6vw 1.9dvh calc(var(--spine) + 2.1vw);
+}
 [data-journal="chapters"] #duo-journal .journal-resources > span {
   padding:0; border:none; background:none; font-style:italic; font-size:clamp(10px,2.9dvh,17px);
   text-align:left; color:var(--meter-color);
@@ -118,26 +122,23 @@
 [data-journal="chapters"] #duo-journal .journal-resources output { float:right; }
 [data-journal="chapters"] #duo-journal .journal-resources output::before { font-size:clamp(11px,3.1dvh,19px); }
 [data-journal="chapters"] #duo-journal #journal-cheats { background:none; border-radius:50%; }
-[data-journal="chapters"] #duo-journal:not(.looting) .journal-sections { display:block; }
-[data-journal="chapters"] #duo-journal .journal-sections > .collection-section[hidden] { display:none; }
 [data-journal="chapters"] #duo-journal .journal-sections > .collection-section-heading {
   background:var(--gilt) left top/100% 1px no-repeat,var(--gilt) center bottom/69% 1px no-repeat;
-  border:none; padding:1.6dvh 0 2dvh; position:relative;
+  padding:2px 0 3px; position:relative;
 }
 [data-journal="chapters"] .collection-section-heading::after {
-  content:""; position:absolute; bottom:0; left:50%; width:1.9dvh; height:1.9dvh;
-  transform:translate(-50%,50%) rotate(45deg); background:var(--accent); box-shadow:0 0 0 4px var(--surface);
+  content:""; position:absolute; bottom:0; left:50%; width:1.4dvh; height:1.4dvh;
+  transform:translate(-50%,50%) rotate(45deg); background:var(--accent); box-shadow:0 0 0 3px var(--surface);
 }
-[data-journal="chapters"] #duo-journal .collection-step { flex-direction:column; gap:1px; color:var(--accent); }
-[data-journal="chapters"] .collection-chapter { text-transform:uppercase; font:500 clamp(10px,3dvh,20px)/1.15 Roboto,Arial,sans-serif; letter-spacing:.28em; }
-[data-journal="chapters"] .collection-title { font:600 clamp(20px,min(6vw,8dvh),49px)/1.08 Georgia,serif; }
-[data-journal="chapters"] #duo-journal .journal-sheet { background:none; border:0; padding:0; margin-top:1.3dvh; }
+[data-journal="chapters"] #duo-journal .collection-section-heading .collection-step { color:var(--accent); }
+[data-journal="chapters"] .collection-title { font:600 clamp(17px,min(4.6vw,5.35dvh),36px)/1.1 Georgia,serif; }
+[data-journal="chapters"] #duo-journal .journal-sheet { background:none; border:0; padding:0; }
 [data-journal="chapters"] #duo-journal .journal-pages { justify-content:center; border-color:var(--rule); }
 [data-journal="chapters"] #duo-journal .journal-pages button { flex:0 1 auto; padding:4px 1.4vw; font-style:italic; color:#b2a68e; }
 [data-journal="chapters"] #duo-journal .journal-pages button[aria-current="true"] { color:var(--ink); }
 [data-journal="chapters"] #duo-journal .journal-pages button[aria-current="true"]::after { bottom:4px; height:1px; }
 [data-journal="chapters"] #duo-journal .journal-row {
-  border-radius:0; border-bottom:1px solid var(--rule); padding:1.7dvh 1.3vw 1.7dvh 2.7vw;
+  border-radius:0; border-bottom:1px solid var(--rule); padding:1dvh 1.3vw 1dvh 2.7vw;
   font:500 clamp(13px,3.75dvh,24px)/1.1 Georgia,serif;
 }
 [data-journal="chapters"] #duo-journal .journal-row:is(.focused,:focus-visible)::after { border:0; border-left:2px solid var(--accent); inset:0; }
@@ -145,10 +146,6 @@
 [data-journal="chapters"] .journal-row-title > span:last-child { flex:1; min-width:0; }
 [data-journal="chapters"] .collection-actions { border-color:var(--edge); color:#b5a993; font-family:Georgia,serif; font-style:italic; }
 [data-journal="chapters"] .collection-hint b { color:var(--accent); }
-[data-journal="chapters"] #duo-journal.collection-map-page .collection-chapter { display:none; }
-[data-journal="chapters"] #duo-journal.collection-map-page .collection-title { font-size:clamp(14px,4dvh,23px); }
 @media (max-height:340px) {
   [data-hud="manuscript"] #game-hud .vital { gap:1dvh 2vw; }
-  [data-journal="chapters"] #duo-journal .journal-sections > .collection-section-heading { padding-block:2px; }
-  [data-journal="chapters"] .collection-chapter { display:none; }
 }

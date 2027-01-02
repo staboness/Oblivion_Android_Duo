@@ -69,14 +69,15 @@ final class ObuiAppearance {
             int edge = token(context, outline ? "focus" : "edge", R.color.launcher_rule);
             return new StonePanelDrawable(base, edge, outline, context.getResources().getDisplayMetrics().density);
         }
+        if ("glass".equals(material)) return glassPanel(context, base, selected, outline);
         GradientDrawable box = new GradientDrawable();
-        if ("glass".equals(material) || "liquid".equals(material)) {
+        if ("liquid".equals(material)) {
             int light = (base & 0xFF000000)
                     | (Math.min(255, ((base >> 16) & 255) + 22) << 16)
                     | (Math.min(255, ((base >> 8) & 255) + 22) << 8)
                     | Math.min(255, (base & 255) + 22);
             box.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
-            if ("liquid".equals(material) && android.os.Build.VERSION.SDK_INT >= 29) {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
                 box.setColors(new int[]{light, base, base, light}, new float[]{0, .28f, .9f, 1});
             } else box.setColors(new int[]{light, base});
         } else box.setColor(base);
@@ -84,6 +85,30 @@ final class ObuiAppearance {
         box.setStroke(dp(context, outline ? 2 : 1), token(context, outline ? "focus" : "edge",
                 R.color.launcher_rule));
         return box;
+    }
+
+    // Arcane Glass uses the same parchment, edge and selection colours as
+    // the WebView. The highlight is in the background so labels stay sharp.
+    private Drawable glassPanel(Context context, int base, boolean selected, boolean outline) {
+        int stroke = dp(context, outline ? 2 : 1);
+        int radius = dp(context, 9);
+        int edge = token(context, selected || outline ? "focus" : "edge", R.color.launcher_rule);
+        int tint = base & 0x00ffffff;
+        int shade = edge & 0x00ffffff;
+        GradientDrawable pane = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xfafffff8, tint | 0xdc000000, tint | 0x95000000,
+                        shade | 0x49000000, tint | 0xd0000000});
+        pane.setCornerRadius(radius);
+        pane.setStroke(stroke, edge);
+
+        GradientDrawable gloss = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0x61ffffff, 0x12ffffff, 0x84ffffff, 0x19ffffff, 0x00ffffff,
+                        0x00ffffff, 0x36ffffff, 0x0affffff});
+        gloss.setCornerRadius(radius - stroke);
+        gloss.setStroke(dp(context, 1), 0xcafffffa);
+        LayerDrawable layers = new LayerDrawable(new Drawable[]{pane, gloss});
+        layers.setLayerInset(1, stroke, stroke, stroke, stroke);
+        return layers;
     }
 
     Drawable arcaneAction(Context context, boolean selected) {

@@ -34,7 +34,7 @@
 
 /* Midnight instrument panel. All three columns share the same baseline. */
 :root[data-obui="console"] {
-  --metal:#626763; --radius:5px;
+  --metal:#626763; --radius:5px; --dock-paper:#101518;
   --rail-head:clamp(28px,9dvh,66px);
   font-family:Roboto,Arial,sans-serif;
 }
@@ -171,32 +171,3 @@
   order:1; width:88%; gap:1dvh; margin:0; font:500 clamp(9px,min(2.3vw,3dvh),18px)/1 Roboto,sans-serif;
 }
 [data-hud="navigation"] .charge-track { height:1.1dvh; border-radius:6px; min-width:0; }
-
-/* Keep loot in the original order; only the four main sections move below. */
-:root[data-journal="bottom"] #duo-journal:not(.looting):not([hidden]) { grid-template-rows:auto minmax(0,1fr) auto; gap:.9dvh; }
-:root[data-journal="bottom"] #duo-journal:not(.looting):has(> #compass):not([hidden]) { grid-template-rows:auto auto minmax(0,1fr) auto; }
-[data-journal="bottom"] #duo-journal:not(.looting) .journal-sections {
-  order:4; padding:3px; border:1px solid var(--edge); border-radius:7px; background:#101518;
-}
-[data-journal="bottom"] #duo-journal .collection-section {
-  flex-direction:column; border:1px solid var(--edge); background:var(--paper); border-radius:5px;
-  min-height:clamp(34px,10.8dvh,62px); gap:3px; font-size:clamp(10px,2.6dvh,16px);
-}
-[data-journal="bottom"] .collection-section::before,[data-journal="bottom"] .collection-section::after { display:none; }
-[data-journal="bottom"] #duo-journal .collection-section[aria-current="true"] {
-  background:var(--selected); border-color:var(--accent); color:var(--accent);
-  box-shadow:inset 0 -2px var(--accent);
-}
-[data-journal="bottom"] .collection-section-heading { padding:2px 4px; }
-[data-journal="bottom"] .journal-sheet { border:none; padding:0; }
-[data-journal="bottom"] .journal-resources { padding:0 0 1dvh; border-bottom:1px solid var(--rule); }
-[data-journal="bottom"] #duo-journal .journal-resources > span { border:0; background:none; padding:0 1vw 0 2.1vw; }
-[data-journal="bottom"] #duo-journal .journal-resources > span::before {
-  display:block; content:""; position:absolute; top:4%; bottom:4%; left:0; width:clamp(3px,.6vw,6px);
-  height:auto; transform:none; border:0; border-radius:4px;
-  background:linear-gradient(to top,var(--meter-color) var(--resource-fill,0%),var(--edge) var(--resource-fill,0%));
-}
-[data-journal="bottom"] #duo-journal .journal-pages { border:0; justify-content:space-between; }
-[data-journal="bottom"] #duo-journal .journal-pages button { flex:0 1 auto; border:1px solid var(--edge); border-radius:5px; min-height:25px; padding:3px 6px; }
-[data-journal="bottom"] #duo-journal .journal-pages button[aria-current="true"] { color:var(--accent); background:var(--selected); border-color:var(--accent); }
-[data-journal="bottom"] #duo-journal .journal-pages button::after { display:none; }

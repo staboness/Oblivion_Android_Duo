@@ -9,12 +9,14 @@ void shadow_flush(void *obj);
 void shadow_forget(void *obj);
 #include "d3d9_bridge.h"
 #include "meshopt_hook.h"
-#if defined(__ANDROID__) && defined(GAME_OBLIVION)
-#include "oblivion_frame_stats.h"
 #include <atomic>
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+#include "oblivion_asset_dirs.h"
+#include "oblivion_frame_stats.h"
 #include <jni.h>
 #include <android/log.h>
 #include <chrono>
+#include <time.h>
 namespace {
 // Only count the game's primary device. The native HUD swap chain, WebView
 // and Android overlays present independently and must not inflate the result.
@@ -24,21 +26,45 @@ uint64_t time_us() {
     using namespace std::chrono;
     return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
 }
+uint64_t thread_cpu_us() {
+    timespec ts{};
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts)) return 0;
+    return uint64_t(ts.tv_sec) * 1000000 + ts.tv_nsec / 1000;
+}
 void record_frame(uint64_t before_present, uint64_t duo_time) {
     static oblivion_perf::Window window;
+    static uint64_t cpu_start;
+    static unsigned hits_start;
     oblivion_perf::Report r;
     uint64_t now = time_us();
-    if (window.add(now, now - before_present, duo_time, r))
-        __android_log_print(ANDROID_LOG_INFO, "DuoPerf",
-                "frames=%u fps=%.1f p50_ms=%.2f p95_ms=%.2f p99_ms=%.2f present_avg_ms=%.2f duo_avg_ms=%.2f",
-                r.frames, r.fps, r.median, r.p95, r.p99, r.present, r.duo);
+    bool ready = window.add(now, now - before_present, duo_time, r);
+    // Sample thread CPU only at window boundaries, including a restart
+    // after a long pause. Present and Duo times are wall time, not additive.
+    if (window.count) return;
+    uint64_t cpu = thread_cpu_us();
+    unsigned hits = oblivion_asset_dirs_hits();
+    if (ready) {
+        double cpu_ms = cpu_start && cpu >= cpu_start ? (cpu - cpu_start) / (1000. * r.frames) : -1.;
+        char line[320];
+        snprintf(line, sizeof line,
+                "frames=%u fps=%.1f p50_ms=%.2f p95_ms=%.2f p99_ms=%.2f present_avg_ms=%.2f duo_avg_ms=%.2f main_cpu_avg_ms=%.2f dir_skips=%u",
+                r.frames, r.fps, r.median, r.p95, r.p99, r.present, r.duo, cpu_ms, hits - hits_start);
+        __android_log_write(ANDROID_LOG_INFO, "DuoPerf", line);
+        // logcat can roll over before the user connects the device.
+        fprintf(stderr, "DuoPerf: %s\n", line);
+    }
+    cpu_start = cpu;
+    hits_start = hits;
 }
 }
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_tj_oblivion_FpsOverlay_presentedFrames(JNIEnv *, jclass) {
     return static_cast<jlong>(game_presents.load(std::memory_order_relaxed));
 }
-extern "C" void oblivion_enable_frame_stats(void) { measure_frames = true; }
+extern "C" void oblivion_set_frame_stats(int enabled) {
+    measure_frames = enabled != 0;
+    LOG("DuoPerf: %s", measure_frames ? "enabled" : "disabled");
+}
 #endif
 void mo_forget(void *obj);
 void bc_forget(void *obj);
@@ -59,6 +85,20 @@ std::recursive_mutex g_lock;
 std::unordered_map<void *, uint32_t> g_host_to_guest;
 std::vector<void *> g_objs{nullptr};
 std::vector<uint32_t> g_free_ids;
+
+// Most draws repeatedly look up the same device, buffers and textures. Publish
+// the low IDs in stable storage so a vector resize on another thread is safe.
+// The registry lock still serializes allocation, retirement and ID reuse.
+constexpr size_t hot_ids = 8192;
+std::atomic<void *> g_hot[hot_ids]{};
+void publish_locked(uint32_t id, void *host) {
+    g_objs[id] = host;
+    if (id < hot_ids) g_hot[id].store(host, std::memory_order_release);
+}
+void retire_locked(uint32_t id) {
+    publish_locked(id, nullptr);
+    g_free_ids.push_back(id);
+}
 }
 
 void com_register_iface(int iface, const char *name, const ShimFn *fns, int n) {
@@ -75,6 +115,9 @@ void com_register_iface(int iface, const char *name, const ShimFn *fns, int n) {
 void *com_host(uint32_t g) {
     if (!g) return nullptr;
     uint32_t id = M32(g + 4);
+    if (id < hot_ids) {
+        if (void *host = g_hot[id].load(std::memory_order_acquire)) return host;
+    }
     std::lock_guard<std::recursive_mutex> l(g_lock);
     if (id >= g_objs.size()) rt_fatal("bad guest COM object %08x", g);
     return g_objs[id];
@@ -96,20 +139,20 @@ uint32_t com_wrap(void *host, int iface) {
     // object of another type, the stale mapping must not be returned.
     if (it != g_host_to_guest.end()) {
         if ((int)M32(it->second + 8) == iface) return it->second;
-        g_objs[M32(it->second + 4)] = nullptr;
-        g_free_ids.push_back(M32(it->second + 4));
+        retire_locked(M32(it->second + 4));
         M32(it->second) = 0xDEAD0000u;
         g_host_to_guest.erase(it);
     }
     uint32_t id;
-    if (!g_free_ids.empty()) { id = g_free_ids.back(); g_free_ids.pop_back(); g_objs[id] = host; }
-    else { id = (uint32_t)g_objs.size(); g_objs.push_back(host); }
+    if (!g_free_ids.empty()) { id = g_free_ids.back(); g_free_ids.pop_back(); }
+    else { id = (uint32_t)g_objs.size(); g_objs.push_back(nullptr); }
     uint32_t g = gmalloc(16);
     M32(g) = g_ifaces[iface].vtbl;
     M32(g + 4) = id;
     M32(g + 8) = (uint32_t)iface;
     M32(g + 12) = 0;
     g_host_to_guest[host] = g;
+    publish_locked(id, host);
     return g;
 }
 
@@ -121,8 +164,7 @@ static void com_forget(uint32_t g) {
     mo_forget(h);
     bc_forget(h);
     g_host_to_guest.erase(h);
-    g_objs[id] = nullptr;
-    g_free_ids.push_back(id);
+    retire_locked(id);
     M32(g) = 0xDEAD0000u;
     gfree(g);
 }

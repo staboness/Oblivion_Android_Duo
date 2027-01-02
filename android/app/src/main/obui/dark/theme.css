@@ -1,6 +1,6 @@
 :root {
   --hud-layout: classic;
-  --journal-layout: classic;
+  --journal-layout: bottom;
   --material: dark;
   --arcane-layout: grid;
   --paper: #191719;
@@ -15,6 +15,9 @@
   --rule: #453237;
   --focus: #CF5964;
   --selected: #49252D;
+  --dock-paper: #151215;
+  --dock-highlight: #CF5964;
+  --dock-text: #FFE6E2;
   --minor-tick: #A99A9E;
   --meter-track: #00000055;
   --meter-edge: #624047;
@@ -56,5 +59,61 @@
 [data-obui="dark"] .gear-clasp { border-color:var(--accent); background:#49252d; }
 [data-obui="dark"] .gear-clasp::after { border-color:var(--focus); }
 [data-obui="dark"] #duo-journal #journal-cheats { background:var(--selected); border-color:var(--accent); }
-[data-obui="dark"] .journal-arcane-icon { color:var(--focus); }
-[data-obui="dark"] #duo-journal .journal-sheet { background:#211b1e; }
+
+/* A compact ledger with four silver emblems and a crimson inlay. */
+:root[data-obui="dark"][data-journal="bottom"] #duo-journal {
+  --emblem-detail:#e87c85;
+  --dock-icon:clamp(20px,min(4.5vw,5.25dvh),31px);
+}
+[data-obui="dark"] #duo-journal > #compass { background:#21191d; border-radius:var(--radius); }
+[data-obui="dark"] #duo-journal .journal-resources .health { color:#e8878d; }
+[data-obui="dark"] #duo-journal .journal-resources .magicka { color:#94bce1; }
+[data-obui="dark"] #duo-journal .journal-resources .fatigue { color:#95c2a8; }
+[data-obui="dark"] #duo-journal .journal-resources > span::before {
+  background:linear-gradient(to top,currentColor var(--resource-fill,0%),var(--rule) var(--resource-fill,0%));
+}
+[data-obui="dark"] .journal-arcane-icon { border:0; box-shadow:none; color:var(--emblem-detail); }
+[data-obui="dark"] #duo-journal .journal-sheet { background:#211b1e; padding:0 .9vw; border-radius:var(--radius); }
+[data-obui="dark"] .collection-section-heading { padding:.55dvh .5vw; gap:1.75vw; }
+[data-obui="dark"] .collection-title { font:600 clamp(15px,min(3.75vw,4.7dvh),28px)/1.1 Georgia,serif; }
+[data-obui="dark"] .collection-section-heading::after {
+  content:""; flex:1; height:1px;
+  background:linear-gradient(90deg,var(--accent),var(--edge) 32%,transparent);
+}
+[data-obui="dark"] #duo-journal .journal-pages { gap:.7vw; margin-bottom:.55dvh; }
+[data-obui="dark"] #duo-journal .journal-pages::before,
+[data-obui="dark"] #duo-journal .journal-pages::after { display:none; }
+[data-obui="dark"] #duo-journal .journal-pages button {
+  min-height:clamp(27px,6.6dvh,38px); padding:3px .95vw;
+  font:500 clamp(10px,min(2.5vw,3.2dvh),17px)/1.1 Roboto,Arial,sans-serif;
+}
+[data-obui="dark"] #duo-journal .journal-row:is(.focused,:focus-visible) {
+  background:linear-gradient(100deg,#602d38,var(--selected) 75%); border-color:var(--focus);
+}
+[data-obui="dark"] #duo-journal .journal-row :is(.journal-equipped,.journal-stolen) { color:var(--emblem-detail); }
+[data-obui="dark"] #duo-journal:not(.looting) .journal-sections {
+  gap:clamp(3px,.75vw,8px); padding:3px;
+  box-shadow:inset 0 1px 3px #0005,0 -1px 0 #ffffff08;
+}
+[data-obui="dark"] #duo-journal .journal-sections > button.collection-section {
+  flex:1 1 0; gap:2px; padding:4px 2px 6px;
+  background:linear-gradient(#34282b,#211b1e); border-color:var(--rule);
+  color:#cdbec0; font:500 clamp(11px,min(2.5vw,3dvh),17px)/1.1 Georgia,serif;
+  box-shadow:inset 0 1px 0 #ffffff0a;
+}
+[data-obui="dark"] #duo-journal .collection-section .section-emblem {
+  width:var(--dock-icon); color:#d5c9ca; pointer-events:none;
+}
+[data-obui="dark"] #duo-journal .journal-sections > .collection-section:is([aria-current="true"],:active) {
+  --emblem-detail:#ff9da4; color:var(--dock-text); border-color:var(--focus);
+  background:linear-gradient(#602c36,var(--selected) 57%,#391d25);
+  box-shadow:inset 0 1px 0 #ffb6bc47,inset 0 -2px 5px #20080e59;
+}
+[data-obui="dark"] #duo-journal .collection-section[aria-current="true"] .section-emblem { color:#ffeded; }
+[data-obui="dark"] #duo-journal .journal-sections .collection-section[aria-current="true"]::after {
+  display:block; inset:auto 24% 0; height:5px; background:var(--emblem-detail);
+  clip-path:polygon(0 40%,44% 40%,50% 0,56% 40%,100% 40%,100% 60%,56% 60%,50% 100%,44% 60%,0 60%);
+}
+@media (max-height:370px) and (min-width:540px) {
+  [data-obui="dark"] #duo-journal .journal-sections > button.collection-section { flex-direction:row; gap:5px; }
+}

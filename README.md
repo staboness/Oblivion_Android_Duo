@@ -4,9 +4,9 @@
 
 The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
-## [Download 0.4.5 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.4.5)
+## [Download 0.5 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.5)
 
-Download [Oblivion-Duo-0.4.5.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.4.5/Oblivion-Duo-0.4.5.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
+Download [Oblivion-Duo-0.5.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.5/Oblivion-Duo-0.5.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
 
 Already using the public build? Install the new APK over it to keep your preferences.
 
@@ -19,12 +19,11 @@ The public **Oblivion Duo** app (`com.staboness.oblivionduo`) installs alongside
 - **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls. The selected theme controls focus highlights in Character, Magic, Inventory and quest lists.
 - **Files and themes.** Reorder active plugins, check dependencies, select an extra OBUI folder and choose Automatic or one of seven interface languages.
 
-### What's new in 0.4.5
+### What's new in 0.5
 
-- Choose from eight built-in interfaces under **Duo → Theme**. Default Parchment retains the classic layout. Dark Brotherhood replaces Dark Parchment and keeps its saved selection. Try Arcane Glass, Obsidian, Moonstone, Navigator, Codex or Alchemy for different HUDs and journals.
-- Enable **Display → Show FPS in game** to see frame rate and average frame time on the main screen. You can compare the system Vulkan driver with a compatible imported driver on Adreno devices.
-- **Languages** changes the launcher and the built-in Duo interface together. The game still uses your own installed text and voice files.
-- In the single-screen journal, LB/RB prompts sit at either end of the lower section strip.
+- The game skips repeated searches for missing asset folders during combat and reduces CPU overhead in rendering and memory copies. Your graphics settings stay the same.
+- Dark Brotherhood has bottom navigation. Moonstone, Codex and Alchemy leave more room for journal entries. Arcane Glass has brighter highlights and translucent panels.
+- **Graphics → Log frame times (DuoPerf)** now saves performance reports in the game folder under `port/log.txt`.
 
 **Known issue.** The live local map can briefly disappear and stutter while terrain refreshes.
 
@@ -153,7 +152,7 @@ cc -std=gnu11 -DGAME_OBLIVION -D__ANDROID__ -Iruntime -ffunction-sections -O1 -W
   -o /tmp/duo-pads && /tmp/duo-pads
 ```
 
-**Graphics → Log frame times (DuoPerf)** is off by default. Enable it before launch and use `adb logcat -s DuoPerf:I` during gameplay. Each roughly ten-second window reports FPS, median, p95 and p99 frame intervals plus average CPU time inside Present and the Duo frame hook. The hook includes journal, menu and tools work. GPU execution and WebView time need separate profiling. Pauses above three seconds reset the measurement window.
+**Graphics → Log frame times (DuoPerf)** is off by default. Enable it before launch. Read `port/log.txt` in the game folder before the next game launch or use `adb logcat -s DuoPerf:I` during play. Every ten seconds the report shows FPS, median, p95 and p99 frame intervals, average wall time inside Present and the Duo hook, main thread CPU time per frame and skipped directory checks. The time measurements overlap. GPU execution and WebView time need separate profiling. Pauses above three seconds reset the measurement window.
 
 ## Build from source
 

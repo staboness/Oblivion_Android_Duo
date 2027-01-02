@@ -2,6 +2,7 @@
 /* Indirect call/jump dispatch, host<->guest call bridging, and traps. */
 #include "rt.h"
 #include "rt_table.h"
+#include <stdatomic.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -64,25 +65,46 @@ static GuestFn lookup(uint32_t a) {
 
 /* Watchdog bookkeeping: the last import each thread called, its guest return
  * address and a call counter, so a stall can be located from the log. */
-#define WD_MAX 64
-static struct { const char *name; uint32_t ret; volatile uint32_t calls; uint32_t tid, gtid, esi, ebx, esp; pthread_t th; } g_wd[WD_MAX];
-static int g_wd_n;
-static __thread int t_wd = -1;
+// rt_thread_init already assigns each CPU a unique stack slot for its
+// lifetime. Reuse it instead of calling Android's emulated TLS on every
+// import. Keep concurrent writers on different cache lines.
+#define WD_MAX GUEST_STACK_SLOTS
+typedef struct __attribute__((aligned(64))) {
+    _Atomic(const char *) name;
+    _Atomic uint32_t ret, calls, tid, gtid, esi;
+#ifdef GAME_SKYRIM
+    _Atomic uint32_t esp, ebx;
+#endif
+#ifndef __ANDROID__
+    _Atomic(pthread_t) th;
+#endif
+} WatchThread;
+static WatchThread g_wd[WD_MAX];
 
 static void wd_note(CPU *c, const char *name) {
-    if (t_wd < 0) {
-        t_wd = __atomic_fetch_add(&g_wd_n, 1, __ATOMIC_RELAXED);
-        if (t_wd >= WD_MAX) t_wd = WD_MAX - 1;
-        g_wd[t_wd].tid = (uint32_t)gettid();
-        g_wd[t_wd].th = pthread_self();
+    uintptr_t slot = (uintptr_t)c->thread;
+    if (slot >= WD_MAX) return;
+    WatchThread *w = &g_wd[slot];
+    uint32_t gtid = M32(c->fs_base + 0x24);
+    if (__builtin_expect(atomic_load_explicit(&w->gtid, memory_order_relaxed) != gtid, 0)) {
+        w->tid = (uint32_t)gettid();
+#ifndef __ANDROID__
+        w->th = pthread_self();
+#endif
+        w->gtid = gtid;
+        w->calls = 0;
     }
-    g_wd[t_wd].name = name;
-    g_wd[t_wd].ret = M32(c->r[4]);
-    g_wd[t_wd].esi = c->r[6];
-    g_wd[t_wd].ebx = c->r[3];
-    g_wd[t_wd].esp = c->r[4];
-    g_wd[t_wd].gtid = M32(c->fs_base + 0x24);
-    g_wd[t_wd].calls++;
+    // One writer per live slot. The watchdog samples these values, it
+    // never modifies them or uses them for synchronization.
+    atomic_store_explicit(&w->name, name, memory_order_relaxed);
+    atomic_store_explicit(&w->ret, M32(c->r[4]), memory_order_relaxed);
+    atomic_store_explicit(&w->esi, c->r[6], memory_order_relaxed);
+#ifdef GAME_SKYRIM
+    atomic_store_explicit(&w->esp, c->r[4], memory_order_relaxed);
+    atomic_store_explicit(&w->ebx, c->r[3], memory_order_relaxed);
+#endif
+    uint32_t calls = atomic_load_explicit(&w->calls, memory_order_relaxed);
+    atomic_store_explicit(&w->calls, calls + 1, memory_order_relaxed);
 }
 
 /* MSVC RTTI class name of a guest object, or "?" */
@@ -117,20 +139,37 @@ static void *wd_thread(void *arg) {
     uint32_t last[WD_MAX] = {0}, still[WD_MAX] = {0};
     extern int platform_frame_count(void);
     int lastf = -1;
+    int start_frames = platform_frame_count();
+    struct timespec start;
+    clock_gettime(CLOCK_MONOTONIC, &start);
     for (int tick = 1;; tick++) {
         sleep(5);
-        int n = g_wd_n < WD_MAX ? g_wd_n : WD_MAX, f = platform_frame_count();
+        int f = platform_frame_count();
         int report = tick % 6 == 0 || f == lastf;  /* every 30 s, or every 5 s while no frame is presented */
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < WD_MAX; i++) {
             uint32_t k = g_wd[i].calls;
             still[i] = k == last[i] ? still[i] + 5 : 0;
             last[i] = k;
         }
         if (report && (f == lastf || tick % 6 == 0)) {
             LOG("watchdog %ds: frames %d%s", tick * 5, f, f == lastf ? " (no new frames)" : "");
-            if (tick % 6 == 0) { extern void prof_report(void), cpu_report(void); prof_report(); cpu_report(); }
-            for (int i = 0; i < n; i++)
+            if (tick % 6 == 0) {
+                // Symbol resolution in prof_report takes time too. Never
+                // infer FPS from the nominal number of five-second sleeps.
+                struct timespec now;
+                clock_gettime(CLOCK_MONOTONIC, &now);
+                double elapsed = (now.tv_sec - start.tv_sec) + (now.tv_nsec - start.tv_nsec) / 1e9;
+                if (elapsed > 0) LOG("watchdog interval: %d frames in %.2fs (%.1f fps)",
+                        f - start_frames, elapsed, (f - start_frames) / elapsed);
+                start = now;
+                start_frames = f;
+                extern void prof_report(void), cpu_report(void);
+                prof_report();
+                cpu_report();
+            }
+            for (int i = 0; i < WD_MAX; i++)
             {
+                if (!g_wd[i].tid) continue;
                 uint32_t e = g_wd[i].esi, ok = e >= 0x10000 && e < 0xFFFFFFF0u;
                 LOG("  thread %d (tid %u, guest %u): last %s from %08x, %u calls%s; esi %08x [%08x %08x]",
                     i, g_wd[i].tid, g_wd[i].gtid, g_wd[i].name ? g_wd[i].name : "-", g_wd[i].ret, g_wd[i].calls,
@@ -148,8 +187,8 @@ static void *wd_thread(void *arg) {
         if (tick == 26) {
             LOG("io guard 0x1B97ED8 = %d", M8(0x1B97ED8));
             signal(SIGUSR2, wd_bt);
-            for (int i = 0; i < n; i++)
-                if (still[i] < 10) { pthread_kill(g_wd[i].th, SIGUSR2); usleep(200000); }
+            for (int i = 0; i < WD_MAX; i++)
+                if (g_wd[i].th && still[i] < 10) { pthread_kill(g_wd[i].th, SIGUSR2); usleep(200000); }
         }
 #endif
         lastf = f;

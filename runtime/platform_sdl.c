@@ -2,13 +2,14 @@
  * The same code runs on desktop Linux and on Android. */
 #include "game.h"
 #include "rt.h"
+#include <stdatomic.h>
 #include <SDL2/SDL.h>
 #ifndef __ANDROID__
 #include <fcntl.h>
 #endif
 
 static SDL_Window *g_window;
-static int g_frames;
+static _Atomic int g_frames;
 static int g_emulator_input;
 static SDL_bool g_relative_mouse_wanted;
 static SDL_bool g_relative_mouse_applied;
@@ -329,7 +330,7 @@ void platform_present_hook(void) {
         if (g_text_hidden_frames > 60) platform_text_input(1);
     }
 #endif
-    g_frames++;
+    atomic_fetch_add_explicit(&g_frames, 1, memory_order_relaxed);
 #ifdef GAME_SKYRIM
     /* bGamepadEnable (Controls menu toggle, not read from the INI at boot):
      * always on, the phone's pad and touch overlay are XInput pads. */
@@ -346,4 +347,4 @@ void platform_present_hook(void) {
     }
 }
 void platform_window_size(int *w, int *h) { if (g_window) SDL_GetWindowSize(g_window, w, h); }
-int platform_frame_count(void) { return g_frames; }
+int platform_frame_count(void) { return atomic_load_explicit(&g_frames, memory_order_relaxed); }

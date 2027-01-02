@@ -90,7 +90,6 @@
     2:['L','R','B','A','Y'],
     3:['L1','R1','×','○','□']
   };
-  const roman=['I','II','III','IV'];
   const footer=create('div','collection-actions');
   footer.hidden=true;
   const actionLabels = ['Select','Selection details','Back'];
@@ -115,18 +114,14 @@
     full.setAttribute('aria-label',t(value?'Restore map':'Expand map'));
   }
   full.addEventListener('click',()=>expand(!expanded));
-  function navButton(direction,state) {
-    const node=create('button','collection-step');
-    node.type='button';
-    node.disabled=!!state.modal;
-    const arrow=create('span','',direction<0?'‹':'›');
-    const legend=create('small','collection-shoulder');
-    node.append(arrow,legend);
-    node.setAttribute('aria-label',t(names[(state.section+direction+4)%4]));
-    node.addEventListener('click',()=>sections.querySelectorAll('.collection-section')[(state.section+direction+4)%4]?.click());
+  // Reuse the two adjacent native tab buttons. Their listeners retain the
+  // original touch event, current generation and modal lock.
+  function navButton(tabs,section,direction) {
+    const node=tabs[(section+direction+tabs.length)%tabs.length];
+    node.className='collection-step';
+    node.replaceChildren(create('span','',direction<0?'‹':'›'),create('small','collection-shoulder'));
     return node;
   }
-  // Heading and chapter markers are rebuilt only when native tabs change.
   const renderJournal=window.renderDuoJournal;
   window.renderDuoJournal=state=>{
     renderJournal(state);
@@ -142,18 +137,19 @@
       tabs.forEach((tab,i)=>{
         tab.classList.add('collection-section');
         tab.setAttribute('aria-label',t(names[i]));
-        if(journalLayout==='chapters') tab.hidden=true;
       });
       if(titleNeeded) {
         header=create('div','collection-section-heading');
         const title=create('div','collection-title',t(names[state.section]));
         if(carousel) {
-          const label=create('small','collection-chapter', t(journalLayout==='tablets'?'Tablet':'Chapter')+' '+roman[state.section]);
-          header.append(navButton(-1,state));
-          const center=create('div','collection-chapter-title');
-          center.append(label,title);
-          header.append(center,navButton(1,state));
-          sections.append(header);
+          title.classList.add('collection-chapter-title');
+          header.append(navButton(tabs,state.section,-1),title,navButton(tabs,state.section,1));
+          sections.replaceChildren(header);
+        } else if (journalLayout==='glass') {
+          // Share one row with the four round controls. The original
+          // section buttons keep their touch handlers and accessible names.
+          header.append(title);
+          sections.prepend(header);
         } else {
           header.append(title);
           // Heading stays above the list even when the main tabs are below.

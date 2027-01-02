@@ -271,3 +271,29 @@ Owner's manual checklist:
 The signed ARM64 release passed `tools/check_release.py`. The package reports version code 71. The release certificate, alignment, permissions, native libraries, license notices and all eight OBUI archives were checked. APK SHA-256 `7eee245e59827eaed096c7eb04d43010d5e43c4429e23ebd480353da390448c9`.
 
 Device testing remains pending. Install over 0.4.4 and check that the theme, driver and language selections persist. Check the revised collection in both Duo modes and the FPS counter in all three modes.
+
+## 2027-01-02 · Local 0.4.5 (71) after the public release
+
+The local UI build passed JavaScript syntax and signed APK checks. Installed over 0.4.4 on Retroid Pocket Duo and confirmed version 0.4.5 (71). The app stayed closed. Public assets are unchanged.
+
+- 131. Arcane Glass. Check translucency, diagonal highlights, the focused row, resource meters and Arcane Tools against light parchment.
+- 132. Moonstone and Codex. In both Duo modes, change sections with the arrows and shoulder buttons. Look for one title row with no indicator strip. Verify wraparound, looting and returning from the map.
+- 133. Compare visible item and spell counts with the earlier build. Check the four-column All view, long names, charge, stolen and equipped markers, scrolling and long press.
+
+### 0.4.5 (71) · Local journal update
+
+JS syntax and signed package checks passed. Installed on Retroid Pocket Duo over the preceding local 0.4.5 build without opening the game. The published release was left intact.
+
+- 134. In Dark Brotherhood, check the four bottom tabs, crimson selection and section icons in both Duo modes. Check shoulder navigation while paused, live compass, loot and the expanded map. Compare the classic HUD with the previous build.
+- 135. In Alchemy, check that the title and four circular controls fit in one row. Try a long localized section name, tap each icon and check the available height for spells and inventory items.
+
+## 0.5 (72) · 2027-01-02
+
+Installed over the local 0.4.5 build on Retroid Pocket Duo before publication. The installed APK matches the signed package by SHA-256. No game session was started after installation.
+
+- 26, 120. The earlier CPU log had 678 frames between the nominal 60 s and 90 s watchdog readings. The main SDL thread used about 90% of one core. The report lacks exact wall time and DuoPerf percentiles. Do not treat this sample as a controlled FPS baseline.
+- On the device, the old and new FindFirstFileA implementations returned the same 878 misses. Replay used the same requests, logging disabled, and a cold cache every 58 requests to approximate two-second batches. Median elapsed time across three runs fell from 1,753 to 314 ms, with 643 probes skipped. This measures file lookup only.
+- Cache expiry, invalidation and save exclusion passed. Short copies matched the lifted routine in 20,480 cases including overlapping ranges, register and stack state. HUD and frame interval fixtures passed.
+- 103. Enable **Graphics → Log frame times**, play the same warmed-up route with the same driver, resolution and journal mode, then keep the DuoPerf lines from `port/log.txt` before restarting. Compare FPS and p95/p99, main thread CPU, Present, Duo and directory skips. Check loose mods, footsteps, combat sounds and dialogue.
+- 118. The earlier 0.4.5 session reported a destroyed mutex in libhwui after the quit request. Keep exit testing separate from combat performance.
+- 131–136. Check the revised journal themes and that upgrading from the public 0.4.5 preserves settings.

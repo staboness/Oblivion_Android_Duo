@@ -37,7 +37,7 @@ window.placeDuoCompass = journal => {
   if (compass.parentElement !== parent) parent.prepend(compass);
 };
 function renderGoals(bearing, goals, doors) {
-  const halfWidth = compass.dataset?.scale === 'graduated' ? 44.5 : 50;
+  const halfWidth = compass.dataset?.scale === 'graduated' ? 44.5 : compass.dataset?.scale === 'polished' ? 44 : 50;
   let count = 0;
   for (let i = 0; i < (goals?.length || 0); ++i) {
     const goal = goals[i];
@@ -73,7 +73,7 @@ function renderCompass(bearing, goals, doors) {
   compassTicks.forEach((tick, index) => {
     const offset = (index * 22.5 - bearing + 540) % 360 - 180;
     tick.hidden = Math.abs(offset) > 90;
-    if (engraved) tick.classList.toggle('bearing-center',offset >= -22.5 && offset < 22.5);
+    if (engraved || compass.dataset?.scale === 'polished') tick.classList.toggle('bearing-center',offset >= -22.5 && offset < 22.5);
     tick.style.left = `${50 + offset / 2}%`;
   });
 }

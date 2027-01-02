@@ -1,5 +1,20 @@
 # Oblivion Duo changelog
 
+## [0.5](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.5)
+
+Android ARM64 · version code 72 · 2027-01-02
+
+- **Crowded areas and combat.** Repeated checks for missing loose asset folders now use a short cache. The game spends less time looking for footsteps and impact sounds before reading them from its archives. Graphics settings and NPC behaviour stay unchanged.
+- **Rendering and CPU.** The Direct3D bridge reuses common object lookups. The runtime reduces overhead on frequent engine calls and small memory copies.
+- **Journal.** Dark Brotherhood moves its four sections to a burgundy bottom bar with new icons. Moonstone and Codex free up space for items and spells. Alchemy groups its circular controls more closely. Arcane Glass adds highlights and translucent panels.
+- **Performance logs.** Enable **Graphics → Log frame times (DuoPerf)** before playing. The latest game session now records FPS, frame intervals, main thread CPU time and skipped directory checks in `port/log.txt`. Copy the log before launching the game again.
+
+On Retroid Pocket Duo, replaying 878 file lookups took 0.31 seconds versus 1.75 seconds previously (median of three runs). The in-game FPS change still needs a matched gameplay comparison.
+
+**Installation** — Install the APK over the previous Oblivion Duo build. You need your own PC game files for Oblivion 1.2.0.416. The Steam edition is the verified target.
+
+**Known issues** — The live local map can briefly stutter during terrain updates. Some devices report a native error on exit.
+
 ## [0.4.5](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.4.5) · 2027-01-02
 
 Android ARM64, version code 71. Includes the 0.4.3 and 0.4.4 device builds and the revised theme collection.

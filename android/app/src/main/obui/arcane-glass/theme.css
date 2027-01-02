@@ -9,7 +9,7 @@
   --ink: #533E2D;
   --heading: #8F4137;
   --value: #533E2D;
-  --muted: #957B58;
+  --muted: #7E674B;
   --accent: #8F4137;
   --edge: #B49B77;
   --rule: #B49B77;
@@ -32,23 +32,104 @@
   --quest-local: #78C79C;
 }
 
-:root[data-obui="glass"] #game-hud:not([hidden]) {
-  border-radius:3vw;
-  background:linear-gradient(#fffef8b0,#efdebfa6 48%,#ddc398b3),var(--paper-image) center/cover,#efdcbc;
-  box-shadow:inset 0 0 0 2px #fff9,inset 0 0 14px #b49b7766;
+/* A clear, warm lens over parchment. Paint reflections under the lettering.
+   The sheet supplies the grain, so the rows don't need a blur or an image. */
+:root[data-obui="glass"] {
+  --radius:clamp(7px,1.55vw,16px);
+  --light-band:linear-gradient(112deg,transparent 7%,#ffffffe0 7.3%,#ffffff3b 8.6%,
+    #ffffff13 15%,transparent 15.4% 68%,#fff5 68.5%,#fff1 77%,transparent 77.3%);
+  --lens:linear-gradient(180deg,#ffffffed,#ffffffe0 3%,#fffef7a6 10%,#ffffff4d 41%,
+    #ffffff0f 49%,#b8843e0c 54%,#b9864328 90%,#fff4cd99 98%,#fffbe0cf);
+  --panel:var(--light-band),var(--lens),#fff6dda6;
+  --lit-panel:var(--light-band),var(--lens),#ffe499e6;
+  --rim:inset 0 1px 0 white,inset 1px 0 0 #ffffffe0,inset -1px 0 0 #fffc,
+    inset 0 -2px 2px #fff5d5bf,inset 0 -4px 5px #905c2026,
+    0 1px 0 #fff8e6bf,0 2px 3px #71491c35;
+  --glass-edge:#ad9064;
+  --glass-gold:#bd8a30;
+  --swatch:linear-gradient(180deg,#ffffffa6 0%,#ffffff4a 21%,#ffffff0d 44%,#43200816 64%,#321d1330 91%,#fff4);
+  --inlay:inset 0 1px 2px #623c2059,0 1px 1px #fff9eeeb;
+  --lit-rim:inset 0 0 0 1px var(--focus),inset 0 2px 1px #fff,
+    inset 0 -3px 4px #dcb45038,0 0 4px #dfaf5380;
 }
-[data-obui="glass"] #game-hud .compass { border-radius:2.1vw; }
-[data-obui="glass"] #game-hud .compass-marker,[data-obui="glass"] #game-hud #compass-ticks .minor { display:none; }
-[data-obui="glass"] #game-hud #compass-ticks { inset:0 6%; mask:none; overflow:visible; }
-[data-obui="glass"] #game-hud #compass-ticks span { color:#74583f; }
-[data-obui="glass"] .meter,[data-obui="glass"] .meter-fill,[data-obui="glass"] #game-hud #hud-effects:not([hidden]) { border-radius:99px; }
-[data-obui="glass"] #game-hud .vital,[data-obui="glass"] #game-hud .paired-gear .item {
-  border-radius:2.2vw; box-shadow:inset 0 1px 2px #fffc,inset 0 -2px 3px #8e6e4733;
+:root[data-obui="glass"] body {
+  background:radial-gradient(ellipse at 42% 0%,#fff4d49c,transparent 70%),
+    linear-gradient(#bd945b52,#a7763373),var(--paper-image) center / cover,var(--paper);
+}
+:root[data-obui="glass"] :is(#game-hud,#duo-journal):not([hidden]) {
+  border-radius:clamp(12px,3vw,34px); border:1px solid var(--glass-edge);
+  background:linear-gradient(122deg,#fff7 0%,#fff2 23%,transparent 23.2% 72%,#ffffff3d 72.2%,transparent 95%),
+    linear-gradient(175deg,#ffffff8f,#fff6e05c 46%,#d1a96b35 96%,#fff7dd87);
+  background-blend-mode:normal;
+  box-shadow:inset 0 2px 1px #fffdf6,inset 2px 0 1px #ffffffbf,inset -2px 0 1px #fff9,
+    inset 0 -2px 1px #fff7dc,inset 0 0 0 4px #a887533d,inset 0 0 12px #fff5ce,
+    0 2px 4px #8f622a4d;
+}
+:root[data-obui="glass"] #duo-journal:not([hidden]) { padding:1.75dvh 1.65vw; gap:.7dvh; }
+:root[data-obui="glass"] #game-hud :is(.vital,.paired-gear .item,.gear-clasp,#hud-effects:not([hidden])),
+:root[data-obui="glass"] :is(#game-hud,#duo-journal) > #compass,
+:root[data-obui="glass"] #duo-journal #journal-cheats,
+:root[data-obui="glass"] #duo-journal :is(.journal-resources > span,.journal-pages button,.journal-detail,.journal-drop) {
+  border:1px solid var(--glass-edge); background:var(--panel); box-shadow:var(--rim);
+  text-shadow:0 1px 0 #fff9;
+}
+[data-obui="glass"] #game-hud :is(.vital,.compass,.paired-gear .item) { border-radius:clamp(9px,2.3vw,22px); }
+[data-obui="glass"] :is(#game-hud,#duo-journal) #compass-ticks { inset:0 6%; mask:none; overflow:visible; }
+[data-obui="glass"] #compass .compass-marker,[data-obui="glass"] #compass-ticks .minor { display:none; }
+[data-obui="glass"] #game-hud #compass-ticks span { color:#74583f; font-size:clamp(14px,4.35dvh,28px); }
+[data-obui="glass"] #game-hud #compass-ticks .bearing-center { color:var(--ink); font-size:clamp(20px,6.35dvh,40px); }
+[data-obui="glass"] #duo-journal > #compass { border-radius:var(--radius); }
+[data-obui="glass"] #duo-journal #compass-ticks span.bearing-center { color:var(--ink); font-weight:700; }
+[data-obui="glass"] #compass .compass-goal { bottom:3%; z-index:1; width:clamp(10px,2.55dvh,18px); }
+[data-obui="glass"] #game-hud #hud-effects:not([hidden]) { border-radius:99px; }
+[data-obui="glass"] #game-hud #hud-effects :is(span,output) { color:#386484; }
+[data-obui="glass"] #game-hud .meter {
+  border-radius:99px; background:#ad977a99; box-shadow:var(--inlay);
+  height:clamp(7px,3.8dvh,23px); flex-shrink:0;
+}
+[data-obui="glass"] #game-hud .meter::after { display:none; }
+[data-obui="glass"] #game-hud .meter-fill, [data-obui="glass"] .charge-track > span {
+  border-radius:inherit; background:var(--swatch),var(--meter-color,var(--charge));
+  box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 2px #49230144;
 }
 [data-obui="glass"] #game-hud .gear-clasp {
   transform:translate(-50%,-50%); width:min(7.5vw,10dvh); border-radius:25%;
-  border-color:var(--edge); background:var(--panel);
 }
 [data-obui="glass"] .gear-clasp::after { inset:26%; transform:rotate(45deg); border-color:#997e5a; }
 [data-obui="glass"] .journal-arcane-icon { color:var(--accent); }
+[data-obui="glass"] #duo-journal .journal-resources > span::after {
+  border-radius:99px; box-shadow:var(--inlay);
+  background:var(--swatch),linear-gradient(to right,var(--meter-color) var(--resource-fill,0%),#ad977a88 var(--resource-fill,0%));
+}
 [data-obui="glass"] #duo-journal .journal-sections button { color:var(--ink); }
+[data-obui="glass"] #duo-journal .journal-sections button::after {
+  background:var(--panel); background-blend-mode:normal; box-shadow:inset 0 2px 2px #fff;
+}
+[data-obui="glass"] #duo-journal .journal-sections button[aria-current="true"]::after { background:var(--lit-panel); }
+[data-obui="glass"] #duo-journal .journal-sheet {
+  padding:0 1.15vw .95dvh; border:1px solid var(--glass-edge); border-radius:var(--radius);
+  background:linear-gradient(170deg,#fffef7a3 0%,#fff7de50 65%,#cda76d2b);
+  background-blend-mode:normal; box-shadow:var(--rim);
+}
+:root[data-obui="glass"] #duo-journal .journal-row {
+  border:1px solid #bc9e6f99; border-radius:var(--radius); margin-bottom:3px;
+  background:var(--panel); box-shadow:var(--rim); color:var(--ink);
+  text-shadow:0 1px 0 #fff8;
+}
+:root[data-obui="glass"] #duo-journal .journal-row:is(.focused,:focus-visible,.inspected,:active),
+:root[data-obui="glass"] #duo-journal .journal-pages button[aria-current="true"] {
+  border-color:var(--glass-gold); background:var(--lit-panel); box-shadow:var(--lit-rim);
+}
+[data-obui="glass"] #duo-journal .journal-row:is(.focused,:focus-visible)::after {
+  border:1px solid #fff9db; background:none; box-shadow:none; border-radius:calc(var(--radius) - 2px);
+}
+[data-obui="glass"] #duo-journal .journal-columns span { color:#755c40; }
+[data-obui="glass"] #duo-journal .journal-row .journal-charge { color:#704492; }
+[data-obui="glass"] #duo-journal .journal-row .journal-stolen { color:#9c312b; }
+[data-obui="glass"] .collection-actions .collection-hint b {
+  border-color:var(--glass-edge); background:var(--panel); box-shadow:var(--rim); color:var(--ink);
+}
+@media (max-height:370px) {
+  [data-obui="glass"] #game-hud .vital-label { margin-bottom:.65dvh; font-size:clamp(12px,4.25dvh,16px); }
+  [data-obui="glass"] #game-hud .meter { height:clamp(6px,3dvh,11px); }
+}

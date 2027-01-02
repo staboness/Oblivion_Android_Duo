@@ -485,6 +485,7 @@ int main(int argc, char **argv) {
     int emulator_input = 0;
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
     const char *duo_version = "";
+    int measure_frames = 0;
     oblivion_order_reset();
 #endif
 #ifdef __ANDROID__
@@ -497,10 +498,7 @@ int main(int argc, char **argv) {
             duo_version = argv[++i];
         else if (!strcmp(argv[i], "--duo-plugin") && i + 1 < argc)
             oblivion_order_add(argv[++i]);
-        else if (!strcmp(argv[i], "--duo-frame-stats")) {
-            extern void oblivion_enable_frame_stats(void);
-            oblivion_enable_frame_stats();
-        }
+        else if (!strcmp(argv[i], "--duo-frame-stats")) measure_frames = 1;
 #endif
     }
     /* With the launcher (argv[1] = the game folder) logs and settings live
@@ -531,6 +529,10 @@ int main(int argc, char **argv) {
         }
         argc = 1;  /* consumed */
     }
+#ifdef GAME_OBLIVION
+    extern void oblivion_set_frame_stats(int enabled);
+    oblivion_set_frame_stats(measure_frames);
+#endif
 #endif
     if (argc > 1) snprintf(g_game_dir, sizeof g_game_dir, "%s", argv[1]);
     if (argc > 2) snprintf(g_save_dir, sizeof g_save_dir, "%s", argv[2]);
