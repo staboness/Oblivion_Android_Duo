@@ -1,4 +1,5 @@
 #include "d3d9_shader.h"
+#include "../dxvk/duo_dxvk_perf.h"
 
 #include "d3d9_device.h"
 #include "d3d9_util.h"
@@ -92,7 +93,10 @@ namespace dxvk {
     const D3D9ConstantLayout& constantLayout = ShaderStage == VK_SHADER_STAGE_VERTEX_BIT
       ? pDevice->GetVertexConstantLayout()
       : pDevice->GetPixelConstantLayout();
-    m_shaders      = pModule->compile(*pDxsoModuleInfo, name, AnalysisInfo, constantLayout);
+    {
+      perf::Timer duration{DUO_spirv_compile};
+      m_shaders = pModule->compile(*pDxsoModuleInfo, name, AnalysisInfo, constantLayout);
+    }
     m_isgn         = pModule->isgn();
     m_usedSamplers = pModule->usedSamplers();
 

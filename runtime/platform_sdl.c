@@ -2,6 +2,7 @@
  * The same code runs on desktop Linux and on Android. */
 #include "game.h"
 #include "rt.h"
+#include "oblivion_perf.h"
 #include <stdatomic.h>
 #include <SDL2/SDL.h>
 #ifndef __ANDROID__
@@ -295,6 +296,7 @@ void platform_present_hook(void) {
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) {
             LOG("quit requested");
+            duo_perf_stop();
             fflush(NULL);
             exit(0);
         }

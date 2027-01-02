@@ -3,12 +3,17 @@
  * player's log.txt shows where the time goes. save/noprof.txt turns it off. */
 #define _GNU_SOURCE
 #include "rt.h"
+#include "oblivion_perf.h"
 #include <dlfcn.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
+#include <errno.h>
+#ifdef __ANDROID__
+#include <sys/syscall.h>
+#endif
 #include <ucontext.h>
 #include <unistd.h>
 #include <dirent.h>
@@ -31,7 +36,17 @@ static void on_prof(int sig, siginfo_t *si, void *uc_) {
     uintptr_t pc = 0;
 #endif
     uint32_t i = __atomic_fetch_add(&g_samp_n, 1, __ATOMIC_RELAXED);
-    g_samp[i & (PROF_N - 1)] = pc;
+#if defined(__ANDROID__) && defined(GAME_OBLIVION) && defined(__aarch64__)
+    // Pack the sampled logical CPU into the unused high byte of a user PC.
+    if (duo_enabled()) {
+        int saved = errno;
+        unsigned core;
+        if (!syscall(__NR_getcpu, &core, NULL, NULL) && core < 254)
+            pc |= (uintptr_t)(core + 1) << 56;
+        errno = saved;
+    }
+#endif
+    __atomic_store_n(&g_samp[i & (PROF_N - 1)], pc, __ATOMIC_RELEASE);
 }
 
 void prof_start(void) {
@@ -47,9 +62,10 @@ void prof_start(void) {
     sa.sa_flags = SA_SIGINFO | SA_RESTART;
     sigemptyset(&sa.sa_mask);
     sigaction(SIGPROF, &sa, NULL);
-    struct itimerval it = {{0, 1000}, {0, 1000}};
+    int period = duo_enabled() ? 4000 : 1000;
+    struct itimerval it = {{0, period}, {0, period}};
     setitimer(ITIMER_PROF, &it, NULL);
-    g_prof_on = 1;
+    __atomic_store_n(&g_prof_on, 1, __ATOMIC_RELEASE);
     LOG("profiler on (save/noprof.txt turns it off)");
 }
 
@@ -60,10 +76,31 @@ static int bin_cmp(const void *a, const void *b) {
     return x < y ? 1 : x > y ? -1 : 0;
 }
 
+// A separate consumer for detailed mode. The hot signal handler never
+// allocates or resolves symbols. A still-in-flight slot is retried later.
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+unsigned duo_sample_pcs(uintptr_t *dst, unsigned capacity, unsigned *dropped) {
+    static uint32_t first;
+    if (!__atomic_load_n(&g_prof_on, __ATOMIC_ACQUIRE)) return 0;
+    uint32_t end = __atomic_load_n(&g_samp_n, __ATOMIC_ACQUIRE);
+    if (end-first > capacity) {
+        *dropped += end-first-capacity;
+        first = end-capacity;
+    }
+    unsigned n = 0;
+    for (; first != end; ++first) {
+        uintptr_t pc = __atomic_exchange_n(&g_samp[first & (PROF_N-1)], 0, __ATOMIC_ACQ_REL);
+        if (!pc) break;
+        dst[n++] = pc;
+    }
+    return n;
+}
+#endif
+
 /* Called from the watchdog thread: top functions since the last report. */
 void prof_report(void) {
-    if (!g_prof_on) return;
-    uint32_t end = g_samp_n, start = g_samp_done;
+    if (!__atomic_load_n(&g_prof_on, __ATOMIC_ACQUIRE)) return;
+    uint32_t end = __atomic_load_n(&g_samp_n, __ATOMIC_ACQUIRE), start = g_samp_done;
     if (end - start > PROF_N) start = end - PROF_N;
     g_samp_done = end;
     uint32_t total = end - start;
@@ -72,7 +109,10 @@ void prof_report(void) {
     Bin *bins = calloc(NB, sizeof *bins);
     if (!bins) return;
     for (uint32_t k = start; k != end; k++) {
-        uintptr_t pc = g_samp[k & (PROF_N - 1)];
+        uintptr_t pc = __atomic_load_n(&g_samp[k & (PROF_N - 1)], __ATOMIC_ACQUIRE);
+#if defined(__ANDROID__) && defined(__aarch64__)
+        pc &= 0x00ffffffffffffffull;
+#endif
         Dl_info di;
         uintptr_t key = 0;
         const char *name = "?";

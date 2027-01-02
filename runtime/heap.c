@@ -7,6 +7,7 @@
  *   +8 payload (16-byte aligned); free blocks store next/prev links here
  */
 #include "rt.h"
+#include "oblivion_perf.h"
 #include <string.h>
 #include <sys/mman.h>
 
@@ -55,11 +56,18 @@ static void set_block(uint32_t b, uint32_t size, int used) {
     if (nx < g_top) M32(nx) = size;
 }
 
+static inline void lock_guest_heap(void) {
+    static __thread unsigned sequence;
+    uint64_t start = duo_lock_start(&sequence);
+    pthread_mutex_lock(&g_heap_lock);
+    duo_elapsed(DUO_heap_lock_sample_128, start);
+}
+
 uint32_t gmalloc(uint32_t n) {
     uint32_t need = (n + HDR + 15) & ~15u;
     if (need < MINBLK) need = MINBLK;
     if (n > 0x7FFFFFFF) return 0;
-    pthread_mutex_lock(&g_heap_lock);
+    lock_guest_heap();
     for (int k = bin_of(need); k < NBINS; k++) {
         for (uint32_t b = g_bins[k]; b; b = NEXTF(b)) {
             uint32_t sz = BSIZE(b);
@@ -76,11 +84,13 @@ uint32_t gmalloc(uint32_t n) {
                 set_block(b, sz, 1);
             }
             pthread_mutex_unlock(&g_heap_lock);
+            duo_value(DUO_guest_alloc_bytes, sz - need >= MINBLK ? need : sz);
             return b + HDR;
         }
     }
     if (g_top + need > GUEST_HEAP_END) {
         pthread_mutex_unlock(&g_heap_lock);
+        duo_value(DUO_guest_alloc_fail_bytes, n);
         LOG("guest heap exhausted (%u bytes requested)", n);
         return 0;
     }
@@ -90,13 +100,14 @@ uint32_t gmalloc(uint32_t n) {
     set_block(b, need, 1);
     g_last_block = b;
     pthread_mutex_unlock(&g_heap_lock);
+    duo_value(DUO_guest_alloc_bytes, need);
     return b + HDR;
 }
 
 void gfree(uint32_t p) {
     if (!p) return;
     if (p < GUEST_HEAP_BASE + HDR || p >= GUEST_HEAP_END) return; /* not ours (e.g. VirtualAlloc'd CRT heap segment) */
-    pthread_mutex_lock(&g_heap_lock);
+    lock_guest_heap();
     uint32_t b = p - HDR;
     if (!BUSED(b)) {
         pthread_mutex_unlock(&g_heap_lock);
@@ -104,6 +115,7 @@ void gfree(uint32_t p) {
         return;
     }
     uint32_t sz = BSIZE(b);
+    duo_value(DUO_guest_free_bytes, sz);
     /* merge with next */
     uint32_t nx = b + sz;
     if (nx < g_top && !BUSED(nx)) {

@@ -48,6 +48,7 @@ final class GameLaunch {
         Intent intent = new Intent(context, OblivionActivity.class);
         intent.putExtra("game", folder);
         intent.putExtra(GameText.LANGUAGE, prefs.getInt(GameText.LANGUAGE, 0));
+        intent.putExtra(LauncherSettings.FRAME_LIMIT, prefs.getInt(LauncherSettings.FRAME_LIMIT, 0));
         intent.putExtra(FpsOverlay.ENABLED, prefs.getBoolean(FpsOverlay.ENABLED, true));
         intent.putExtra(OblivionActivity.EXTRA_FRAME_STATS, prefs.getBoolean(OblivionActivity.EXTRA_FRAME_STATS, false));
         // A stale emulator preference must not take over a physical controller.

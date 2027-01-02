@@ -3,6 +3,7 @@
 #include "../util/util_time.h"
 
 #include "dxvk_compute.h"
+#include "duo_dxvk_perf.h"
 #include "dxvk_device.h"
 #include "dxvk_pipemanager.h"
 #include "dxvk_spec_const.h"
@@ -124,6 +125,7 @@ namespace dxvk {
       t0 = dxvk::high_resolution_clock::now();
     
     VkPipeline pipeline = VK_NULL_HANDLE;
+    perf::Timer duration{DUO_compute_pipeline};
     if (m_vkd->vkCreateComputePipelines(m_vkd->device(),
           m_pipeMgr->m_cache->handle(), 1, &info, nullptr, &pipeline) != VK_SUCCESS) {
       Logger::err("DxvkComputePipeline: Failed to compile pipeline");

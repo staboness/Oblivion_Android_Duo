@@ -70,6 +70,9 @@ public class OblivionActivity extends SDLActivity {
     protected String[] getArguments() {
         String game = getIntent().getStringExtra("game");
         if (game == null) return new String[0];
+        // DXVK reads this when the presenter is created. Reset a previous cap on Off.
+        int limit = LauncherSettings.frameLimit(getIntent().getIntExtra(LauncherSettings.FRAME_LIMIT, 0));
+        nativeSetenv("DXVK_FRAME_RATE", Integer.toString(limit));
         DriverRuntime.configure(this);
         String saves = getIntent().getStringExtra(EXTRA_SAVES_DIR);
         if (saves == null) saves = OblivionSaves.directory().getPath();

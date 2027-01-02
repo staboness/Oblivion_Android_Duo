@@ -11,8 +11,7 @@ void shadow_forget(void *obj);
 #include "meshopt_hook.h"
 #include <atomic>
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
-#include "oblivion_asset_dirs.h"
-#include "oblivion_frame_stats.h"
+#include "oblivion_perf.h"
 #include <jni.h>
 #include <android/log.h>
 #include <chrono>
@@ -21,49 +20,14 @@ namespace {
 // Only count the game's primary device. The native HUD swap chain, WebView
 // and Android overlays present independently and must not inflate the result.
 std::atomic<uint64_t> game_presents{0};
-bool measure_frames;
 uint64_t time_us() {
     using namespace std::chrono;
     return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
-}
-uint64_t thread_cpu_us() {
-    timespec ts{};
-    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts)) return 0;
-    return uint64_t(ts.tv_sec) * 1000000 + ts.tv_nsec / 1000;
-}
-void record_frame(uint64_t before_present, uint64_t duo_time) {
-    static oblivion_perf::Window window;
-    static uint64_t cpu_start;
-    static unsigned hits_start;
-    oblivion_perf::Report r;
-    uint64_t now = time_us();
-    bool ready = window.add(now, now - before_present, duo_time, r);
-    // Sample thread CPU only at window boundaries, including a restart
-    // after a long pause. Present and Duo times are wall time, not additive.
-    if (window.count) return;
-    uint64_t cpu = thread_cpu_us();
-    unsigned hits = oblivion_asset_dirs_hits();
-    if (ready) {
-        double cpu_ms = cpu_start && cpu >= cpu_start ? (cpu - cpu_start) / (1000. * r.frames) : -1.;
-        char line[320];
-        snprintf(line, sizeof line,
-                "frames=%u fps=%.1f p50_ms=%.2f p95_ms=%.2f p99_ms=%.2f present_avg_ms=%.2f duo_avg_ms=%.2f main_cpu_avg_ms=%.2f dir_skips=%u",
-                r.frames, r.fps, r.median, r.p95, r.p99, r.present, r.duo, cpu_ms, hits - hits_start);
-        __android_log_write(ANDROID_LOG_INFO, "DuoPerf", line);
-        // logcat can roll over before the user connects the device.
-        fprintf(stderr, "DuoPerf: %s\n", line);
-    }
-    cpu_start = cpu;
-    hits_start = hits;
 }
 }
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_tj_oblivion_FpsOverlay_presentedFrames(JNIEnv *, jclass) {
     return static_cast<jlong>(game_presents.load(std::memory_order_relaxed));
-}
-extern "C" void oblivion_set_frame_stats(int enabled) {
-    measure_frames = enabled != 0;
-    LOG("DuoPerf: %s", measure_frames ? "enabled" : "disabled");
 }
 #endif
 void mo_forget(void *obj);
@@ -533,7 +497,7 @@ void B_IDirect3DDevice9_Present(CPU *c) {
     extern void touch_draw(IDirect3DDevice9 *d);
     touch_draw(d);
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
-    const bool sample = measure_frames && c->fs_base == GUEST_TEB_BASE;
+    const bool sample = duo_enabled() && c->fs_base == GUEST_TEB_BASE;
     const uint64_t start = sample ? time_us() : 0;
     if (c->fs_base == GUEST_TEB_BASE) {
         extern void oblivion_hud_frame(CPU *);
@@ -550,7 +514,10 @@ void B_IDirect3DDevice9_Present(CPU *c) {
     HRESULT hr = d->Present((const RECT *)GPTR(ARG(1)), dst, nullptr, (const RGNDATA *)GPTR(ARG(4)));
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
     if (hr == D3D_OK) game_presents.fetch_add(1, std::memory_order_relaxed);
-    if (sample && SUCCEEDED(hr)) record_frame(before_present, duo_time);
+    if (sample && SUCCEEDED(hr)) {
+        const uint64_t end = time_us();
+        duo_frame(end, end - before_present, duo_time, before_present - start - duo_time);
+    }
 #endif
     platform_present_hook();
     bisect_present();

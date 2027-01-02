@@ -4,9 +4,9 @@
 
 The original Android port is by [Toby Tomkinson (ttom795)](https://github.com/ttom795). [staboness](https://github.com/staboness) developed the dual-screen support and interface for this independent fork.
 
-## [Download 0.5 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.5)
+## [Download 0.5.3 for Android ARM64](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.5.3)
 
-Download [Oblivion-Duo-0.5.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.5/Oblivion-Duo-0.5.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
+Download [Oblivion-Duo-0.5.3.apk](https://github.com/staboness/Oblivion_Android_Duo/releases/download/0.5.3/Oblivion-Duo-0.5.3.apk). You need your own PC installation of **Oblivion 1.2.0.416**. The Steam edition is the verified target. Read [setup](#set-up-the-game) before launching.
 
 Already using the public build? Install the new APK over it to keep your preferences.
 
@@ -19,11 +19,11 @@ The public **Oblivion Duo** app (`com.staboness.oblivionduo`) installs alongside
 - **Journal and HUD.** Track health, magicka, fatigue, timed benefits and enchantment charge. Inspect items with a long press, use **Drop item** where available, and explore local and world maps with touch controls. The selected theme controls focus highlights in Character, Magic, Inventory and quest lists.
 - **Files and themes.** Reorder active plugins, check dependencies, select an extra OBUI folder and choose Automatic or one of seven interface languages.
 
-### What's new in 0.5
+### What's new in 0.5.3
 
-- The game skips repeated searches for missing asset folders during combat and reduces CPU overhead in rendering and memory copies. Your graphics settings stay the same.
-- Dark Brotherhood has bottom navigation. Moonstone, Codex and Alchemy leave more room for journal entries. Arcane Glass has brighter highlights and translucent panels.
-- **Graphics → Log frame times (DuoPerf)** now saves performance reports in the game folder under `port/log.txt`.
+- **Display → Frame limit** lets you cap the game at **30, 40, 45 or 60 FPS**. The default is **Off**. Your choice is saved and takes effect on the next launch in both single-screen and dual-screen modes. VSync and the FPS counter remain separate settings.
+- **Dual screen** keeps the game's breath meter on the upper display when you dive.
+- **Graphics → Log frame times (DuoPerf)** saves a detailed file for each session, including the selected frame limit.
 
 **Known issue.** The live local map can briefly disappear and stutter while terrain refreshes.
 
@@ -152,7 +152,9 @@ cc -std=gnu11 -DGAME_OBLIVION -D__ANDROID__ -Iruntime -ffunction-sections -O1 -W
   -o /tmp/duo-pads && /tmp/duo-pads
 ```
 
-**Graphics → Log frame times (DuoPerf)** is off by default. Enable it before launch. Read `port/log.txt` in the game folder before the next game launch or use `adb logcat -s DuoPerf:I` during play. Every ten seconds the report shows FPS, median, p95 and p99 frame intervals, average wall time inside Present and the Duo hook, main thread CPU time per frame and skipped directory checks. The time measurements overlap. GPU execution and WebView time need separate profiling. Pauses above three seconds reset the measurement window.
+**Graphics → Log frame times (DuoPerf)** is off by default. When enabled, each session creates a `port/duoperf-*.jsonl` file in the game folder. The first line includes `frame_limit` in FPS (0 means Off). The file includes frame times, CPU samples, rendering and audio counters, and scene changes. Available device sensors vary. The latest summary also appears in `port/log.txt`. Review the files for personal information before sharing.
+
+For a performance comparison, leave the frame limit off and keep the same camera angle, driver, resolution and VSync setting. A cap can reduce frame rate swings in lighter scenes. A scene running at 24 FPS will still run below a 30 FPS cap.
 
 ## Build from source
 

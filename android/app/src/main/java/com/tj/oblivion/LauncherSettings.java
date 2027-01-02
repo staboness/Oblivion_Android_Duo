@@ -16,6 +16,21 @@ import java.util.Map;
 final class LauncherSettings {
     private LauncherSettings() {}
 
+    static final String FRAME_LIMIT = "frame_limit";
+    // The launcher stores spinner positions. Keep the order stable across upgrades.
+    private static final int[] FRAME_LIMITS = {0, 30, 40, 45, 60};
+
+    static String[] frameLimitNames() {
+        String[] names = new String[FRAME_LIMITS.length];
+        names[0] = "Off";
+        for (int i = 1; i < names.length; ++i) names[i] = FRAME_LIMITS[i] + " FPS";
+        return names;
+    }
+
+    static int frameLimit(int index) {
+        return index >= 0 && index < FRAME_LIMITS.length ? FRAME_LIMITS[index] : 0;
+    }
+
     private static final int[] MODE_HEIGHTS = {1080, 900, 720, 648, 576, 540, 480, 432, 360, 288, 270, 216, 180, 144, 108};
 
     // Aspect ratio of the picture. Very wide phones (20:9 and up) show the game

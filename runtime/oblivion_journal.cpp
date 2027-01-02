@@ -1,5 +1,6 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_ui.h"
+#include "oblivion_perf.h"
 #include "oblivion_journal_policy.h"
 #include "oblivion_pad_profile.h"
 #include "oblivion_cheats.h"
@@ -930,10 +931,13 @@ Java_com_tj_oblivion_DuoJournal_read(JNIEnv *env, jclass, jlongArray version, jl
     std::lock_guard<std::mutex> lock(shared);
     if (previous == published_revision || published.empty()) return nullptr;
     const auto &packet = incremental && published_motion.usable(previous) ? published_motion.delta : published;
+    auto transfer = duo_start();
     auto bytes = env->NewByteArray(packet.size());
     if (!bytes) return nullptr;
     env->SetByteArrayRegion(bytes, 0, packet.size(), reinterpret_cast<const jbyte *>(packet.data()));
     env->SetLongArrayRegion(version, 0, 1, &published_revision);
+    duo_elapsed(DUO_journal_copy, transfer);
+    duo_value(DUO_journal_bytes, packet.size());
     return bytes;
 }
 #endif

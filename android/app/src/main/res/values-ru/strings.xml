@@ -70,6 +70,7 @@
     <string name="launcher_automatic">Автоматически</string>
     <string name="launcher_aspect">Соотношение сторон</string>
     <string name="launcher_resolution">Разрешение</string>
+    <string name="launcher_frame_limit">Лимит FPS</string>
     <string name="launcher_fps">Показывать FPS в игре</string>
     <string name="launcher_sync">Вертикальная синхронизация</string>
     <string name="launcher_skip">Пропускать заставки</string>

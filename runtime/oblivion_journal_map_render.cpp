@@ -1,4 +1,5 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
+#include "oblivion_perf.h"
 #include "oblivion_journal_render_device.h"
 #include "oblivion_journal_map.h"
 #include <SDL2/SDL.h>
@@ -330,8 +331,11 @@ Java_com_tj_oblivion_DuoJournal_readLocalMap(JNIEnv *env, jclass, jint revision)
         image = local_image;
     }
     if (!image) return nullptr;
+    auto transfer = duo_start();
     auto pixels = env->NewIntArray(image->size());
     if (pixels) env->SetIntArrayRegion(pixels, 0, image->size(), image->data());
+    duo_elapsed(DUO_map_copy, transfer);
+    if (pixels) duo_value(DUO_map_bytes, image->size() * sizeof(jint));
     return pixels;
 }
 

@@ -70,6 +70,7 @@
     <string name="launcher_automatic">Automático</string>
     <string name="launcher_aspect">Relación de aspecto</string>
     <string name="launcher_resolution">Resolución</string>
+    <string name="launcher_frame_limit">Límite de FPS</string>
     <string name="launcher_fps">Mostrar FPS en el juego</string>
     <string name="launcher_sync">Sincronización vertical</string>
     <string name="launcher_skip">Omitir vídeos de inicio</string>

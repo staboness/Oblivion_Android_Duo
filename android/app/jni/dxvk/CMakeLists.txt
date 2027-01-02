@@ -122,6 +122,7 @@ add_library(dxvk_d3d9 SHARED
     src/wsi/sdl2/wsi_window_sdl2.cpp
     src/wsi/sdl2/wsi_native_surface.cpp)
 target_include_directories(dxvk_d3d9 PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../../runtime
     generated include include/native include/native/windows include/native/directx
     src/util src/dxvk src/d3d9 src/dxso src/wsi src/spirv src/vulkan ../sdlinc)
 target_include_directories(dxvk_d3d9 PUBLIC include/native/directx include/native/windows include/native)

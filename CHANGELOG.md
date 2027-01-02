@@ -1,5 +1,18 @@
 # Oblivion Duo changelog
 
+## [0.5.3](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.5.3)
+
+Android ARM64 · version code 75 · 2027-01-02
+
+Choose **Display → Frame limit** in the launcher to cap the game at **30, 40, 45 or 60 FPS**. The selection is saved and applies on the next game launch. Leave it **Off** (the default) for the previous behavior. VSync and the FPS counter work independently of this setting.
+
+- The frame limit works through DXVK in single-screen and both dual-screen modes. It can reduce swings when the game runs faster than the target. It cannot raise FPS in demanding scenes.
+- The upper screen keeps the native breath meter when swimming underwater in Duo mode.
+- Optional **Graphics → Log frame times (DuoPerf)** now writes a separate `port/duoperf-*.jsonl` for each session with frame times, CPU samples, rendering counters, scene changes and the selected frame limit. Sensor availability depends on the device.
+- A native copy path handles common vertex attributes. Crowded areas can still run at low frame rates.
+
+**Installation** — Download `Oblivion-Duo-0.5.3.apk` and install over an existing Oblivion Duo release to retain its settings. Android ARM64 only. Supply your own PC game files for Oblivion 1.2.0.416. The Steam edition is the verified target.
+
 ## [0.5](https://github.com/staboness/Oblivion_Android_Duo/releases/tag/0.5)
 
 Android ARM64 · version code 72 · 2027-01-02

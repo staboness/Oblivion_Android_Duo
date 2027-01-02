@@ -9,6 +9,7 @@ namespace oblivion_perf {
 struct Report {
     unsigned frames = 0;
     double fps = 0, median = 0, p95 = 0, p99 = 0, present = 0, duo = 0;
+    double mean = 0, peak = 0, low1 = 0;
 };
 
 struct Window {
@@ -35,6 +36,12 @@ struct Window {
         auto percentile = [this](unsigned p) { return samples[(count*p+99)/100-1] / 1000.; };
         out = {count, count*1000000. / total, percentile(50), percentile(95), percentile(99),
                 present / (1000.*count), duo / (1000.*count)};
+        out.mean = total / (1000. * count);
+        out.peak = samples[count - 1] / 1000.;
+        const unsigned slow = (count + 99) / 100;
+        uint64_t tail = 0;
+        for (unsigned i = count - slow; i < count; ++i) tail += samples[i];
+        out.low1 = 1000000. * slow / tail;
         total = present = duo = count = 0;
         return true;
     }

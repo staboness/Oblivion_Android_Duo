@@ -1,4 +1,5 @@
 #include "dxvk_cs.h"
+#include "duo_dxvk_perf.h"
 
 namespace dxvk {
   
@@ -122,6 +123,7 @@ namespace dxvk {
   
   
   void DxvkCsThread::synchronize() {
+    perf::Timer duration{DUO_dxvk_sync};
     std::unique_lock<dxvk::mutex> lock(m_mutex);
     
     m_condOnSync.wait(lock, [this] {

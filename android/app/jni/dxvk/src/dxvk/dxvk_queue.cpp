@@ -1,5 +1,6 @@
 #include "dxvk_device.h"
 #include "dxvk_queue.h"
+#include "duo_dxvk_perf.h"
 
 namespace dxvk {
   
@@ -108,6 +109,7 @@ namespace dxvk {
             entry.submit.waitSync,
             entry.submit.wakeSync);
         } else if (entry.present.presenter != nullptr) {
+          perf::Timer duration{DUO_vk_present};
           status = entry.present.presenter->presentImage();
         }
       } else {

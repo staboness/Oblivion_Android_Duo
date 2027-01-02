@@ -44,8 +44,10 @@ if(ANDROID)
   target_link_options(main PRIVATE "-Wl,-Bsymbolic-functions")
   if(NOT LB_STRICT_ORDER)
     set_source_files_properties(${PORT}/runtime/oblivion_copy.c PROPERTIES COMPILE_DEFINITIONS DUO_SHORT_COPY)
-    target_link_options(main PRIVATE "-Wl,--wrap=f_9812C0")
+    set_source_files_properties(${PORT}/runtime/oblivion_vertex.c PROPERTIES COMPILE_DEFINITIONS DUO_VERTEX_STREAM)
+    target_link_options(main PRIVATE "-Wl,--wrap=f_9812C0" "-Wl,--wrap=f_76E610")
   endif()
+  target_link_options(main PRIVATE "-Wl,--wrap=f_6605A0")
   # Apply Duo rendering to the guest's interface passes.
   target_link_options(main PRIVATE "-Wl,--wrap=f_70E0A0" "-Wl,--wrap=f_57F170"
     "-Wl,--wrap=f_403520" "-Wl,--wrap=f_4032D0"

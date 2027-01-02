@@ -1,5 +1,6 @@
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_ui.h"
+#include "oblivion_perf.h"
 #include "oblivion_hud_effects.h"
 #include "oblivion_hud_compass.h"
 #include "oblivion_journal_policy.h"
@@ -52,12 +53,9 @@ constexpr uint32_t kCompassTile = 0x40;
 constexpr uint32_t kTitleMenuId = 0x414;
 constexpr uint32_t kInterfaceReticle = 0x80;
 constexpr uint32_t kConsoleOpen = 0x00B33415;
-// HUDSubtitleMenu (0x3F2) also owns hudsubtitle_notice. Keep it on the
-// primary display for the engine's save, load, quest and item notifications.
-constexpr std::array<uint32_t, 2> kHudMenuIds = {
-    0x3EC, // HUDMainMenu
-    0x415, // BreathMenu
-};
+// Only the persistent HUD is replaced on the lower display. The game owns
+// BreathMenu (0x415) and HUDSubtitleMenu (0x3F2), including their visibility.
+constexpr uint32_t kHudMainMenu = 0x3EC;
 
 using oblivion_hud::Snapshot;
 oblivion_hud::Changes changes;
@@ -191,6 +189,7 @@ void update_hud(CPU *c) {
     Uint32 now = SDL_GetTicks();
     if (now - last_sample < 100) return;
     last_sample = now;
+    auto capture = duo_start();
     Snapshot next;
     bool valid = guest_range(menu, 0x44) && M32(menu) == kHudVtable && read_snapshot(c, menu, next);
     std::lock_guard<std::mutex> lock(snapshot_lock);
@@ -210,6 +209,7 @@ void update_hud(CPU *c) {
         snapshot = std::move(next);
     }
     ready = true;
+    duo_elapsed(DUO_hud_capture, capture);
 }
 } // namespace
 
@@ -233,7 +233,8 @@ extern "C" void __wrap_f_70E0A0(CPU *c) {
     }
 
     constexpr size_t menu_count = 0x41B - first_menu + 1;
-    std::array<uint32_t, kHudMenuIds.size() + menu_count + 4> hidden_nodes;
+    // Main HUD, travel prompt, three reticle/info nodes and cursor.
+    std::array<uint32_t, menu_count + 6> hidden_nodes;
     size_t hidden_count = 0;
     auto hide_tile = [&](uint32_t tile) {
         if (!guest_range(tile, scene_node + 4)) return;
@@ -246,7 +247,7 @@ extern "C" void __wrap_f_70E0A0(CPU *c) {
     };
 
     if (active_scene == scene && oblivion_journal_paused()) {
-        for (uint32_t menu_id : kHudMenuIds) hide_tile(menu_tile(menu_id));
+        hide_tile(menu_tile(kHudMainMenu));
     }
     if (travel) hide_tile(menu_tile(0x3E9));
     bool journal = active_scene == scene && oblivion_journal_hides_ui();
@@ -289,7 +290,9 @@ extern "C" void oblivion_hud_setup_guest(const char *version) {
 
 void oblivion_hud_frame(CPU *c) {
     auto hints = oblivion_menu::frame(c);
+    auto journal_start = duo_start();
     oblivion_journal_frame(c);
+    duo_elapsed(DUO_journal_frame, journal_start);
     if (oblivion_travel_on_lower_screen()) hints = {};
     oblivion_cheats_frame(c);
     bool main = in_main_menu();
@@ -335,6 +338,7 @@ Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray v
     Snapshot copy;
     oblivion_menu::Hints hints;
     ViewRect rect;
+    auto copy_start = duo_start();
     std::array<float, 2> flags{}; // player ready, WebView content changed
     unsigned changed = 0;
     jlong version;
@@ -359,15 +363,19 @@ Java_com_tj_oblivion_OblivionHud_readSnapshot(JNIEnv *env, jclass, jfloatArray v
     env->SetFloatArrayRegion(values, offset, rect.size(), rect.data());
     env->SetFloatArrayRegion(values, offset + rect.size(), copy.reticle.size(), copy.reticle.data());
     env->SetFloatArrayRegion(values, offset + rect.size() + copy.reticle.size(), flags.size(), flags.data());
+    size_t transferred = sizeof(float) * (offset + rect.size() + copy.reticle.size() + flags.size());
     for (size_t i = 0; i < copy.fields.size(); ++i) {
         if (!(changed & (1u << i))) continue;
         const std::string &text = copy.fields[i];
+        transferred += text.size();
         jbyteArray bytes = env->NewByteArray(text.size());
         if (!bytes) return 0;
         env->SetByteArrayRegion(bytes, 0, text.size(), reinterpret_cast<const jbyte *>(text.data()));
         env->SetObjectArrayElement(fields, i, bytes);
         env->DeleteLocalRef(bytes);
     }
+    duo_elapsed(DUO_hud_copy, copy_start);
+    duo_value(DUO_hud_bytes, transferred);
     return version;
 }
 

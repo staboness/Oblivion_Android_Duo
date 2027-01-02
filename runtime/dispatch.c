@@ -2,6 +2,7 @@
 /* Indirect call/jump dispatch, host<->guest call bridging, and traps. */
 #include "rt.h"
 #include "rt_table.h"
+#include "oblivion_perf.h"
 #include <stdatomic.h>
 #include <string.h>
 #include <time.h>
@@ -164,8 +165,10 @@ static void *wd_thread(void *arg) {
                 start = now;
                 start_frames = f;
                 extern void prof_report(void), cpu_report(void);
-                prof_report();
-                cpu_report();
+                if (!duo_enabled()) {
+                    prof_report();
+                    cpu_report();
+                }
             }
             for (int i = 0; i < WD_MAX; i++)
             {

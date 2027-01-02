@@ -297,3 +297,24 @@ Installed over the local 0.4.5 build on Retroid Pocket Duo before publication. T
 - 103. Enable **Graphics → Log frame times**, play the same warmed-up route with the same driver, resolution and journal mode, then keep the DuoPerf lines from `port/log.txt` before restarting. Compare FPS and p95/p99, main thread CPU, Present, Duo and directory skips. Check loose mods, footsteps, combat sounds and dialogue.
 - 118. The earlier 0.4.5 session reported a destroyed mutex in libhwui after the quit request. Keep exit testing separate from combat performance.
 - 131–136. Check the revised journal themes and that upgrading from the public 0.4.5 preserves settings.
+
+## 0.5.1 · DuoPerf
+
+Сборка 73 установлена поверх 0.5. Игру не запускали. Проверку проводит игрок.
+Включить DuoPerf в графике и провести обычную сессию в Market District и за городом, с боем и без.
+Проверить новый port/duoperf-*.jsonl и краткую сводку в port/log.txt. Для оценки влияния записи повторить тот же маршрут с выключенным DuoPerf.
+
+Время в JSONL идёт по монотонным часам в микросекундах. Сводка за 10 секунд считает 1% low по средней длительности самого медленного процента кадров с округлением вверх. Паузы свыше 3 секунд видны в сырых данных отдельно от сводки. Счётчики событий за секунду могут пересекаться. Проверить dropped, writer_cpu и probe. Лимит одного файла 64 МиБ. GPU измеряется по отдельным графическим буферам команд после штатного сигнала fence. Таймеры UI отражают подготовку и отправку в WebView. Состояние боя −1 означает недостаток данных. Значения датчиков −1 и null означают отсутствие доступа. Поле sampled_core отражает выборки процесса, полная загрузка ядра доступна только при чтении /proc/stat. Адреса f_* служат для последующей привязки выборок к функциям движка.
+
+## 0.5.2 (74) · 2027-01-02 · Vertex upload experiment
+
+Built and installed a local update over 0.5.1 on Duo. Left the game closed. Gameplay results pending.
+
+- #26. Only rendering change is the native copy loop for common vertex attributes, with fallback to the original routine. Compare the same Market District view with profiling and graphics options unchanged. In the longer 0.5.1 recording, non-combat windows with at least 1,200 draws per frame averaged 24.0 FPS (41.62 ms wall, 38.34 ms main CPU). Light windows below 400 averaged 72.6 FPS. Draw counts measure scene workload, not NPC counts. Check moving characters and equipment for visual defects. Keep combat and loading spikes separate.
+- #140. The upper display now leaves the native breath meter under game control. Dive and resurface in both Duo modes. Check that the meter clears and the rest of the HUD stays on the lower display.
+
+## 0.5.3 (75) · 2027-01-02 · Frame limit
+
+- #26 and #145. The owner still observed 24 FPS in the crowded scene with 0.5.2. The latest profile and runtime logs were copied to local storage for later analysis.
+- #144. The launcher test covered Off, 30, 40, 45 and 60 FPS and out-of-range values. On hardware, choose a light scene that exceeds each target with the limiter off. Reopen the launcher to check persistence, then compare the same view at each limit in Single, Duo live and Duo paused. Keep VSync unchanged. Check that the selected limit applies with the counter hidden and DuoPerf disabled as well.
+- #146. Built and signed the ARM64 release. Device update and gameplay tests remain open.

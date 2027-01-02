@@ -2,6 +2,7 @@
  * hand out direct pointers) and are mixed in software on SDL's audio
  * thread. The primary buffer only exists to satisfy the API. */
 #include "hcom.h"
+#include "oblivion_perf.h"
 #ifdef GAME_OBLIVION
 #include "oblivion_audio_com.h"
 #define hcom_new audio_com_new
@@ -99,10 +100,13 @@ static void spatial(const DSBuf *b, float *gain, float *pan) {
 
 static void mix_cb(void *ud, Uint8 *stream, int len) {
     (void)ud;
+    const uint64_t mix_start = duo_start();
     float *out = (float *)stream;
     int frames = len / (int)(2 * sizeof(float));
     memset(stream, 0, (size_t)len);
+    const uint64_t lock_start = duo_start();
     SDL_LockMutex(g_mix_lock);
+    duo_elapsed(DUO_mix_lock, lock_start);
 #ifdef GAME_OBLIVION
     unsigned active = 0;
 #endif
@@ -149,6 +153,12 @@ static void mix_cb(void *ud, Uint8 *stream, int len) {
         else if (out[i] < -1.0f) out[i] = -1.0f;
     }
 #ifdef GAME_OBLIVION
+    if (mix_start) {
+        uint64_t usec = duo_start() - mix_start;
+        duo_value(DUO_mix, usec);
+        duo_value(DUO_mix_voices, active);
+        if (usec * MIX_RATE > (uint64_t)frames * 1000000) duo_value(DUO_mix_over_budget, 1);
+    }
     if (active > g_mix_active) g_mix_active = active;
     if (!g_mix_signal_reported && g_mix_peak > 0.0001f) {
         g_mix_signal_reported = 1;

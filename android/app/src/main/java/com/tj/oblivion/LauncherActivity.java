@@ -559,6 +559,9 @@ public class LauncherActivity extends Activity {
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
+        Spinner frameLimit = spinner(main, LauncherSettings.FRAME_LIMIT, getString(R.string.launcher_frame_limit),
+                words.choices(LauncherSettings.frameLimitNames()), 0);
+        frameLimit.getLayoutParams().width = dp(context, 166);
         check(main, "vsync", getString(R.string.launcher_sync), true);
         check(main, FpsOverlay.ENABLED, getString(R.string.launcher_fps), true);
         secondScreenToggle = checkbox(display, getString(R.string.launcher_display_auto));

@@ -32,6 +32,8 @@ import org.json.JSONObject;
 final class OblivionHud extends Presentation {
     private final ObuiPack pack;
     private final OblivionActivity owner;
+    private final boolean profile;
+    static native void postTime(boolean journal, long ns);
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService iconsWorker = Executors.newSingleThreadExecutor();
     private final ExecutorService mapsWorker = Executors.newSingleThreadExecutor();
@@ -50,6 +52,7 @@ final class OblivionHud extends Presentation {
     OblivionHud(OblivionActivity owner, Display display, File gameFolder, ObuiPack pack) {
         super(owner, display, R.style.OblivionLauncherTheme);
         this.owner = owner;
+        profile = owner.getIntent().getBooleanExtra(OblivionActivity.EXTRA_FRAME_STATS, false);
         icons = new HudIconLoader(gameFolder);
         this.gameFolder = gameFolder;
         this.pack = pack;
@@ -230,7 +233,9 @@ final class OblivionHud extends Presentation {
         if (!watching || !pageReady) return;
         if (journal != null) journal.poll();
         if (revision == feed.webRevision) return;
+        long start = profile ? System.nanoTime() : 0;
         render(feed);
+        if (profile) postTime(false, System.nanoTime() - start);
         revision = feed.webRevision;
     }
 

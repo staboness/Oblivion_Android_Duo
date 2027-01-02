@@ -1,5 +1,10 @@
 #include "dxvk_device.h"
+#include "duo_dxvk_perf.h"
 #include "dxvk_instance.h"
+
+extern "C" void duo_dxvk_sink(DuoSink sink) {
+  dxvk::perf::sink.store(sink, std::memory_order_relaxed);
+}
 
 namespace dxvk {
 
@@ -247,6 +252,13 @@ namespace dxvk {
     submitInfo.cmdList  = commandList;
     submitInfo.waitSync = waitSync;
     submitInfo.wakeSync = wakeSync;
+    if (auto emit = perf::active()) {
+      const auto& stats = commandList->statCounters();
+      emit(DUO_cmd_lists, 1);
+      emit(DUO_draw_calls, stats.getCtr(DxvkStatCounter::CmdDrawCalls));
+      emit(DUO_dispatches, stats.getCtr(DxvkStatCounter::CmdDispatchCalls));
+      emit(DUO_render_passes, stats.getCtr(DxvkStatCounter::CmdRenderPassCount));
+    }
     m_submissionQueue.submit(submitInfo);
 
     std::lock_guard<sync::Spinlock> statLock(m_statLock);
@@ -259,6 +271,7 @@ namespace dxvk {
     VkResult result = status->result.load();
 
     if (result == VK_NOT_READY) {
+      perf::Timer duration{DUO_dxvk_wait};
       m_submissionQueue.synchronizeSubmission(status);
       result = status->result.load();
     }
@@ -268,6 +281,7 @@ namespace dxvk {
   
   
   void DxvkDevice::waitForIdle() {
+    perf::Timer duration{DUO_dxvk_idle_wait};
     this->lockSubmission();
     if (m_vkd->vkDeviceWaitIdle(m_vkd->device()) != VK_SUCCESS)
       Logger::err("DxvkDevice: waitForIdle: Operation failed");

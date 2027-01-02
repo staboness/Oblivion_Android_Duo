@@ -72,6 +72,7 @@
     <string name="launcher_automatic">Automatic</string>
     <string name="launcher_aspect">Aspect ratio</string>
     <string name="launcher_resolution">Resolution</string>
+    <string name="launcher_frame_limit">Frame limit</string>
     <string name="launcher_fps">Show FPS in game</string>
     <string name="launcher_sync">Vertical sync</string>
     <string name="launcher_skip">Skip startup videos</string>

@@ -5,6 +5,7 @@
 #include "game.h"
 #include "oblivion_plugin_order.h"
 #include "rt.h"
+#include "oblivion_perf.h"
 #include "rt_table.h"
 #include <stdarg.h>
 #include <sys/mman.h>
@@ -526,12 +527,14 @@ int main(int argc, char **argv) {
             snprintf(logp, sizeof logp, "%s/log.txt", base);
             if (freopen(logp, "w", stderr)) setvbuf(stderr, NULL, _IOLBF, 0);
             if (!env) g_log_level = 1;
+#ifdef GAME_OBLIVION
+            if (measure_frames) duo_perf_start(base);
+#endif
         }
         argc = 1;  /* consumed */
     }
 #ifdef GAME_OBLIVION
-    extern void oblivion_set_frame_stats(int enabled);
-    oblivion_set_frame_stats(measure_frames);
+    LOG("DuoPerf: %s", duo_enabled() ? "enabled" : "disabled");
 #endif
 #endif
     if (argc > 1) snprintf(g_game_dir, sizeof g_game_dir, "%s", argv[1]);

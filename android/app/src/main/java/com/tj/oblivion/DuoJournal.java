@@ -23,6 +23,7 @@ final class DuoJournal {
     private static final String[] BACK = {"", "B", "A", "○", ""};
 
     private final OblivionActivity owner;
+    private final boolean profile;
     private final WebView web;
     private final ObuiAppearance appearance;
     private final CheatMenu cheats;
@@ -44,6 +45,7 @@ final class DuoJournal {
     DuoJournal(OblivionActivity owner, WebView web, ObuiAppearance appearance, File gameFolder,
                Consumer<String> prefetch, Consumer<Integer> prefetchLocalMap) {
         this.owner = owner;
+        profile = owner.getIntent().getBooleanExtra(OblivionActivity.EXTRA_FRAME_STATS, false);
         mode = DuoJournalMode.fromId(owner.getIntent().getIntExtra(OblivionActivity.EXTRA_JOURNAL_MODE,
                 DuoJournalMode.LIVE.id));
         disableNative = mode.allowsDisableNative() && owner.getIntent().getBooleanExtra(
@@ -102,6 +104,7 @@ final class DuoJournal {
         cheats.poll();
         byte[] bytes = read(revision, revision[0], incrementalMap);
         if (bytes == null) return;
+        long start = profile ? System.nanoTime() : 0;
         try {
             JSONObject state = new JSONObject(new String(bytes, owner.gameText().charset));
             if (state.has("movePlayer")) {
@@ -118,6 +121,8 @@ final class DuoJournal {
             renderConfirmation(state);
         } catch (JSONException e) {
             Log.w("DuoJournal", "Invalid engine journal snapshot", e);
+        } finally {
+            if (profile) OblivionHud.postTime(true, System.nanoTime() - start);
         }
     }
 

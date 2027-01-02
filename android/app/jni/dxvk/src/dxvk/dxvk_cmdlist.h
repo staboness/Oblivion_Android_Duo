@@ -778,6 +778,9 @@ namespace dxvk {
     Rc<vk::InstanceFn>  m_vki;
     
     VkFence             m_fence;
+    VkQueryPool         m_duoPool = VK_NULL_HANDLE;
+    uint64_t            m_duoMask = 0;
+    bool                m_duoSample = false;
     
     VkCommandPool       m_graphicsPool = VK_NULL_HANDLE;
     VkCommandPool       m_transferPool = VK_NULL_HANDLE;

@@ -1,6 +1,7 @@
 /* KERNEL32 shims: threads, TLS, sync objects, files, heap, time, locale. */
 #define _GNU_SOURCE
 #include "game.h"
+#include "oblivion_perf.h"
 #include "oblivion_plugin_order.h"
 #if defined(__ANDROID__) && defined(GAME_OBLIVION)
 #include "oblivion_asset_dirs.h"
@@ -556,7 +557,10 @@ SHIM(DeleteCriticalSection) {
 }
 SHIM(EnterCriticalSection) {
     uint32_t cs = ARG(0);
+    static __thread unsigned sequence;
+    uint64_t start = duo_lock_start(&sequence);
     pthread_mutex_lock(cs_get(c, cs));
+    duo_elapsed(DUO_cs_sample_128, start);
     M32(cs + 8)++; /* RecursionCount, read by some CRT code */
     M32(cs + 0xC) = M32(TEB(c) + 0x24);
     RET(0, 1);
@@ -618,17 +622,30 @@ SHIM(ReleaseSemaphore) {
     pthread_mutex_unlock(&g_wlock);
     RET(1, 3);
 }
+static uint32_t timed_wait(CPU *c, uint32_t count, const uint32_t *objects, int all, uint32_t timeout) {
+    uint64_t start = duo_start();
+    uint32_t result = wait_objects(count, objects, all, timeout);
+#if defined(__ANDROID__) && defined(GAME_OBLIVION)
+    if (start) {
+        uint64_t us = duo_clock(CLOCK_MONOTONIC) - start;
+        duo_event(DUO_wait, us);
+        if (c->fs_base == GUEST_TEB_BASE) duo_event(DUO_wait_main, us);
+        if (result == 258) duo_event(DUO_wait_timeout, us);
+    }
+#endif
+    return result;
+}
 SHIM(WaitForSingleObject) {
     uint32_t h = ARG(0);
-    RET(wait_objects(1, &h, 0, ARG(1)), 2);
+    RET(timed_wait(c, 1, &h, 0, ARG(1)), 2);
 }
 SHIM(WaitForMultipleObjects) {
     uint32_t n = ARG(0);
-    RET(wait_objects(n, (const uint32_t *)(MEM + ARG(1)), ARG(2), ARG(3)), 4);
+    RET(timed_wait(c, n, (const uint32_t *)(MEM + ARG(1)), ARG(2), ARG(3)), 4);
 }
 SHIM(WaitForMultipleObjectsEx) {
     uint32_t n = ARG(0);
-    RET(wait_objects(n, (const uint32_t *)(MEM + ARG(1)), ARG(2), ARG(3)), 5);
+    RET(timed_wait(c, n, (const uint32_t *)(MEM + ARG(1)), ARG(2), ARG(3)), 5);
 }
 
 /* ===================== files ===================== */
@@ -837,6 +854,7 @@ static void mkdirs_for(const char *path) {
 }
 
 SHIM(CreateFileA) {
+    uint64_t open_start = duo_start();
     const char *name = GSTR(ARG(0));
     uint32_t access = ARG(1), disp = ARG(4);
     char host[1024];
@@ -856,6 +874,7 @@ SHIM(CreateFileA) {
     const char *ext = strrchr(host, '.');
     int bsa = fl == O_RDONLY && ext && !strcasecmp(ext, ".bsa"), bsa_first = 0;
     int fd = bsa ? bsa_open(host, &bsa_first) : open(host, fl, 0644);
+    duo_elapsed(fd < 0 ? DUO_open_failed : DUO_open, open_start);
     if (bsa && bsa_first < 0) bsa = 0;
     TRACE("CreateFileA %s -> %s fd=%d", name, host, fd);
     if (fd >= 0 && (fl & O_ACCMODE) == O_RDONLY && strstr(host, "/CachedShaders/")) {
@@ -905,9 +924,11 @@ SHIM(ReadFile) {
     uint32_t buf = ARG(1), n = ARG(2), ov = ARG(4);
     if (!f) { if (ARG(3)) M32(ARG(3)) = 0; rt_set_last_error(c, ERROR_INVALID_HANDLE); RET(0, 5); }
     ssize_t r;
+    uint64_t read_start = duo_start();
     if (ov) r = pread(f->fd, MEM + buf, n, (off_t)M32(ov + 8) | ((off_t)M32(ov + 12) << 32));
     else if (f->shared) { r = pread(f->fd, MEM + buf, n, f->pos); if (r > 0) f->pos += r; }
     else r = read(f->fd, MEM + buf, n);
+    duo_io(read_start, r, f->shared);
     if (r < 0) r = 0;
     if (ARG(3)) M32(ARG(3)) = (uint32_t)r;
     if (ov) {
@@ -929,7 +950,9 @@ static uint32_t file_ex(CPU *c, int write) {
     uint32_t buf = ARG(1), n = ARG(2), ov = ARG(3), fn = ARG(4);
     if (!f || !ov) { rt_set_last_error(c, ERROR_INVALID_HANDLE); return 0; }
     off_t off = (off_t)M32(ov + 8) | ((off_t)M32(ov + 12) << 32);
+    uint64_t read_start = write ? 0 : duo_start();
     ssize_t r = write ? pwrite(f->fd, MEM + buf, n, off) : pread(f->fd, MEM + buf, n, off);
+    duo_io(read_start, r, f->shared);
     uint32_t err = r < 0 ? 30 /* ERROR_READ_FAULT */ : (!write && r == 0 && n) ? 38 /* ERROR_HANDLE_EOF */ : 0;
     if (r < 0) r = 0;
     M32(ov) = err ? 0xC0000011u : 0;
@@ -1848,7 +1871,9 @@ SHIM(MapViewOfFile) {
     if (ARG(1) & 2) LOG("MapViewOfFile: writable view is a private copy");
     uint32_t p = gvalloc(0, n ? n : 1);
     if (!p) RET(0, 5);
+    uint64_t read_start = duo_start();
     ssize_t r = pread(m->fd, MEM + p, n, (off_t)off);
+    duo_io(read_start, r, 0);
     (void)r;
     RET(p, 5);
 }

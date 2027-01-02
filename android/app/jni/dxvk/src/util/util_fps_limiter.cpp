@@ -163,8 +163,14 @@ namespace dxvk {
     } else
 #endif
     {
+#ifdef __ANDROID__
+      // Let the scheduler handle the entire wait on handhelds. The default
+      // spin phase would otherwise keep a CPU busy for 4+ ms per frame.
+      m_sleepGranularity = NtTimerDuration::zero();
+#else
       // Assume 1ms sleep granularity by default
       m_sleepGranularity = NtTimerDuration(10000);
+#endif
     }
 
     m_sleepThreshold = 4 * m_sleepGranularity;

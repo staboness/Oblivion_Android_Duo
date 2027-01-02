@@ -97,6 +97,15 @@ public final class TestLauncher {
     }
 
     private static void graphics(Path game) throws IOException {
+        int[] limits = {0, 30, 40, 45, 60};
+        String[] names = LauncherSettings.frameLimitNames();
+        assert names.length == limits.length;
+        for (int i = 0; i < limits.length; i++) {
+            assert LauncherSettings.frameLimit(i) == limits[i];
+            assert names[i].equals(i == 0 ? "Off" : limits[i] + " FPS");
+        }
+        assert LauncherSettings.frameLimit(-1) == 0;
+        assert LauncherSettings.frameLimit(limits.length) == 0;
         int[] panel = {1920, 1080};
         assert LauncherSettings.aspects(panel)[LauncherSettings.SCREEN].equals("Auto (16:9)");
         int[][] wide = LauncherSettings.modes(panel, LauncherSettings.SCREEN);
